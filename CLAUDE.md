@@ -16,7 +16,7 @@ Go-to-market simulator plus coaching agent for the Tech Trek x Picante x Talo id
 - Never commit to `main`. Work on `<author>/<slug>` branches; PRs are squash-merged.
 - `make test` must never reach the network or Bedrock. Use the fake LLM.
 - Changing `prompts/`, tool descriptions or model/effort settings requires running the affected eval suites (`make eval SUITE=… BUDGET_USD=…`) and pasting results into the PR.
-- Cost cap is USD 100 total on AWS (ADR-0007). Don't run evals or create AWS resources without saying the expected cost first. All infrastructure goes through CDK in `infra/`.
+- Cost cap is USD 100 total on AWS (ADR-0007). Don't run evals or create AWS resources without saying the expected cost first. All infrastructure goes through Terraform in `infra/` plus AWS CLI scripts (ADR-0008).
 
 ## Non-negotiables
 

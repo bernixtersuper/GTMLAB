@@ -85,7 +85,7 @@ LLM behavior is checked with evals, not unit tests. Evals cost real money, so th
 
 ## 7. Cost discipline (USD 100 total, ADR-0007)
 
-- Every AWS resource is created through CDK in `infra/` and tagged `project=gtmlab`. Nothing is created by clicking in the console, except Bedrock model access.
+- Every AWS resource is created through Terraform in `infra/` (ADR-0008) and tagged `project=gtmlab`. Nothing is created by clicking in the console, except Bedrock model access.
 - A PR that adds an LLM call or an AWS resource states its estimated cost through the event in the PR body.
 - Development runs locally against `docker compose` and the fake LLM by default. Bedrock is used only for evals and the smoke tests in T-01.
 - The cloud environment is created no earlier than 4 Dec, and torn down after the retention window (spec 001 design §8).

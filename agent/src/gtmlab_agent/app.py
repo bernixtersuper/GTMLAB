@@ -11,10 +11,11 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph
 from gtmlab_agent.db import make_pool
+from gtmlab_agent.jury.qa import build_jury_qa_graph
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
 from gtmlab_agent.migrate import migrate
-from gtmlab_agent.routers import auth, checkpoints, coach, decisions, jury, organizer
+from gtmlab_agent.routers import auth, checkpoints, coach, decisions, jury, jury_llm, organizer
 from gtmlab_agent.settings import Settings
 
 
@@ -40,6 +41,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             await migrate(pool)
             await checkpointer.setup()
         app.state.coach_graph = build_coach_graph(checkpointer)
+        app.state.jury_qa_graph = build_jury_qa_graph(checkpointer)
         cp_path = Path(settings.checkpoints_path)
         if await asyncio.to_thread(cp_path.exists):
             await load_checkpoints(pool, cp_path)
@@ -72,6 +74,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(checkpoints.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
+        app.include_router(jury_llm.router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:

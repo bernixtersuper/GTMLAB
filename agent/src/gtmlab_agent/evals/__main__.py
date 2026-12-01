@@ -26,9 +26,9 @@ async def main() -> int:
     settings = Settings()  # type: ignore[call-arg]
     backend: Backend
     if args.backend == "bedrock":
-        from gtmlab_agent.llm.bedrock import BedrockMantle
+        from gtmlab_agent.llm.bedrock import BedrockRuntime
 
-        backend = BedrockMantle(settings.aws_region)
+        backend = BedrockRuntime(settings.aws_region)
     else:
         from gtmlab_agent.llm.fake import FakeLLM, dev_fake
 

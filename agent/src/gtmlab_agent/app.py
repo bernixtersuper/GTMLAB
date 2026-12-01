@@ -21,9 +21,9 @@ from gtmlab_agent.settings import Settings
 
 def _backend(settings: Settings) -> Backend:
     if settings.llm_backend == "bedrock":
-        from gtmlab_agent.llm.bedrock import BedrockMantle
+        from gtmlab_agent.llm.bedrock import BedrockRuntime
 
-        return BedrockMantle(settings.aws_region)
+        return BedrockRuntime(settings.aws_region)
     from gtmlab_agent.llm.fake import FakeLLM, dev_fake
 
     return FakeLLM(dev_fake)

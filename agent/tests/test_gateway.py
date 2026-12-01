@@ -31,11 +31,11 @@ async def total_usd(pool):
         )["s"]
 
 
-async def test_nfr07_every_call_logged_with_regional_usd(fresh):
+async def test_nfr07_every_call_logged_with_usd(fresh):
     fake = FakeLLM([text_reply("¡Hola!", input_tokens=1000, output_tokens=200, cache_read=10_000)])
     await gw(fresh, fake).complete(role="coach", ctx=TEAM, system="s", messages=USER)
-    # Haiku 5.5 regional: 0.11 in, 0.55 out, 0.011 cache read per MTok (design §7)
-    assert await total_usd(fresh) == Decimal("0.000330")
+    # Haiku 5.5 global profile: 0.10 in, 0.50 out, 0.01 cache read per MTok (ADR-0009)
+    assert await total_usd(fresh) == Decimal("0.000300")
 
 
 async def test_nfr07_role_picks_model_and_effort(fresh):
@@ -44,8 +44,8 @@ async def test_nfr07_role_picks_model_and_effort(fresh):
     await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)
     await g.complete(role="assessor", ctx=None, system="s", messages=USER)
     assert [(c["model"], c["effort"]) for c in fake.calls] == [
-        ("anthropic.claude-haiku-5-5", "low"),
-        ("anthropic.claude-sonnet-5-5", "medium"),
+        ("global.anthropic.claude-haiku-5-5", "low"),
+        ("global.anthropic.claude-sonnet-5-5", "medium"),
     ]
 
 
@@ -55,8 +55,8 @@ async def test_nfr07_kill_switch_trips_at_cap(fresh):
         FakeLLM([text_reply("x", input_tokens=1_000_000, output_tokens=0)] * 3),
         cap=Decimal("0.20"),
     )
-    await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)  # 0.11
-    await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)  # 0.22 >= cap: trips after
+    await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)  # 0.10
+    await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)  # 0.20 >= cap: trips after
     with pytest.raises(AgentDisabled):
         await g.complete(role="coach", ctx=TEAM, system="s", messages=USER)
     assert await g.agent_enabled() is False

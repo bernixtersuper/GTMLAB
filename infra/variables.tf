@@ -1,6 +1,6 @@
 variable "region" {
   type    = string
-  default = "us-east-1" # ADR-0006
+  default = "sa-east-1" # ADR-0009: closest region to Argentina
 }
 
 variable "vpc_cidr" {
@@ -8,10 +8,10 @@ variable "vpc_cidr" {
   default = "10.40.0.0/16" # the account's other VPCs use 10.0/16 and 172.31/16
 }
 
-# Zone names, not IDs: us-east-1a/b are use1-az1/az2 in this account, both supported by CloudFront VPC origins.
+# sa-east-1a/b are sae1-az1/az2 in this account; CloudFront VPC origins support all sa-east-1 AZs.
 variable "azs" {
   type    = list(string)
-  default = ["us-east-1a", "us-east-1b"]
+  default = ["sa-east-1a", "sa-east-1b"]
 }
 
 variable "image_tag" {
@@ -23,6 +23,12 @@ variable "image_tag" {
 variable "desired_count" {
   type    = number
   default = 1 # 2 on event night (design §8); 0 to pause compute
+}
+
+variable "models" {
+  type        = list(string)
+  default     = ["anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"]
+  description = "Foundation models the task role may invoke through their global. inference profiles."
 }
 
 variable "llm_backend" {

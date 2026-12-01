@@ -1,29 +1,29 @@
-# infra: GTM Lab on AWS (Terraform + AWS CLI, ADR-0008)
+# infra: GTM Lab on AWS (Terraform + AWS CLI, ADR-0008, ADR-0009)
 
-Everything for spec 001 design §8 in **us-east-1**, tagged `project=gtmlab`. The account also runs another project (`crave`); nothing here references or changes its resources, and every name starts with `gtmlab`.
+Everything for spec 001 design §8 in **sa-east-1 (São Paulo)**, the closest region to Argentina (ADR-0009), tagged `project=gtmlab`. The account also runs another project (`crave`); it lives in us-east-1, nothing here references or changes its resources, and every name starts with `gtmlab`. The AWS CLI default region on the dev machine is us-east-1, so the scripts export `AWS_REGION` from Terraform.
 
 ```
 browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin──▶ internal ALB (private subnets, idle 300 s)
                                                                     │
                                      Fargate ARM64 task (public subnet, public IP for egress, no NAT)
                                        ├──▶ RDS Postgres 16 db.t4g.micro (private subnets, not public)
-                                       └──▶ Bedrock mantle (task role: CreateInference on Haiku/Sonnet 5.5 only)
+                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku/Sonnet 5.5 only)
 ```
 
-## Cost (us-east-1 on-demand, quoted before creation per CLAUDE.md)
+## Cost (sa-east-1 on-demand from the Pricing API, 2026-12-01; quoted before creation per CLAUDE.md)
 
-| Item | USD / month | USD / day |
+| Item | Unit price | USD / month |
 | --- | --- | --- |
-| ALB (internal, low LCU) | ~17 | 0.56 |
-| RDS db.t4g.micro + 20 GB gp3, 7-day PITR | ~14 | 0.46 |
-| Fargate 0.25 vCPU / 1 GB ARM64, 1 task | ~8.5 | 0.28 |
-| Public IPv4 for the task | ~3.6 | 0.12 |
-| Secrets Manager (2 secrets) | 0.80 | 0.03 |
-| CloudWatch Logs, ECR, S3 state, CloudFront (free tier), Budgets | < 1 | < 0.03 |
-| **Infrastructure total** | **~45** | **~1.50** |
-| Bedrock (demo use, Haiku; spend-capped in app at USD 20) | usage | ~0.01 per coach turn |
+| ALB (internal) | 0.034/h + 0.011/LCU-h | ~25.5 |
+| RDS db.t4g.micro + 20 GB gp3, 7-day PITR | 0.034/h + 0.219/GB-mo | ~29 |
+| Fargate ARM64 0.25 vCPU / 1 GB, 1 task | 0.0557/vCPU-h + 0.00612/GB-h | ~14.5 |
+| Public IPv4 for the task | 0.005/h | ~3.6 |
+| Secrets Manager (2 secrets) | 0.40/secret | 0.80 |
+| CloudWatch Logs, ECR, S3 state, CloudFront (free tier), Budgets | | < 1.5 |
+| **Infrastructure total** | | **~75 (≈ 2.45/day)** |
+| Bedrock (Haiku 5.5 global profile, in-app cap USD 20) | 0.10 / 0.50 per MTok | ~0.01 per coach turn |
 
-Running from now to teardown on 20 Dec is about **USD 30** of infrastructure, within ADR-0007's ~USD 40. `desired_count=0` saves ~USD 0.40/day when idle; ALB and RDS keep billing until deleted.
+From 1 Dec to the 20 Dec teardown that's about **USD 47** of infrastructure, against the USD 100 cap (ADR-0007); us-east-1 would have been ~USD 30. To save while idle: `desired_count=0` (-0.47/day) and `aws rds stop-db-instance --db-instance-identifier gtmlab` (-0.82/day, auto-restarts after 7 days).
 
 ## First deploy
 

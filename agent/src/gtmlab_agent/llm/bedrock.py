@@ -1,20 +1,21 @@
-"""Claude on Amazon Bedrock through the mantle endpoint (ADR-0006, design §7, T-01).
+"""Claude on Amazon Bedrock through InvokeModel with global inference profiles (ADR-0009).
 
-The only module that imports `anthropic`. Credentials come from the default AWS chain (the Fargate
-task role in the cloud, an SSO profile locally). Never set AWS_BEARER_TOKEN_BEDROCK: it overrides
-the role.
+The only module that imports `anthropic`. Bedrock's mantle endpoint has no Claude in sa-east-1, so the
+service calls `bedrock-runtime` in its own region with `global.` profile IDs; Bedrock routes the request
+to any commercial region. Credentials come from the default AWS chain (the Fargate task role in the
+cloud, a profile locally). Never set AWS_BEARER_TOKEN_BEDROCK: it overrides the role.
 """
 
 from typing import Any
 
-from anthropic import AsyncAnthropicBedrockMantle
+from anthropic import AsyncAnthropicBedrock
 
 from gtmlab_agent.llm.types import Effort, LLMResult, Message, OnDelta
 
 
-class BedrockMantle:
-    def __init__(self, region: str = "us-east-1", client: Any = None):
-        self._client = client or AsyncAnthropicBedrockMantle(aws_region=region)
+class BedrockRuntime:
+    def __init__(self, region: str = "sa-east-1", client: Any = None):
+        self._client = client or AsyncAnthropicBedrock(aws_region=region)
 
     async def create(
         self,

@@ -60,7 +60,7 @@ def test_fr13_brief_claims_are_cited(make):
     assert body["cached"] is False
     assert re.search(r"\[d:[0-9a-f-]+\]", body["body_md"])
     assert body["citations"] and all(k.startswith("d:") for k in body["citations"])
-    assert fake.calls[0]["model"] == "anthropic.claude-sonnet-5-5"
+    assert fake.calls[0]["model"] == "global.anthropic.claude-sonnet-5-5"
 
 
 def test_nfr08_second_juror_gets_the_same_cached_brief(make):

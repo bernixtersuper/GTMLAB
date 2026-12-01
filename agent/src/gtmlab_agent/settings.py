@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).
     llm_backend: Literal["fake", "bedrock"] = "fake"
-    aws_region: str = "us-east-1"
+    aws_region: str = "sa-east-1"  # ADR-0009
     # Kill switch trips at this LLM spend (design §7): USD 20 for dev/evals, USD 25 on event night,
     # counted from meter_since (unset = all time).
     spend_cap_usd: Decimal = Decimal("20")

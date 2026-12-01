@@ -5,6 +5,7 @@
 set -euo pipefail
 export AWS_PAGER=""
 cd "$(dirname "$0")/.."
+export AWS_REGION=$(terraform output -raw region) # the CLI default may be another region
 code() { LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' </dev/urandom | head -c 6; }
 
 SQL="insert into team (id, code, name) values"

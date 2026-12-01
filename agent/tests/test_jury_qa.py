@@ -62,7 +62,7 @@ def test_fr14_answer_uses_tools_and_streams(make):
     text = "".join(e["data"] for e in events if e["event"] == "token")
     assert text == "Pivotearon por el CAC [d:x]."
     assert events[-1]["event"] == "done"
-    assert fake.calls[0]["model"] == "anthropic.claude-haiku-5-5"
+    assert fake.calls[0]["model"] == "global.anthropic.claude-haiku-5-5"
 
 
 def test_fr14_tools_cannot_read_another_teams_rows(make):

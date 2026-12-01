@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace as NS
 
-from gtmlab_agent.llm.bedrock import BedrockMantle
+from gtmlab_agent.llm.bedrock import BedrockRuntime
 
 
 class StubStream:
@@ -41,8 +41,8 @@ class StubClient:
 async def test_nfr07_effort_and_format_go_in_output_config():
     client = StubClient()
     seen = []
-    r = await BedrockMantle(client=client).create(
-        model="anthropic.claude-sonnet-5-5",
+    r = await BedrockRuntime(client=client).create(
+        model="global.anthropic.claude-sonnet-5-5",
         effort="medium",
         system=[{"type": "text", "text": "s"}],
         messages=[{"role": "user", "content": "x"}],

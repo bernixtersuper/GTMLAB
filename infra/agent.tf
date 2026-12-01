@@ -1,4 +1,4 @@
-# design §8 `agent`: ECR, one Fargate task (ARM64) behind an internal ALB with idle timeout >= 300 s.
+# design §8 `agent` (region per ADR-0009): ECR, one Fargate task (ARM64) behind an internal ALB with idle timeout >= 300 s.
 
 data "aws_caller_identity" "me" {}
 
@@ -67,23 +67,59 @@ resource "aws_iam_role_policy" "execution_secrets" {
   })
 }
 
-# Task role: only Bedrock mantle inference on the two models (design §8, T-01).
+# Task role: only InvokeModel on the global inference profiles of the two models (ADR-0009). Global
+# profiles need three grants: the profile, the in-region model and the region-less global model.
+locals {
+  profiles = { for m in var.models : m => "arn:aws:bedrock:${var.region}:${local.account}:inference-profile/global.${m}" }
+}
+
 resource "aws_iam_role" "task" {
   name               = "gtmlab-agent-task"
   assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
 }
 
+data "aws_iam_policy_document" "task_bedrock" {
+  statement {
+    sid       = "Profiles"
+    actions   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+    resources = values(local.profiles)
+  }
+  dynamic "statement" {
+    for_each = local.profiles
+    content {
+      sid       = "InRegion${replace(title(replace(statement.key, "/[^a-z0-9]+/", " ")), " ", "")}"
+      actions   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+      resources = ["arn:aws:bedrock:${var.region}::foundation-model/${statement.key}"]
+      condition {
+        test     = "StringEquals"
+        variable = "bedrock:InferenceProfileArn"
+        values   = [statement.value]
+      }
+    }
+  }
+  dynamic "statement" {
+    for_each = local.profiles
+    content {
+      sid       = "Global${replace(title(replace(statement.key, "/[^a-z0-9]+/", " ")), " ", "")}"
+      actions   = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+      resources = ["arn:aws:bedrock:::foundation-model/${statement.key}"]
+      condition {
+        test     = "StringEquals"
+        variable = "aws:RequestedRegion"
+        values   = ["unspecified"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "bedrock:InferenceProfileArn"
+        values   = [statement.value]
+      }
+    }
+  }
+}
+
 resource "aws_iam_role_policy" "task_bedrock" {
-  role = aws_iam_role.task.id
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = "bedrock-mantle:CreateInference"
-      Resource  = "arn:aws:bedrock-mantle:${var.region}:${local.account}:project/*"
-      Condition = { StringEquals = { "bedrock-mantle:Model" = ["anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"] } }
-    }]
-  })
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.task_bedrock.json
 }
 
 resource "aws_ecs_task_definition" "agent" {

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkpoint lifecycle</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5;
+      --color-ink: #2d3142;
+      --color-muted: #4f5d75;
+      --color-accent: #bf4520;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink);
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1160px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em;
+               text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400;
+         letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 1120px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">State machine · ADR-0004 · BR-04, BR-05</p>
+    <h1>Checkpoint lifecycle</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1120 440" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="checkpoint-lifecycle-title checkpoint-lifecycle-desc">
+        <title id="checkpoint-lifecycle-title">Checkpoint lifecycle</title>
+        <desc id="checkpoint-lifecycle-desc">State machine for a checkpoint submission: the agent's assessment is advisory and hidden from the team, a juror's ruling is binding, and needs work sends the team back to resubmit.</desc>
+        <defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+<marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<g transform="translate(0,-48)">
+<rect x="808" y="128" width="224" height="272" rx="8" fill="rgba(191,69,32,0.03)" stroke="rgba(191,69,32,0.50)" stroke-width="0.8" stroke-dasharray="4,4"/>
+<rect x="820" y="132" width="128" height="12" rx="2" fill="#f5f5f5"/>
+<text x="884" y="141" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">JUROR RULING · BINDING</text>
+<path d="M 70,228 H 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 288,228 H 360" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 504,228 H 576" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<path d="M 736,228 H 808" fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<path d="M 432,204 V 112 Q 432,104 440,104 H 976 Q 984,104 984,112 V 128" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<path d="M 832,336 H 232 Q 224,336 224,328 V 252" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 1008,184 H 1072 Q 1080,184 1080,192 V 212" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 1008,256 H 1072 Q 1080,256 1080,248 V 228" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="87" y="208" width="56" height="12" rx="2" fill="#f5f5f5"/>
+<text x="115" y="217" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">OPENS_AT</text>
+<rect x="302" y="208" width="44" height="12" rx="2" fill="#f5f5f5"/>
+<text x="324" y="217" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SUBMIT</text>
+<rect x="512" y="208" width="56" height="12" rx="2" fill="#f5f5f5"/>
+<text x="540" y="217" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ASSESSOR</text>
+<rect x="756" y="208" width="32" height="12" rx="2" fill="#f5f5f5"/>
+<text x="772" y="217" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RULE</text>
+<rect x="636" y="84" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="680" y="93" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">IF LLM IS DOWN</text>
+<rect x="500" y="316" width="56" height="12" rx="2" fill="#f5f5f5"/>
+<text x="528" y="325" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RESUBMIT</text>
+<circle cx="64" cy="228" r="6" fill="#2d3142"/>
+<circle cx="1080" cy="220" r="8" fill="#f5f5f5" stroke="#2d3142" stroke-width="1.2"/>
+<circle cx="1080" cy="220" r="5" fill="#2d3142"/>
+<rect x="160" y="204" width="128" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="160" y="204" width="128" height="48" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="224" y="226" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Open</text>
+<text x="224" y="241" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">until due_at</text>
+<rect x="360" y="204" width="144" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="360" y="204" width="144" height="48" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="432" y="226" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Submitted</text>
+<text x="432" y="241" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">late → flagged</text>
+<rect x="576" y="204" width="160" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="576" y="204" width="160" height="48" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.3)" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="656" y="226" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Assessed</text>
+<text x="656" y="241" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">advisory · hidden</text>
+<rect x="832" y="160" width="176" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="832" y="160" width="176" height="48" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="920" y="188" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Approved</text>
+<rect x="832" y="232" width="176" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="832" y="232" width="176" height="48" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="920" y="260" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Rejected</text>
+<rect x="832" y="312" width="176" height="48" rx="8" fill="#f5f5f5"/>
+<rect x="832" y="312" width="176" height="48" rx="8" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="920" y="334" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Needs work</text>
+<text x="920" y="349" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">back to the team</text>
+<line x1="40" y1="432" x2="1080" y2="432" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<text x="40" y="448" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="465" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="60" y="473" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Binding: a juror decides</text>
+<rect x="240" y="465" width="14" height="10" rx="2" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.3)" stroke-width="1" stroke-dasharray="3,2"/>
+<text x="260" y="473" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Advisory: agent only, team never sees it</text>
+<line x1="528" y1="470" x2="556" y2="470" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+<text x="564" y="473" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Automatic or fallback path</text>
+<line x1="736" y1="470" x2="764" y2="470" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="772" y="473" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Juror rules</text>
+</g>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Event night and checkpoint deadlines</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5;
+      --color-ink: #2d3142;
+      --color-muted: #4f5d75;
+      --color-accent: #bf4520;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink);
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1176px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em;
+               text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400;
+         letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 1136px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Gantt · Run of show · OQ-02</p>
+    <h1>Event night and checkpoint deadlines</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1136 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="event-night-title event-night-desc">
+        <title id="event-night-title">Event night and checkpoint deadlines</title>
+        <desc id="event-night-desc">Gantt chart of the 18 to 19 December event night: three checkpoints close at 22:30, 01:30 and 04:30, and jurors rule live from 22:30 until the 05:45 deadline before the pitches.</desc>
+        <defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+<marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<rect x="24" y="72" width="1088" height="232" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<rect x="36" y="76" width="132" height="12" rx="2" fill="#f5f5f5"/>
+<text x="102" y="85" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">RUN OF SHOW · 18→19 DEC</text>
+<rect x="24" y="320" width="1088" height="152" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<rect x="36" y="324" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="80" y="333" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">CHECKPOINTS DUE</text>
+<rect x="24" y="488" width="1088" height="72" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<rect x="36" y="492" width="32" height="12" rx="2" fill="#f5f5f5"/>
+<text x="52" y="501" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">JURY</text>
+<line x1="216" y1="56" x2="216" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="216" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">20:00</text>
+<line x1="296" y1="56" x2="296" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="296" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">21:00</text>
+<line x1="376" y1="56" x2="376" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="376" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">22:00</text>
+<line x1="456" y1="56" x2="456" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="456" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">23:00</text>
+<line x1="536" y1="56" x2="536" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="536" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">00:00</text>
+<line x1="616" y1="56" x2="616" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="616" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">01:00</text>
+<line x1="696" y1="56" x2="696" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="696" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">02:00</text>
+<line x1="776" y1="56" x2="776" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="776" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">03:00</text>
+<line x1="856" y1="56" x2="856" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="856" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">04:00</text>
+<line x1="936" y1="56" x2="936" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="936" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">05:00</text>
+<line x1="1016" y1="56" x2="1016" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="1016" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">06:00</text>
+<line x1="1096" y1="56" x2="1096" y2="560" stroke="rgba(45,49,66,0.06)" stroke-width="0.8"/>
+<text x="1096" y="48" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">07:00</text>
+<line x1="24" y1="56" x2="1112" y2="56" stroke="rgba(45,49,66,0.16)" stroke-width="0.8"/>
+<text x="40" y="120" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Ideation · surveys</text>
+<rect x="216" y="104" width="200" height="24" rx="4" fill="rgba(79,93,117,0.15)" stroke="#4f5d75" stroke-width="1"/>
+<text x="224" y="120" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">20:00–22:30</text>
+<text x="40" y="160" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Mentors · launch 2</text>
+<rect x="416" y="144" width="240" height="24" rx="4" fill="rgba(79,93,117,0.15)" stroke="#4f5d75" stroke-width="1"/>
+<text x="424" y="160" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">22:30–01:30</text>
+<text x="40" y="200" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Pivot · launch 3</text>
+<rect x="656" y="184" width="240" height="24" rx="4" fill="rgba(79,93,117,0.15)" stroke="#4f5d75" stroke-width="1"/>
+<text x="664" y="200" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">01:30–04:30</text>
+<text x="40" y="240" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Pitch prep</text>
+<rect x="896" y="224" width="120" height="24" rx="4" fill="rgba(79,93,117,0.15)" stroke="#4f5d75" stroke-width="1"/>
+<text x="904" y="240" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">04:30–06:00</text>
+<text x="40" y="280" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Pitches · 6 × 7 min</text>
+<rect x="1016" y="264" width="60" height="24" rx="4" fill="rgba(79,93,117,0.15)" stroke="#4f5d75" stroke-width="1"/>
+<text x="40" y="368" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">CP1 · ICP, beachhead</text>
+<polygon points="416,356 424,364 416,372 408,364" fill="#2d3142"/>
+<text x="432" y="367" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">22:30</text>
+<text x="40" y="408" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">CP2 · surveys, learnings</text>
+<polygon points="656,396 664,404 656,412 648,404" fill="#2d3142"/>
+<text x="672" y="407" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">01:30</text>
+<text x="40" y="448" fill="#2d3142" font-size="11" font-weight="600" font-family="'Geist', sans-serif">CP3 · pivot, unit econ.</text>
+<polygon points="896,436 904,444 896,452 888,444" fill="#2d3142"/>
+<text x="912" y="447" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">04:30</text>
+<text x="40" y="536" fill="#bf4520" font-size="11" font-weight="600" font-family="'Geist', sans-serif">Live rulings</text>
+<rect x="416" y="520" width="580" height="24" rx="4" fill="rgba(191,69,32,0.12)" stroke="#bf4520" stroke-width="1"/>
+<text x="424" y="536" fill="#bf4520" font-size="9" font-family="'Geist Mono', monospace">22:30–05:45</text>
+<line x1="996" y1="64" x2="996" y2="560" stroke="#bf4520" stroke-width="1" stroke-dasharray="4,3"/>
+<rect x="944" y="572" width="104" height="12" rx="2" fill="#f5f5f5"/>
+<text x="996" y="581" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">RULINGS DUE 05:45</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

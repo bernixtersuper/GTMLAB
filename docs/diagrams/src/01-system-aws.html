@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GTM Lab system on AWS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper: #f5f5f5;
+      --color-ink: #2d3142;
+      --color-muted: #4f5d75;
+      --color-accent: #bf4520;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink);
+           min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1232px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em;
+               text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.5rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem); font-weight: 400;
+         letter-spacing: -0.02em; line-height: 1.15; color: var(--color-ink); margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 1192px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Spec 001</p>
+    <h1>GTM Lab system on AWS</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1192 616" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="system-aws-title system-aws-desc">
+        <title id="system-aws-title">GTM Lab system on AWS</title>
+        <desc id="system-aws-desc">Architecture of GTM Lab: browsers reach a UI-only Next.js app on Amplify, which calls a Python service on Fargate; only that service reaches RDS and Bedrock, and its no-LLM platform routes keep working when Bedrock is down.</desc>
+        <defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+<marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<rect x="192" y="80" width="960" height="432" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<rect x="204" y="84" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="248" y="93" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">AWS · US-EAST-1</text>
+<rect x="552" y="112" width="400" height="384" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<rect x="564" y="116" width="160" height="12" rx="2" fill="#f5f5f5"/>
+<text x="644" y="125" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">ECS FARGATE · PYTHON SERVICE</text>
+<path d="M 168,312 H 216" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M 360,312 H 400" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<path d="M 512,300 H 648 Q 656,300 656,292 V 216" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 512,324 H 648 Q 656,324 656,332 V 408" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 736,176 H 784" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 928,176 H 992" fill="none" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<path d="M 704,216 V 304 Q 704,312 712,312 H 784" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 712,408 V 336 Q 712,328 720,328 H 784" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 928,312 H 992" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 736,440 H 992" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M 736,200 H 744 Q 752,200 752,208 V 240 Q 752,248 760,248 H 1052 Q 1060,248 1060,256 V 280" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="174" y="292" width="36" height="12" rx="2" fill="#f5f5f5"/>
+<text x="192" y="301" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTPS</text>
+<rect x="366" y="292" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="380" y="301" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">JWT</text>
+<rect x="664" y="248" width="32" height="12" rx="2" fill="#f5f5f5"/>
+<text x="680" y="257" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CHAT</text>
+<rect x="664" y="364" width="36" height="12" rx="2" fill="#f5f5f5"/>
+<text x="682" y="373" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FORMS</text>
+<rect x="746" y="156" width="28" height="12" rx="2" fill="#f5f5f5"/>
+<text x="760" y="165" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+<rect x="938" y="156" width="44" height="12" rx="2" fill="#f5f5f5"/>
+<text x="960" y="165" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">INVOKE</text>
+<rect x="712" y="254" width="36" height="12" rx="2" fill="#f5f5f5"/>
+<text x="730" y="263" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TOOLS</text>
+<rect x="720" y="366" width="44" height="12" rx="2" fill="#f5f5f5"/>
+<text x="742" y="375" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LAUNCH</text>
+<rect x="938" y="292" width="44" height="12" rx="2" fill="#f5f5f5"/>
+<text x="960" y="301" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WRITES</text>
+<rect x="834" y="420" width="60" height="12" rx="2" fill="#f5f5f5"/>
+<text x="864" y="429" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SQL · RLS</text>
+<rect x="844" y="228" width="72" height="12" rx="2" fill="#f5f5f5"/>
+<text x="880" y="237" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CHECKPOINTS</text>
+<rect x="40" y="280" width="128" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="280" width="128" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+<rect x="48" y="288" width="28" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+<text x="62" y="297" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">USER</text>
+<text x="104" y="318" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Browsers</text>
+<text x="104" y="333" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">teams · jurors</text>
+<rect x="216" y="280" width="144" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="216" y="280" width="144" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.3)" stroke-width="1"/>
+<rect x="224" y="288" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+<text x="236" y="297" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">WEB</text>
+<text x="288" y="318" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Amplify Hosting</text>
+<text x="288" y="333" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Next.js · UI only</text>
+<rect x="400" y="280" width="112" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="400" y="280" width="112" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.3)" stroke-width="1"/>
+<rect x="408" y="288" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+<text x="418" y="297" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LB</text>
+<text x="456" y="318" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ALB</text>
+<text x="456" y="333" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">HTTPS · SSE</text>
+<rect x="576" y="152" width="160" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="576" y="152" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="584" y="160" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.4)" stroke-width="0.8"/>
+<text x="596" y="169" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+<text x="656" y="190" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Agent routes</text>
+<text x="656" y="205" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">LangGraph graphs</text>
+<rect x="576" y="408" width="160" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="576" y="408" width="160" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="584" y="416" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.4)" stroke-width="0.8"/>
+<text x="596" y="425" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">API</text>
+<text x="656" y="446" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Platform routes</text>
+<text x="656" y="461" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">no LLM · always on</text>
+<rect x="784" y="152" width="144" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="784" y="152" width="144" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<rect x="792" y="160" width="24" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+<text x="804" y="169" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+<text x="856" y="190" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LLM gateway</text>
+<text x="856" y="205" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">meter · kill switch</text>
+<rect x="784" y="280" width="144" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="784" y="280" width="144" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="792" y="288" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.4)" stroke-width="0.8"/>
+<text x="804" y="297" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LIB</text>
+<text x="856" y="318" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Market engine</text>
+<text x="856" y="333" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">deterministic</text>
+<rect x="992" y="152" width="136" height="64" rx="6" fill="#f5f5f5"/>
+<rect x="992" y="152" width="136" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.3)" stroke-width="1"/>
+<rect x="1000" y="160" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+<text x="1010" y="169" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">AI</text>
+<text x="1060" y="190" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Bedrock</text>
+<text x="1060" y="205" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Haiku · Sonnet 5.5</text>
+<rect x="992" y="280" width="136" height="192" rx="6" fill="#f5f5f5"/>
+<rect x="992" y="280" width="136" height="192" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<rect x="1000" y="288" width="20" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+<text x="1010" y="297" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+<text x="1060" y="382" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">RDS Postgres</text>
+<text x="1060" y="397" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">private · one DB</text>
+<text x="332" y="60" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="start">UI only: never reaches the database</text>
+<path d="M 326,56 Q 320,56 320,64 V 276" fill="none" stroke="rgba(45,49,66,0.4)" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="320" cy="278" r="2" fill="#2d3142"/>
+<text x="672" y="540" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="start">keeps working if Bedrock is down</text>
+<path d="M 666,536 Q 656,536 656,528 V 476" fill="none" stroke="rgba(45,49,66,0.4)" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="656" cy="474" r="2" fill="#2d3142"/>
+<line x1="40" y1="560" x2="1152" y2="560" stroke="rgba(45,49,66,0.1)" stroke-width="0.8"/>
+<text x="40" y="576" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="40" y="593" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<text x="60" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Spends LLM money</text>
+<rect x="176" y="593" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="196" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Service code</text>
+<rect x="288" y="593" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<text x="308" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Data store</text>
+<rect x="392" y="593" width="14" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.3)" stroke-width="1"/>
+<text x="412" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Managed service</text>
+<rect x="520" y="593" width="14" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+<text x="540" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">User</text>
+<line x1="592" y1="598" x2="620" y2="598" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<text x="628" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">HTTP from the browser</text>
+<line x1="760" y1="598" x2="788" y2="598" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="796" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Paid model call</text>
+<line x1="900" y1="598" x2="928" y2="598" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="936" y="601" fill="#4f5d75" font-size="9" font-family="'Geist', sans-serif">Internal call</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

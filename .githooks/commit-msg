@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Enforces Conventional Commits 1.0 on the commit header. See CONTRIBUTING.md §3.
+set -euo pipefail
+header=$(grep -v '^#' "$1" | head -n1)
+
+case "$header" in
+  Merge\ *|Revert\ \"*|fixup!\ *|squash!\ *|amend!\ *) exit 0 ;;
+esac
+
+types='feat|fix|docs|test|refactor|perf|build|ci|chore|revert|style'
+scopes='agent|engine|web|infra|db|kb|evals|prompts|specs|adr|skills|repo'
+re="^(${types})(\((${scopes})\))?!?: [^A-Z].*[^.]$"
+
+if [[ ! "$header" =~ $re ]]; then
+  echo "✗ Commit header is not a Conventional Commit:" >&2
+  echo "    $header" >&2
+  echo "  Expected: <type>(<scope>)?: <subject>   e.g. feat(agent): add log_decision tool" >&2
+  echo "  types:  ${types//|/, }" >&2
+  echo "  scopes: ${scopes//|/, }" >&2
+  echo "  subject: lower-case start, no trailing period. See CONTRIBUTING.md §3." >&2
+  exit 1
+fi
+if (( ${#header} > 72 )); then
+  echo "✗ Commit header is ${#header} chars; max is 72." >&2
+  exit 1
+fi

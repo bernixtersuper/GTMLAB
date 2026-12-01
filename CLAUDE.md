@@ -1,0 +1,36 @@
+# GTM Lab
+
+Go-to-market simulator plus coaching agent for the Tech Trek x Picante x Talo ideathon (18–19 Dec 2026). See `README.md` and `docs/`.
+
+## How we work: spec-driven development
+
+- Run the `sdd` skill for any new feature or change of scope. The flow is grill → `requirements.md` → `design.md` → `plan.md` → tickets → TDD. Details are in `docs/specs/README.md`.
+- Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
+- A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
+- Specs, code and identifiers are in English. Product copy (agent replies, UI) is in Rioplatense Spanish with voseo.
+- Stack (ADR-0002, 0006, 0007): AWS us-east-1. Next.js on Amplify, Python FastAPI + LangGraph on ECS Fargate, RDS Postgres, Claude through Bedrock (Haiku 5.5 default, Sonnet 5.5 for assessor and brief).
+
+## Repo rules (full text: `CONTRIBUTING.md`)
+
+- Commits and PR titles use Conventional Commits: `<type>(<scope>): <subject>`, ≤ 72 chars, lower-case subject, no trailing period. Requirement IDs go in a `Refs:` footer. Spec/ADR changes are committed separately from code. The `.githooks/commit-msg` hook enforces this.
+- Never commit to `main`. Work on `<author>/<slug>` branches; PRs are squash-merged.
+- `make test` must never reach the network or Bedrock. Use the fake LLM.
+- Changing `prompts/`, tool descriptions or model/effort settings requires running the affected eval suites (`make eval SUITE=… BUDGET_USD=…`) and pasting results into the PR.
+- Cost cap is USD 100 total on AWS (ADR-0007). Don't run evals or create AWS resources without saying the expected cost first. All infrastructure goes through CDK in `infra/`.
+
+## Non-negotiables
+
+- The market engine is deterministic. No LLM decides who buys, conversion or traction (ADR-0001).
+- A human juror rules on checkpoints. The agent's assessment is advisory only (ADR-0004).
+- The decision log is append-only.
+- Team isolation is enforced server-side.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `bernixtersuper/GTMLAB` via `gh`. Tickets cite their spec and requirement IDs. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

@@ -1,0 +1,36 @@
+name: agent
+
+on:
+  pull_request:
+    paths: ["agent/**", ".github/workflows/agent.yml"]
+  push:
+    branches: [main]
+    paths: ["agent/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gtmlab
+          POSTGRES_PASSWORD: gtmlab
+          POSTGRES_DB: gtmlab
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U gtmlab" --health-interval 2s --health-retries 20
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.12.5"
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check . && uv run mypy src
+      - run: uv run pytest   # pytest-socket: only localhost is reachable

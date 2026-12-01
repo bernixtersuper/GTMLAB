@@ -1,0 +1,31 @@
+# Local stack (NFR-11). No AWS: the agent runs with the fake LLM unless GTMLAB_LLM_BACKEND=bedrock.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gtmlab
+      POSTGRES_PASSWORD: gtmlab
+      POSTGRES_DB: gtmlab
+    ports: ["5433:5432"]
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gtmlab"]
+      interval: 2s
+      retries: 20
+
+  agent:
+    build: ./agent
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      GTMLAB_DATABASE_URL: postgresql://gtmlab:gtmlab@db:5432/gtmlab
+      GTMLAB_JWT_SECRET: dev-secret-change-me
+      GTMLAB_LLM_BACKEND: ${GTMLAB_LLM_BACKEND:-fake}
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  db-data:

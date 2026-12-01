@@ -88,13 +88,16 @@ audit_event (                     -- every tool call and agent write (NFR-04)
 
 flag ( id, team_id, at, kind, excerpt, reviewed_by )   -- injection attempts (BR-08, FR-18)
 
+staff ( id, role, code, name )    -- juror/mentor/organizer codes; provisional until E1 decides staff login
+app_flag ( key, value, updated_at, updated_by )         -- agent_enabled kill switch (§4.4)
+
 llm_call (                        -- spend meter (NFR-07, ADR-0007)
   id, at, role text,              -- coach|assessor|brief|jury_qa|eval
   team_id null, model, input_tokens, cache_read_tokens, cache_write_tokens,
   output_tokens, usd numeric(10,6), stop_reason, trace_id )
 ```
 
-**Timeline (FR-11)** is a SQL view: `UNION ALL` of `decision`, `launch`, `survey`, `submission` and `ruling`, ordered by timestamp. It's one query because everything is in one database (ADR-0002).
+**Timeline (FR-11)** is a SQL view (`security_invoker`, so RLS applies; built with decision, submission and ruling, engine rows join when A2 lands): `UNION ALL` of `decision`, `launch`, `survey`, `submission` and `ruling`, ordered by timestamp. It's one query because everything is in one database (ADR-0002).
 
 ## 4. Coach graph (team-facing)
 
@@ -128,7 +131,22 @@ START → load_context → agent ⇄ tools → (confirm_decision interrupt) → 
 
 - Socratic (ADR-0005). If the team asks "what ICP should we pick?", the agent asks back about their evidence, points to the framework, and offers to log the decision once they make it. If the agent does state a concrete option, it must call `log_decision(author='agent')` or say explicitly that it's only an example. The eval set (§9) checks this.
 - Team text is wrapped as data (`<team_message>…</team_message>`). Form and survey text inside tool results is marked untrusted (NFR-06).
-- Checkpoint reminders (FR-08): `load_context` adds a mid-conversation system message when a deadline is under 30 min away. Mid-conversation system messages are supported on Haiku 5.5 and Sonnet 5.5 through Bedrock, and keep the cached prefix intact. Confirm on the Mantle endpoint in T-01. Fallback: append a reminder text block to the user turn.
+- Per-turn context and checkpoint reminders (FR-08): `load_context` writes a compact facts block (time, checkpoints with minutes left and status) that the gateway sends as a **second system block after the cache breakpoint**, so it changes every turn without breaking the cached prefix. When a checkpoint is pending and due in ≤ 30 min, the block adds a `RECORDATORIO` line asking the model to mention it. (Built 2026-12-01; no mid-conversation system message needed, so T-01's open check on that is moot.)
+
+### 4.3b HTTP contract (built 2026-12-01)
+
+| Route | Role | Notes |
+| --- | --- | --- |
+| `POST /auth/login {code}` | — | Team or staff code → JWT (§2) |
+| `POST /coach/chat {message}` or `{resume}` | team | SSE events: `token` (text), `tool_start`/`tool_end` `{name, ok}`, `interrupt` `{id, value:{type: confirm_decision\|confirm_submission, tool_call_id, draft}}`, `error` `{code, message}`, `done`. 503 when the kill switch is off, 429 over the per-team rate (6/min). FastAPI sends a `: ping` comment every 15 s |
+| `GET /coach/thread` | team | History plus pending confirmation cards, so a reload rebuilds the UI |
+| `POST /decisions`, `GET /decisions` | team | Manual form (FR-19); always `author=team`, `source=manual_form` |
+| `GET /checkpoints`, `POST /submissions`, `GET /timeline` | team | Status per checkpoint; late flag; own timeline |
+| `GET /jury/teams`, `GET /jury/teams/{id}/timeline` | juror, mentor, organizer | |
+| `GET /jury/teams/{id}/submissions`, `POST /jury/submissions/{id}/ruling` | juror, organizer | Assessment shown here only (OQ-04) |
+| `GET/POST /organizer/agent`, `POST /organizer/checkpoints/reload`, `GET /organizer/teams`, `GET /organizer/flags`, `POST /organizer/flags/{id}/review` | organizer | Kill switch, config reload (FR-16), panel (FR-18) |
+
+Confirm tools (`log_decision`, `draft_submission`) never write. The `tools` node runs the other tools; a `confirm` node raises one `interrupt` per draft, validated with `response_schema` (`{action: confirm|edit|discard, draft?}`), and writes after it, idempotent on `(thread_id, tool_call_id)`.
 
 ### 4.4 Fallback path (FR-19, NFR-01, NFR-11)
 

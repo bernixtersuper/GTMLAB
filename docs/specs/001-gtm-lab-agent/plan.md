@@ -1,6 +1,6 @@
 # 001 — GTM Lab agent: plan
 
-Status: **approved 2026-12-01** · Local-only until 2026-12-01; T-19 started that day for a light demo (Terraform, ADR-0008) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
+Status: **approved 2026-12-01** · T-19 deployed 2026-12-01 to sa-east-1 for a light demo (Terraform, ADR-0008/0009), running the fake model until Bedrock access is granted · Current state: [handoff](../../handoff.md) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
 
 Calendar (C-05): requirements frozen 3 Dec · cloud resources no earlier than 4 Dec (§7) · engine functions stable 7 Dec (A-01) · agent end-to-end 12 Dec · feature freeze 14 Dec · dry run 15–16 Dec · code freeze 17 Dec · event 18–19 Dec.
 

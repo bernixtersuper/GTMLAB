@@ -86,10 +86,10 @@ async def list_for_team(
               select distinct on (id) * from checkpoint_def order by id, version desc
             ), last_sub as (
               select distinct on (checkpoint_id) checkpoint_id, id, submitted_at, late
-              from submission where team_id = %s order by checkpoint_id, submitted_at desc
+              from submission where team_id = %s order by checkpoint_id, submitted_at desc, seq desc
             ), last_ruling as (
               select distinct on (submission_id) submission_id, verdict, comment
-              from ruling order by submission_id, created_at desc
+              from ruling order by submission_id, created_at desc, seq desc
             )
             select l.id, l.version, l.title_es, l.opens_at, l.due_at, l.deliverables,
                    s.id as submission_id, s.submitted_at, s.late, r.verdict, r.comment

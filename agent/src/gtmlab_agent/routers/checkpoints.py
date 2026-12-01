@@ -37,3 +37,12 @@ async def submit(body: SubmissionDraft, ctx: TeamCtx, request: Request) -> dict[
         raise HTTPException(404, "Ese checkpoint no existe.") from e
     except MissingDeliverables as e:
         raise HTTPException(422, f"Faltan entregables obligatorios: {', '.join(e.keys)}") from e
+
+
+@router.get("/timeline")
+async def my_timeline(ctx: TeamCtx, request: Request) -> list[dict[str, Any]]:
+    """The team's own timeline (FR-09)."""
+    from gtmlab_agent.timeline import team_timeline
+
+    assert ctx.team_id
+    return await team_timeline(request.app.state.pool, ctx, ctx.team_id)

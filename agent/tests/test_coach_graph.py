@@ -72,3 +72,19 @@ async def test_fr01_context_block_is_outside_cached_prefix(deps_for):
     system = fake.calls[0]["system"]
     assert "cache_control" in system[0] and "cache_control" not in system[-1]
     assert "Checkpoint 1" in system[-1]["text"]  # dynamic team context
+
+
+async def test_fr08_reminder_injected_within_30_minutes_of_deadline(deps_for):
+    t_minus_20 = datetime(2026, 12, 19, 1, 10, tzinfo=UTC)  # 22:10 ART, CP1 due 22:30
+    graph = build_coach_graph(InMemorySaver())
+    deps, fake = deps_for([text_reply("ok")], now=t_minus_20)
+    await collect(graph, deps, "hola", thread="team:t-remind")
+    dynamic = fake.calls[0]["system"][-1]["text"]
+    assert "RECORDATORIO" in dynamic and "Checkpoint 1" in dynamic and "20 min" in dynamic
+
+
+async def test_fr08_no_reminder_when_far_from_deadline_or_already_submitted(deps_for):
+    graph = build_coach_graph(InMemorySaver())
+    deps, fake = deps_for([text_reply("ok")])  # 20:00 ART: 150 min to CP1
+    await collect(graph, deps, "hola", thread="team:t-noremind")
+    assert "RECORDATORIO" not in fake.calls[0]["system"][-1]["text"]

@@ -21,6 +21,7 @@ We picked us-east-1 because Claude isn't offered in-region in São Paulo (sa-eas
 
 ## Consequences
 
+- Amplify's server-side compute can't reach the private RDS, so **Next.js never touches the database**. Every read and write goes through the Python service's API (agent routes + no-LLM platform routes).
 - Bedrock has no server-side refusal fallback. We check `stop_reason == "refusal"` and reply with a fixed Spanish message.
 - Model access must be enabled in the AWS account before T-01.
 - The infrastructure is torn down after the 30-day retention window (OQ-08), keeping only a final snapshot.

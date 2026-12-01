@@ -33,3 +33,20 @@ def database_url() -> Iterator[str]:
 @pytest.fixture(scope="session")
 def settings(database_url: str) -> Settings:
     return Settings(database_url=database_url, jwt_secret="test-secret", llm_backend="fake")
+
+
+@pytest.fixture(scope="session")
+async def pool(settings: Settings):
+    from gtmlab_agent.db import make_pool
+    from gtmlab_agent.migrate import migrate
+
+    p = make_pool(settings.database_url)
+    await p.open()
+    await migrate(p)
+    async with p.connection() as conn:
+        await conn.execute(
+            "insert into team (id, code, name) values ('team-a','AAA111','Equipo A'),"
+            " ('team-b','BBB222','Equipo B') on conflict do nothing"
+        )
+    yield p
+    await p.close()

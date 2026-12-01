@@ -10,7 +10,7 @@ db:            ## just Postgres, for tests and `make dev`
 	docker compose up -d --wait db
 
 dev: db        ## agent service with reload, against the compose Postgres
-	cd agent && GTMLAB_JWT_SECRET=dev-secret-change-me uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000
+	cd agent && GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest

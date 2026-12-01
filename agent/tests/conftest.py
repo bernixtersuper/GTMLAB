@@ -32,7 +32,11 @@ def database_url() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def settings(database_url: str) -> Settings:
-    return Settings(database_url=database_url, jwt_secret="test-secret", llm_backend="fake")
+    return Settings(
+        database_url=database_url,
+        jwt_secret="test-secret-test-secret-test-secret-0",
+        llm_backend="fake",
+    )
 
 
 @pytest.fixture(scope="session")
@@ -47,6 +51,12 @@ async def pool(settings: Settings):
         await conn.execute(
             "insert into team (id, code, name) values ('team-a','AAA111','Equipo A'),"
             " ('team-b','BBB222','Equipo B') on conflict do nothing"
+        )
+        await conn.execute(
+            "insert into staff (id, role, code, name) values"
+            " ('juror-1','juror','JURY01','Jurado Uno'),"
+            " ('mentor-1','mentor','MENT01','Mentora Uno'),"
+            " ('org-1','organizer','ORG001','Organizadora') on conflict do nothing"
         )
     yield p
     await p.close()

@@ -5,6 +5,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from gtmlab_agent.db import make_pool
+from gtmlab_agent.migrate import migrate
+from gtmlab_agent.routers import auth, jury
 from gtmlab_agent.settings import Settings
 
 
@@ -15,6 +17,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = make_pool(settings.database_url)
         await pool.open()
+        if settings.auto_migrate:
+            await migrate(pool)
         app.state.pool = pool
         app.state.settings = settings
         try:
@@ -29,6 +33,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
+
+    app.include_router(auth.router)
+    app.include_router(jury.router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:

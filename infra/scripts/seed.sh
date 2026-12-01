@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Seed the cloud DB with demo teams and staff. Codes are random per run (the repo's seed_dev.sql codes
+# are public, so they never go to the cloud) and printed once here; rerunning rotates them. Runs as a one-off Fargate task
+# with the service's network and secrets, since RDS has no public endpoint.
+set -euo pipefail
+export AWS_PAGER=""
+cd "$(dirname "$0")/.."
+code() { LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' </dev/urandom | head -c 6; }
+
+SQL="insert into team (id, code, name) values"
+LINES=()
+for i in 1 2 3 4 5 6; do
+  c=$(code); SQL+=" ('team-$i','$c','Equipo $i'),"; LINES+=("Equipo $i: $c")
+done
+SQL="${SQL%,} on conflict (id) do update set code = excluded.code; insert into staff (id, role, code, name) values"
+for s in "juror-1 juror Jurado" "mentor-1 mentor Mentor" "org-1 organizer Organización"; do
+  read -r id role name <<<"$s"; c=$(code); SQL+=" ('$id','$role','$c','$name 1'),"; LINES+=("$name 1 ($role): $c")
+done
+SQL="${SQL%,} on conflict (id) do update set code = excluded.code;"
+
+NET=$(terraform output -json task_network)
+OVERRIDES=$(jq -n --arg sql "$SQL" '{containerOverrides:[{name:"agent",
+  command:["python","-c","import os,psycopg; psycopg.connect(os.environ[\"GTMLAB_DATABASE_URL\"],autocommit=True).execute(os.environ[\"SEED_SQL\"]); print(\"seeded\")"],
+  environment:[{name:"SEED_SQL",value:$sql}]}]}')
+NETCFG=$(jq -n --argjson n "$NET" '{awsvpcConfiguration:{subnets:$n.subnets,securityGroups:$n.security_groups,assignPublicIp:"ENABLED"}}')
+CLUSTER=$(terraform output -raw cluster)
+TASK=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE \
+  --task-definition "$(terraform output -raw task_definition_family)" \
+  --network-configuration "$NETCFG" --overrides "$OVERRIDES" --query 'tasks[0].taskArn' --output text)
+aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
+EXIT=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode' --output text)
+[ "$EXIT" = "0" ] || { echo "seed task failed (exit $EXIT); see CloudWatch /gtmlab/agent"; exit 1; }
+echo "Seeded. Login codes (a rerun rotates them; old codes stop working):"
+printf '  %s\n' "${LINES[@]}"

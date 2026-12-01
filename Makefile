@@ -1,4 +1,4 @@
-.PHONY: dev up down db test lint fmt seed eval
+.PHONY: dev up down db test lint fmt seed eval infra-init infra-plan infra-first-deploy deploy cloud-seed
 
 up:            ## full local stack (Postgres + agent service, fake LLM)
 	docker compose up -d --build --wait
@@ -30,3 +30,23 @@ fmt:
 
 seed:          ## dev teams and staff codes into the compose database
 	docker compose exec -T db psql -U gtmlab -d gtmlab < agent/scripts/seed_dev.sql
+
+# --- AWS (ADR-0008: Terraform + AWS CLI). Creating resources costs money: see infra/README.md first.
+TF = terraform -chdir=infra
+
+infra-init:    ## one-time: state bucket + terraform init
+	infra/scripts/bootstrap-state.sh
+	$(TF) init -backend-config=backend.hcl
+
+infra-plan:
+	$(TF) plan
+
+infra-first-deploy: ## ECR first, push an image, then everything else
+	$(TF) apply -target=aws_ecr_repository.agent
+	infra/scripts/deploy.sh
+
+deploy:        ## build + push the agent image and roll the service
+	infra/scripts/deploy.sh
+
+cloud-seed:    ## demo teams/staff with random codes (printed once)
+	infra/scripts/seed.sh

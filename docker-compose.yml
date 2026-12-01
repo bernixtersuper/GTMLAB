@@ -14,7 +14,9 @@ services:
       retries: 20
 
   agent:
-    build: ./agent
+    build:
+      context: ./agent
+      additional_contexts: { config: ./config }
     depends_on:
       db: { condition: service_healthy }
     environment:

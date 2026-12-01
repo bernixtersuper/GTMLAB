@@ -5,6 +5,8 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
+# checkpoint config ships in the image (build with --build-context config=../config); compose mounts over it
+COPY --from=config checkpoints.yaml /config/checkpoints.yaml
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 GTMLAB_CHECKPOINTS_PATH=/config/checkpoints.yaml
 EXPOSE 8000
 CMD ["python", "-m", "gtmlab_agent"]

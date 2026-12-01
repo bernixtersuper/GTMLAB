@@ -8,7 +8,7 @@ cd "$ROOT/infra"
 REPO=$(terraform output -raw ecr_repository)
 TAG=$(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD -- agent config || echo "-dirty")
 
-export AWS_REGION=$(terraform output -raw region) # the CLI default may be another region
+export AWS_REGION=$(cut -d. -f4 <<<"$REPO") # <acct>.dkr.ecr.<region>...; the CLI default may differ
 aws ecr get-login-password | docker login --username AWS --password-stdin "${REPO%%/*}"
 docker buildx build --platform linux/arm64 --build-context config="$ROOT/config" \
   -t "$REPO:$TAG" --push "$ROOT/agent"

@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Seed the cloud DB with demo teams and staff. Codes are random per run (the repo's seed_dev.sql codes
-# are public, so they never go to the cloud) and printed once here; rerunning rotates them. Runs as a one-off Fargate task
+# are public, so they never go to the cloud), printed here and stored in Secrets Manager
+# (gtmlab/demo-codes); rerunning rotates them. Runs as a one-off Fargate task
 # with the service's network and secrets, since RDS has no public endpoint.
 set -euo pipefail
 export AWS_PAGER=""
 cd "$(dirname "$0")/.."
 export AWS_REGION=$(terraform output -raw region) # the CLI default may be another region
-code() { LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' </dev/urandom | head -c 6; }
+# finite read: `tr </dev/urandom | head` dies of SIGPIPE under pipefail
+code() { head -c 512 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-6; }
 
 SQL="insert into team (id, code, name) values"
 LINES=()
@@ -31,5 +33,7 @@ TASK=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE \
 aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
 EXIT=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode' --output text)
 [ "$EXIT" = "0" ] || { echo "seed task failed (exit $EXIT); see CloudWatch /gtmlab/agent"; exit 1; }
-echo "Seeded. Login codes (a rerun rotates them; old codes stop working):"
+aws secretsmanager put-secret-value --secret-id "$(terraform output -raw demo_codes_secret)" \
+  --secret-string "$(printf '%s\n' "${LINES[@]}")" >/dev/null
+echo "Seeded. Login codes (a rerun rotates them; also stored in secret gtmlab/demo-codes):"
 printf '  %s\n' "${LINES[@]}"

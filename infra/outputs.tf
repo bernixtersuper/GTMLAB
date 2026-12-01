@@ -28,3 +28,7 @@ output "task_network" {
     security_groups = [aws_security_group.agent.id]
   }
 }
+
+output "demo_codes_secret" {
+  value = aws_secretsmanager_secret.demo_codes.name
+}

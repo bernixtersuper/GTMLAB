@@ -57,3 +57,10 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_id     = aws_secretsmanager_secret.jwt.id
   secret_string = random_password.jwt.result
 }
+
+# Demo login codes written by scripts/seed.sh, so whoever runs the demo can read them:
+# aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/demo-codes --query SecretString --output text
+resource "aws_secretsmanager_secret" "demo_codes" {
+  name                    = "gtmlab/demo-codes"
+  recovery_window_in_days = 0
+}

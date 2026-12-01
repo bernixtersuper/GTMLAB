@@ -12,7 +12,7 @@ Library APIs named here (LangGraph, the `anthropic` SDK's Bedrock client) must b
                         │
    Next.js app (Amplify Hosting), owned with platform front 2  ← FR-01, FR-10, OQ-09
    - login: team code / juror / mentor / organizer
-   - signs a short-lived JWT {role, team_id?}
+   - sends the code to POST /auth/login, keeps the returned JWT {role, team_id?}
    - UI only: never touches Postgres or Bedrock
                         │ HTTPS + SSE (JWT) via CloudFront → internal ALB (§8)
    Agent service (Python, FastAPI + LangGraph, ECS Fargate)  ← C-01, ADR-0002/0006
@@ -39,7 +39,7 @@ The service has two kinds of routes: the **agent** routes (LangGraph, LLM) and t
 | `juror` | All teams, briefs, assessments | Rule on submissions, query the jury agent |
 | `organizer` | Everything | Edit checkpoint config, re-index the knowledge base, kill switch |
 
-- The JWT is verified in the agent service. `team_id` is taken from the token, never from the request body or model output.
+- The agent service checks the code (`team` or `staff` table) and signs the JWT (HS256, 14 h, secret ≥ 32 bytes), because Next.js has no database access (§1). Next.js only stores and forwards it. It is verified on every request. `team_id` is taken from the token, never from the request body or model output. (Changed 2026-12-01 in T-04; this was "Next.js signs the JWT".)
 - Every tool function receives a `ctx` with `role` and `team_id`, injected by the graph runtime and not visible to the model. Every SQL query filters on `ctx.team_id` for the team role.
 - Postgres row-level security on team-scoped tables is the second line of defense: the service sets `app.team_id` per transaction.
 

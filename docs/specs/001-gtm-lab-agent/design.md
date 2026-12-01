@@ -14,7 +14,7 @@ Library APIs named here (LangGraph, the `anthropic` SDK's Bedrock client) must b
    - login: team code / juror / mentor / organizer
    - signs a short-lived JWT {role, team_id?}
    - UI only: never touches Postgres or Bedrock
-                        │ HTTPS + SSE (JWT)
+                        │ HTTPS + SSE (JWT) via CloudFront → internal ALB (§8)
    Agent service (Python, FastAPI + LangGraph, ECS Fargate)  ← C-01, ADR-0002/0006
    ├─ coach graph   (one thread per team)
    ├─ jury graph    (brief + Q&A, read-only tools)
@@ -56,7 +56,8 @@ decision (                        -- append-only (BR-09): INSERT only, enforced 
   author text check (author in ('team','agent')),   -- BR-03
   source text check (source in ('chat','manual_form')), -- FR-19
   supersedes uuid null fk decision,
-  thread_id text null, message_id text null          -- jump back to the conversation
+  thread_id text null, message_id text null,         -- jump back to the conversation
+  tool_call_id text null,          -- unique (thread_id, tool_call_id): a resumed interrupt re-runs its node, so the insert must be idempotent (T-01)
 )
 
 checkpoint_def (                  -- loaded from config/checkpoints.yaml, versioned (FR-16)
@@ -106,6 +107,7 @@ START → load_context → agent ⇄ tools → (confirm_decision interrupt) → 
 - **Thread:** one LangGraph thread per team (`thread_id = team:<id>`), persisted by the Postgres checkpointer (NFR-03, A-02).
 - **load_context** (deterministic node, no LLM): reads the team's form, latest traction summary, open checkpoints with time left, and the last N decisions. It builds a compact context block, which gives the model memory through data instead of transcript length.
 - **agent:** Claude with tools. System prompt = role and Socratic rules (BR-02) + knowledge base excerpt + output language rules (NFR-09).
+- **Nodes are ours, not prebuilt** (T-01): the `agent ⇄ tools` loop is ~60 lines calling the LLM gateway, because LangGraph's prebuilt tool nodes expect LangChain messages. `ctx` reaches tools through LangGraph's `context=` runtime parameter, never the message list. Tokens stream with `stream_mode=["custom","updates"]` (the `messages` mode sees nothing from a direct SDK call). Pins: `langgraph==1.2.25`, `langgraph-checkpoint-postgres==3.2.1` (`AsyncPostgresSaver`, psycopg pool with `autocommit=True, prepare_threshold=0`, explicit `setup()`). Fallback if the loop drags: `langchain-aws` `ChatAnthropicMantle`.
 - **confirm_decision:** `log_decision` doesn't write. It raises a LangGraph `interrupt` carrying the draft entry. The UI renders a confirmation card (confirm / edit / discard), and the resumed value is what gets inserted (FR-05, ADR-0003).
 
 ### 4.2 Tools
@@ -174,7 +176,7 @@ All calls go through one **LLM gateway** module. It is the only code that touche
 
 ### Cost budget (cap: USD 100 total, NFR-07)
 
-LLM prices are Bedrock list prices for us-east-1, checked 2026-12-01 with the AWS Pricing API. Global profile: Haiku 5.5 is 0.10 in / 0.50 out / 0.01 cache read; Sonnet 5.5 is 2 / 10 / 0.10, all per million tokens. In-region adds about 10%.
+LLM prices are Bedrock list prices for us-east-1, checked 2026-12-01 with the AWS Pricing API. Global profile: Haiku 5.5 is 0.10 in / 0.50 out / 0.01 cache read; Sonnet 5.5 is 2 / 10 / 0.10, all per million tokens. The mantle endpoint most likely bills the **regional** rate (+10%): Haiku 0.11 / 0.55 / 0.1375 cache write (5 min) / 0.011 cache read; Sonnet 2.2 / 11 / 2.75 / 0.11. The gateway meter uses the regional rates. Confirm on the first dev bill's usage type. Haiku 5.5 charges 5× for the **whole request** above 100k input tokens, so the gateway rejects prompts over 90k tokens.
 
 | Item | Assumption | USD |
 | --- | --- | --- |
@@ -185,14 +187,15 @@ LLM prices are Bedrock list prices for us-east-1, checked 2026-12-01 with the AW
 | Development, evals, dry run (LLM) | Hard cap via meter | 15 |
 | Fargate | 0.5 vCPU / 1 GB, ~16 days, +1 task on event night | ~10 |
 | ALB | ~16 days | ~10 |
-| Public IPv4 | ~3 addresses | ~6 |
+| Public IPv4 | 1–2 addresses (Fargate tasks; ALB is internal behind CloudFront) | ~3 |
+| CloudFront | free tier covers event traffic | ~0 |
 | RDS `db.t4g.micro` + 20 GB gp3 | ~16 days | ~8 |
 | Amplify Hosting | builds + SSR | ~4 |
 | Secrets Manager, CloudWatch, ECR | | ~4 |
 | Final snapshot (30-day retention) | | ~2 |
-| **Total** | | **~64** |
+| **Total** | | **~61** |
 
-That leaves about USD 36 of buffer. The guards:
+That leaves about USD 39 of buffer. The guards:
 
 - An AWS Budgets alarm at USD 50 / 80 / 100.
 - The gateway's kill switch trips when the event-night LLM meter passes USD 25 or the dev/eval meter passes USD 20.
@@ -201,10 +204,11 @@ That leaves about USD 36 of buffer. The guards:
 ## 8. Deployment (OQ-07, NFR-01, NFR-11, ADR-0006)
 
 - **Region:** us-east-1 for everything.
-- **IaC:** AWS CDK in Python, so the agent and the infrastructure share one language. Stacks: `network` (VPC, public subnets only, no NAT), `data` (RDS, Secrets Manager), `agent` (ECR, Fargate service, ALB with idle timeout ≥ 300 s for SSE), `web` (Amplify app). Budgets alarm in `data`.
-- **Agent service:** one Fargate task with ALB health checks; scaled to 2 tasks on 18 Dec. Shared state lives only in Postgres, so tasks are stateless. The IAM task role can only call `bedrock:InvokeModel*` on the two model ARNs and read its secrets.
+- **IaC:** AWS CDK in Python, so the agent and the infrastructure share one language. Stacks: `network` (VPC, public subnets only, no NAT), `data` (RDS, Secrets Manager), `agent` (ECR, Fargate service, **internal** ALB with idle timeout ≥ 300 s, CloudFront distribution with a VPC origin), `web` (Amplify app). Budgets alarm in `data`. No Redis.
+- **HTTPS without a domain (T-01):** an HTTPS Amplify page can't call an `http://` ALB (mixed content), and ACM can't issue for `*.elb.amazonaws.com`. CloudFront's default `*.cloudfront.net` certificate fronts an internal ALB through a VPC origin: caching off, forward `Authorization` and `Origin`, allow `OPTIONS`/`POST`. This also removes the ALB's public IPs. CORS is handled in FastAPI. The browser uses a fetch-based stream (not `EventSource`, which can't send `Authorization`), and the server sends an SSE comment ping every ≤ 15 s so neither CloudFront's origin timeout nor the ALB cuts it. uvicorn keep-alive > ALB idle timeout.
+- **Agent service:** one Fargate task with ALB health checks; scaled to 2 tasks on 18 Dec. Shared state lives only in Postgres, so tasks are stateless (T-01 resumed one thread from a second graph instance). The IAM task role can only call `bedrock-mantle:CreateInference` on `arn:aws:bedrock-mantle:us-east-1:<acct>:project/*`, conditioned on `bedrock-mantle:Model` ∈ {Haiku 5.5, Sonnet 5.5}, and read its secrets. `AWS_BEARER_TOKEN_BEDROCK` must stay unset, because it overrides the role.
 - **Postgres:** RDS single-AZ, point-in-time recovery on, manual snapshot at 19:30 on 18 Dec. Not publicly accessible; the Fargate security group is the only ingress.
-- **Next.js:** Amplify Hosting, connected to the GitHub repo; preview branches off.
+- **Next.js:** Amplify Hosting, connected to the GitHub repo; preview branches off. Classic Amplify Hosting supports SSR for Next.js 12–15 only, without streaming; the new Amplify needs Next.js ≥ 15.5.15 and caps functions at 60 s. Either way the chat stream goes **browser → CloudFront → agent service directly**, never through a Next.js route. Runtime env vars are written to `.env.production` at build time on classic.
 - **Observability:** CloudWatch logs + `audit_event` + `llm_call`. LangSmith is optional and stays off unless free.
 - **Local:** `docker compose up` runs Postgres, the agent service (with Bedrock or a fake LLM) and Next.js dev.
 - **After the event:** scale Fargate to 0, delete the ALB, take a final RDS snapshot and delete the instance (OQ-08). Restore only if the retro needs it.
@@ -264,3 +268,14 @@ Test names start with the FR or NFR they verify (`test_fr05_decision_not_saved_w
 2. **LangGraph:** the current `interrupt`/resume API and the Postgres checkpointer package. Expose the graph through our own FastAPI + SSE (default), or through the LangGraph server API? That decides whether LangChain's Agent Chat UI or assistant-ui works as-is. Fallback: a custom chat component in Next.js.
 3. **Amplify:** Amplify Hosting supports the Next.js version front 2 picks, and SSE from the browser to the ALB works across origins (CORS).
 4. **Knowledge-base size:** put it all in the cached prompt (≤30k tokens) or use Postgres full-text search.
+
+### Results (2026-12-01, docs + local runs; no Bedrock call made yet)
+
+| # | Answer | Changed |
+| --- | --- | --- |
+| 1 | `anthropic[bedrock]>=2.11,<3` (`AsyncAnthropicBedrockMantle`, SigV4 via the task role). IDs `anthropic.claude-haiku-5-5` / `anthropic.claude-sonnet-5-5`, no `us.` prefix. Effort, structured outputs, `cache_control` (≥ 512 tokens, max 4 breakpoints) and mid-conversation system messages are documented on mantle. Forced `tool_choice` and prefill are rejected on both models. **Still open:** model access must be enabled in the account, and one live call (< USD 0.01) confirms the system-message and TTFT behavior. | §7 pricing, §8 IAM |
+| 2 | Own FastAPI + SSE. LangGraph Server needs an Enterprise license and Redis to self-host; Agent Chat UI is archived; assistant-ui's LangGraph runtime only talks to LangGraph Server. The chat and confirmation card are a custom Next.js component (assistant-ui `LocalRuntime` optional). | §3 `tool_call_id`, §4.1 |
+| 3 | Chat streams browser → CloudFront → internal ALB; never through Amplify compute. Front 2 picks classic Amplify (Next.js ≤ 15) or the new Amplify (≥ 15.5.15). | §1, §8 |
+| 4 | Open until `kb/` content exists (T-09). | — |
+
+AWS now recommends `bedrock-runtime` (also serves the Messages API) for new apps. The gateway keeps the endpoint a config value, so switching doesn't touch callers.

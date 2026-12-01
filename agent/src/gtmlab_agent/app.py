@@ -5,9 +5,21 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from gtmlab_agent.db import make_pool
+from gtmlab_agent.llm.gateway import Gateway
+from gtmlab_agent.llm.types import Backend
 from gtmlab_agent.migrate import migrate
 from gtmlab_agent.routers import auth, jury
 from gtmlab_agent.settings import Settings
+
+
+def _backend(settings: Settings) -> Backend:
+    if settings.llm_backend == "bedrock":
+        from gtmlab_agent.llm.bedrock import BedrockMantle
+
+        return BedrockMantle(settings.aws_region)
+    from gtmlab_agent.llm.fake import FakeLLM, dev_fake
+
+    return FakeLLM(dev_fake)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,6 +33,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await migrate(pool)
         app.state.pool = pool
         app.state.settings = settings
+        app.state.gateway = Gateway(
+            pool,
+            _backend(settings),
+            spend_cap_usd=settings.spend_cap_usd,
+            meter_since=settings.meter_since,
+        )
         try:
             yield
         finally:

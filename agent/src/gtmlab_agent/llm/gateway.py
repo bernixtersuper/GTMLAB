@@ -1,0 +1,161 @@
+"""LLM gateway: the only path to a model (design §7, NFR-07, NFR-01, ADR-0007).
+
+Picks model and effort per role, adds the cache breakpoint, refuses calls when the kill switch is
+off, logs every call with its USD cost to `llm_call`, and trips the switch at the spend cap.
+"""
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any, Literal
+
+from gtmlab_agent.context import Ctx
+from gtmlab_agent.db import Pool
+from gtmlab_agent.llm import pricing
+from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
+
+LLMRole = Literal["coach", "assessor", "brief", "jury_qa", "eval"]
+
+
+@dataclass(frozen=True)
+class RoleConfig:
+    model: str
+    effort: Effort
+    max_tokens: int
+
+
+ROLES: dict[LLMRole, RoleConfig] = {
+    "coach": RoleConfig(pricing.HAIKU, "low", 1500),
+    "jury_qa": RoleConfig(pricing.HAIKU, "low", 1500),
+    "assessor": RoleConfig(pricing.SONNET, "medium", 3000),
+    "brief": RoleConfig(pricing.SONNET, "medium", 4000),
+    "eval": RoleConfig(pricing.HAIKU, "low", 1500),
+}
+
+# Haiku 5.5 bills the whole request at 5x above 100k input tokens (design §7). Conservative guess:
+# ~3 characters per token for Spanish text and JSON.
+MAX_PROMPT_TOKENS = 90_000
+CHARS_PER_TOKEN = 3
+
+REFUSAL_TEXT = (
+    "Perdón, no puedo ayudarte con eso. Si es sobre tu idea, tus lanzamientos o las reglas, "
+    "reformulalo y seguimos."
+)
+
+
+class AgentDisabled(Exception):
+    """The kill switch is off (organizer toggle or spend cap). Platform routes keep working."""
+
+
+class PromptTooLarge(Exception):
+    pass
+
+
+class Gateway:
+    def __init__(
+        self,
+        pool: Pool,
+        backend: Backend,
+        *,
+        spend_cap_usd: Decimal,
+        meter_since: datetime | None = None,
+    ):
+        self._pool = pool
+        self._backend = backend
+        self._cap = spend_cap_usd
+        self._since = meter_since
+
+    async def agent_enabled(self) -> bool:
+        async with self._pool.connection() as conn:
+            row = await (
+                await conn.execute("select value from app_flag where key = 'agent_enabled'")
+            ).fetchone()
+        return bool(row and row["value"] is True)
+
+    async def set_agent_enabled(self, enabled: bool, *, by: str) -> None:
+        async with self._pool.connection() as conn:
+            await conn.execute(
+                "update app_flag set value = %s, updated_at = now(), updated_by = %s"
+                " where key = 'agent_enabled'",
+                (json.dumps(enabled), by),
+            )
+
+    async def spent_usd(self) -> Decimal:
+        async with self._pool.connection() as conn:
+            row = await (
+                await conn.execute(
+                    "select coalesce(sum(usd), 0) as s from llm_call"
+                    " where %s::timestamptz is null or at >= %s",
+                    (self._since, self._since),
+                )
+            ).fetchone()
+        return Decimal(row["s"]) if row else Decimal(0)
+
+    async def complete(
+        self,
+        *,
+        role: LLMRole,
+        ctx: Ctx | None,
+        system: str | list[dict[str, Any]],
+        messages: list[Message],
+        tools: list[dict[str, Any]] | None = None,
+        output_format: dict[str, Any] | None = None,
+        on_delta: OnDelta | None = None,
+        trace_id: str | None = None,
+    ) -> LLMResult:
+        if not await self.agent_enabled():
+            raise AgentDisabled()
+        cfg = ROLES[role]
+        system_blocks: list[dict[str, Any]] = (
+            [{"type": "text", "text": system}] if isinstance(system, str) else list(system)
+        )
+        size = len(json.dumps([system_blocks, messages, tools or []], ensure_ascii=False))
+        if size / CHARS_PER_TOKEN > MAX_PROMPT_TOKENS:
+            raise PromptTooLarge(f"~{size // CHARS_PER_TOKEN} tokens")
+        # Cache breakpoint at the end of the stable prefix (tools + system). Per-team context goes
+        # in the messages, after it (design §7).
+        system_blocks[-1] = {**system_blocks[-1], "cache_control": {"type": "ephemeral"}}
+
+        result = await self._backend.create(
+            model=cfg.model,
+            effort=cfg.effort,
+            system=system_blocks,
+            messages=messages,
+            tools=tools,
+            output_format=output_format,
+            max_tokens=cfg.max_tokens,
+            on_delta=on_delta,
+        )
+        result.usd = pricing.usd(cfg.model, result.usage)
+        await self._log(role, ctx, cfg.model, result, trace_id)
+        if result.stop_reason == "refusal":
+            result.content = [{"type": "text", "text": REFUSAL_TEXT}]
+            if on_delta:
+                on_delta(REFUSAL_TEXT)
+        if await self.spent_usd() >= self._cap:
+            await self.set_agent_enabled(False, by="spend_cap")
+        return result
+
+    async def _log(
+        self, role: LLMRole, ctx: Ctx | None, model: str, r: LLMResult, trace_id: str | None
+    ) -> None:
+        u = r.usage
+        async with self._pool.connection() as conn:
+            await conn.execute(
+                "insert into llm_call (role, team_id, model, input_tokens, cache_read_tokens,"
+                " cache_write_tokens, output_tokens, usd, stop_reason, trace_id)"
+                " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    role,
+                    ctx.team_id if ctx else None,
+                    model,
+                    u.get("input_tokens", 0),
+                    u.get("cache_read_input_tokens", 0),
+                    u.get("cache_creation_input_tokens", 0),
+                    u.get("output_tokens", 0),
+                    r.usd,
+                    r.stop_reason,
+                    trace_id,
+                ),
+            )

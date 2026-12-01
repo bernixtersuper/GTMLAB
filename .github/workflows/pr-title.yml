@@ -1,0 +1,23 @@
+name: pr-title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|docs|test|refactor|perf|build|ci|chore|revert|style'
+          scopes='agent|engine|web|infra|db|kb|evals|prompts|specs|adr|skills|repo'
+          re="^(${types})(\((${scopes})\))?!?: [^A-Z].*[^.]$"
+          if [[ ! "$TITLE" =~ $re ]] || (( ${#TITLE} > 72 )); then
+            echo "::error::PR title must be a Conventional Commit (≤72 chars), see CONTRIBUTING.md §3. Got: $TITLE"
+            exit 1
+          fi

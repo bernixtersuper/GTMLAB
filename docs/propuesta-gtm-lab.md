@@ -89,7 +89,7 @@ Lo que conviene decidir antes de construir, ordenado por impacto.
 
 El mayor riesgo de formato es que no entre todo en 12 horas de noche: 3 lanzamientos, encuestas, sub-entregas y un pitch ante el jurado a las 6 de la mañana. Hace falta un run of show cerrado antes del evento.
 
-**Run of show propuesto** (unos 12 equipos de 3, entre 30 y 40 personas):
+**Run of show propuesto** (6 equipos de 3, unas 18 personas; actualizado 1/12):
 
 | Horario | Bloque |
 | --- | --- |
@@ -101,7 +101,7 @@ El mayor riesgo de formato es que no entre todo en 12 horas de noche: 3 lanzamie
 | 02:00 | Pivot, sub-entregas y descanso opcional |
 | 04:30 | Cierre del lanzamiento 3 y del Lab |
 | 04:30 | Armado del pitch |
-| 06:00 | Pitches: 12 equipos × (4 min + 3 min de preguntas) ≈ 85 min |
+| 06:00 | Pitches: 6 equipos × (4 min + 3 min de preguntas) ≈ 45 min |
 | 07:30 | Deliberación del jurado |
 | 07:45 | Premiación y cierre a las 8:00 |
 
@@ -111,7 +111,7 @@ El mayor riesgo de formato es que no entre todo en 12 horas de noche: 3 lanzamie
 - **¿Ideatón o MVP?** El index dice "foco en idear, no en construir", pero el concepto pide MVP o demo. Hay que decidir qué espera el jurado, porque cambia en qué gastan la noche.
 - **¿El jurado llega fresco a las 6?** Picante, Talo y dos sponsors tienen que comprometerse a estar a esa hora. Si llegan tarde, se corre toda la mañana.
 - **Descanso y comida:** la guía de Hack Day recomienda un espacio oscuro y tranquilo para dormir, y una comida de verdad si el evento pasa de las 18. Con pitch a las 6, la calidad de las presentaciones depende de esto.
-- **Mentores:** con 12 equipos, ¿cuántos mentores despiertos hay entre las 2 y las 5, que es cuando más se necesitan para decidir pivots?
+- **Mentores:** con 6 equipos, ¿cuántos mentores despiertos hay entre las 2 y las 5, que es cuando más se necesitan para decidir pivots?
 
 ## Revisión crítica: jurado y cómo se gana
 

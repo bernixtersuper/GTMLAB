@@ -2,6 +2,8 @@
 
 Dec 1, 2026 · @Bernardo Ortiz
 
+> **Actualización 1/12:** el stack lo definen las ADRs en [`docs/adr/`](adr/), que mandan sobre este documento. Infra 100% en AWS (us-east-1), Claude vía Amazon Bedrock, una sola base Postgres (RDS) en lugar de Convex, y el agente coach como tercer frente ([spec 001](specs/001-gtm-lab-agent/requirements.md)). Son 6 equipos. Presupuesto total de AWS para el agente: USD 100.
+
 Del 1 al 18 de diciembre: el motor validado es el camino crítico, y la plataforma se construye en paralelo sobre un esquema de datos fijado el primer día.
 
 ## Camino crítico
@@ -16,7 +18,7 @@ Cada tarea tiene un criterio de terminado concreto, para que "casi listo" no cue
 
 | ID | Tarea | Depende de | Fechas | Listo cuando |
 | --- | --- | --- | --- | --- |
-| A1 | Repo y stack: Next.js, Convex, clave de Claude, deploy en Vercel | — | 1–2/12 | Una página desplegada lee y escribe en la base |
+| A1 | Repo y stack: Next.js (Amplify Hosting), Postgres en RDS, Claude vía Bedrock, todo en AWS (ADR-0002, ADR-0006) | — | 1–2/12 | Una página desplegada lee y escribe en la base |
 | A2 | Esquema de datos: persona, ficha, lanzamiento, resultado | — | 1–2/12 | Tipos en TypeScript acordados por los dos; no cambian sin avisar |
 | B1 | Lista cerrada de intereses (30 a 50) y verticales | — | 1–2/12 | Lista publicada con nombre y descripción de cada interés |
 | B2 | Dimensionar cada interés: cuántas personas en Argentina y de qué edades | B1 | 3–5/12 | Cada interés con número, rango de edad y fuente, o marcado como estimación |
@@ -68,6 +70,7 @@ Los tres frentes del diagrama se pueden repartir entre dos personas, siempre que
 - **Frente 1, mercado y motor (camino crítico):** para quien tenga más disponibilidad estas dos semanas. Es la parte que no se puede atrasar.
 - **Frente 2, plataforma:** es lo más delegable. Si Tommy está con exámenes, conviene sumar a alguien más del equipo para la ficha y las vistas.
 - **Supuestos de esta hoja de ruta:**
-  - Stack: Next.js en Vercel, Convex y la API de Claude.
+  - Stack: Next.js en Amplify Hosting, Postgres en RDS, servicio Python (motor + agente) en ECS Fargate y Claude vía Amazon Bedrock, todo en AWS us-east-1 (ADR-0002, ADR-0006).
+  - Frente 3, agente coach: Uriel, en paralelo, listo para la prueba en seco del 15–16/12 (spec 001).
   - Intereses como lista cerrada dimensionada antes del evento, sin búsqueda web en vivo.
   - Evento el 18/12 a la noche; si la fecha cambia, se corre todo el calendario.

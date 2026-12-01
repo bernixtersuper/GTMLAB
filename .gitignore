@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# node / next
+node_modules/
+.next/
+out/
+
+# cdk
+cdk.out/
+
+# local scratch (Pocock to-tickets local mode, handoffs)
+.scratch/
+.DS_Store

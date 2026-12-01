@@ -85,3 +85,29 @@ def test_nfr01_kill_switch_returns_503_with_form_hint(client):
 def test_nfr05_only_organizers_toggle_kill_switch(client):
     r = client.post("/organizer/agent", headers=token(client, "JURY01"), json={"enabled": False})
     assert r.status_code == 403
+
+
+def test_fr05_confirm_card_survives_reload_and_resumes(settings, checkpoints_loaded):
+    from gtmlab_agent.llm.fake import tool_reply
+
+    draft = {
+        "kind": "price",
+        "summary": "Subimos a USD 8",
+        "rationale": "Encuesta: 60% paga 8",
+        "author": "team",
+    }
+    fake = FakeLLM([tool_reply("log_decision", draft, id="tc-http"), text_reply("Registrado.")])
+    with TestClient(create_app(settings, backend=fake)) as c:
+        c.post("/organizer/agent", headers=token(c, "ORG001"), json={"enabled": True})
+        h = token(c, "AAA111")
+        events = sse(c, h, {"message": "subimos el precio"})
+        assert any(e["event"] == "interrupt" for e in events)
+        pending = c.get("/coach/thread", headers=h).json()["pending"]
+        assert pending[0]["value"]["draft"]["summary"] == "Subimos a USD 8"
+        events = sse(c, h, {"resume": {"action": "confirm"}})
+        assert "".join(e["data"] for e in events if e["event"] == "token") == "Registrado."
+        assert c.get("/coach/thread", headers=h).json()["pending"] == []
+        assert any(
+            d["summary"] == "Subimos a USD 8" and d["source"] == "chat"
+            for d in c.get("/decisions", headers=h).json()
+        )

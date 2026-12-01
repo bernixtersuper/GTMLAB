@@ -9,13 +9,15 @@ from typing import Annotated, Any, Literal, TypedDict
 from langgraph.config import get_stream_writer
 from langgraph.graph import START, StateGraph
 from langgraph.runtime import Runtime
-from langgraph.types import Checkpointer, Command
+from langgraph.types import Checkpointer, Command, interrupt
+from pydantic import BaseModel, ValidationError
 
 from gtmlab_agent import prompts
 from gtmlab_agent.checkpoints import list_for_team
-from gtmlab_agent.coach.tools import TOOL_SCHEMAS, TOOLS, render
+from gtmlab_agent.coach.tools import CONFIRM_TOOLS, TOOL_SCHEMAS, TOOLS, render
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
+from gtmlab_agent.decisions import DecisionDraft, SupersedeNotFound, insert_decision
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
 from gtmlab_agent.llm.types import Message
 
@@ -35,6 +37,14 @@ class CoachDeps:
 class CoachState(TypedDict, total=False):
     messages: Annotated[list[Message], operator.add]
     context: str
+    partial: list[dict[str, Any]]  # tool results waiting for confirm-tool results (one message)
+
+
+class ConfirmResume(BaseModel):
+    """What the team's confirmation card sends back (FR-05)."""
+
+    action: Literal["confirm", "edit", "discard"]
+    draft: dict[str, Any] | None = None
 
 
 async def load_context(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, Any]:
@@ -72,14 +82,19 @@ async def tools(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, Any
     deps = runtime.context
     writer = get_stream_writer()
     results = []
-    for use in _tool_uses(state["messages"][-1]):
+    uses = _tool_uses(state["messages"][-1])
+    for use in uses:
         name = use["name"]
+        if name in CONFIRM_TOOLS:
+            continue
         writer({"type": "tool_start", "name": name})
         tool = TOOLS.get(name)
         ok = tool is not None
         try:
             output = (
-                await tool.fn(deps, use.get("input") or {}) if tool else "Herramienta desconocida"
+                await tool.fn(deps, use.get("input") or {})
+                if tool and tool.fn
+                else "Herramienta desconocida"
             )
         except Exception as e:  # tool errors go back to the model, not to the team
             ok, output = False, f"Error: {type(e).__name__}"
@@ -93,7 +108,63 @@ async def tools(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, Any
                 **({} if ok else {"is_error": True}),
             }
         )
-    return {"messages": [{"role": "user", "content": results}]}
+    if any(u["name"] in CONFIRM_TOOLS for u in uses):
+        return {"partial": results}
+    return {"messages": [{"role": "user", "content": results}], "partial": []}
+
+
+async def confirm(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, Any]:
+    """Draft → interrupt → write only what the team confirmed (FR-05, design §4.1).
+
+    On resume LangGraph re-runs this node from the top, so nothing before `interrupt` writes, and
+    the insert is idempotent on (thread_id, tool_call_id).
+    """
+    deps = runtime.context
+    thread_id = runtime.execution_info.thread_id if runtime.execution_info else None
+    results = list(state.get("partial") or [])
+    for use in _tool_uses(state["messages"][-1]):
+        if use["name"] not in CONFIRM_TOOLS:
+            continue
+        results.append(
+            {
+                "type": "tool_result",
+                "tool_use_id": use["id"],
+                **await _confirm_one(deps, use, thread_id),
+            }
+        )
+    return {"messages": [{"role": "user", "content": results}], "partial": []}
+
+
+async def _confirm_one(
+    deps: CoachDeps, use: dict[str, Any], thread_id: str | None
+) -> dict[str, Any]:
+    try:
+        draft = DecisionDraft.model_validate(use.get("input") or {})
+    except ValidationError as e:
+        return {"content": f"Borrador inválido, corregilo: {e.errors()[:3]}", "is_error": True}
+    answer: ConfirmResume = interrupt(
+        {"type": "confirm_decision", "tool_call_id": use["id"], "draft": draft.model_dump()},
+        response_schema=ConfirmResume,
+    )
+    if answer.action == "discard":
+        return {"content": "El equipo descartó el borrador. No se guardó nada."}
+    if answer.action == "edit" and answer.draft:
+        try:
+            draft = DecisionDraft.model_validate({**draft.model_dump(), **answer.draft})
+        except ValidationError as e:
+            return {"content": f"La corrección no es válida: {e.errors()[:3]}", "is_error": True}
+    try:
+        row = await insert_decision(
+            deps.pool, deps.ctx, draft, source="chat", thread_id=thread_id, tool_call_id=use["id"]
+        )
+    except SupersedeNotFound:
+        return {"content": "No existe la decisión que se quería corregir.", "is_error": True}
+    edited = " con la corrección del equipo" if answer.action == "edit" else ""
+    return {"content": f"Guardada{edited}. id={row['id']}. Resumen: {row['summary']}"}
+
+
+def route_after_tools(state: CoachState) -> Literal["confirm", "agent"]:
+    return "confirm" if state["messages"][-1]["role"] == "assistant" else "agent"
 
 
 def route_after_agent(state: CoachState) -> Literal["tools", "__end__"]:
@@ -105,10 +176,12 @@ def build_coach_graph(checkpointer: Checkpointer) -> Any:
     g.add_node("load_context", load_context)
     g.add_node("agent", agent)
     g.add_node("tools", tools)
+    g.add_node("confirm", confirm)
     g.add_edge(START, "load_context")
     g.add_edge("load_context", "agent")
     g.add_conditional_edges("agent", route_after_agent)
-    g.add_edge("tools", "agent")
+    g.add_conditional_edges("tools", route_after_tools)
+    g.add_edge("confirm", "agent")
     return g.compile(checkpointer=checkpointer)
 
 

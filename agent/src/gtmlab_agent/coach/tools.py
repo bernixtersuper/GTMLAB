@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.decisions import DECISION_TOOL_SCHEMA
 
 if TYPE_CHECKING:
     from gtmlab_agent.coach.graph import CoachDeps
@@ -17,7 +18,7 @@ ToolFn = Callable[["CoachDeps", dict[str, Any]], Awaitable[Any]]
 @dataclass(frozen=True)
 class Tool:
     schema: dict[str, Any]
-    fn: ToolFn
+    fn: ToolFn | None  # None: a confirm tool, handled by the confirm node (interrupt, then write)
 
 
 async def _list_checkpoints(deps: "CoachDeps", args: dict[str, Any]) -> Any:
@@ -40,7 +41,10 @@ TOOLS: dict[str, Tool] = {
         },
         _list_checkpoints,
     ),
+    "log_decision": Tool(DECISION_TOOL_SCHEMA, None),
 }
+
+CONFIRM_TOOLS = {name for name, t in TOOLS.items() if t.fn is None}
 
 TOOL_SCHEMAS = [t.schema for t in TOOLS.values()]
 

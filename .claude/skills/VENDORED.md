@@ -16,6 +16,10 @@ Copied from [mattpocock/skills](https://github.com/mattpocock/skills) at commit 
 
 Not imported: `code-review` (collides with Claude Code's built-in `/code-review`), `to-spec` (replaced by our `docs/specs` flow, see the `sdd` skill).
 
+## diagram-design
+
+Copied from [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) at commit `8007a1d6b5c758f6c7eeb41e2aa0950e969bc0f9` (2026-12-01), MIT (see `DIAGRAM-DESIGN-LICENSE`). Used for everything in `docs/diagrams/`. We copied `SKILL.md`, `references/`, `scripts/` and only the light-skin templates and examples from `assets/`; the dark, full and animated variants and the gallery page were left out. Its scripts run locally, and the generated HTML loads Google Fonts. We use the default skin, so the skill's first-run style question can be answered "keep default".
+
 Our own skills: `sdd`, `spec-trace`.
 
 To update: re-clone, diff against this folder, review, bump the commit above.

@@ -1,4 +1,4 @@
-.PHONY: dev up down db test lint fmt
+.PHONY: dev up down db test lint fmt seed
 
 up:            ## full local stack (Postgres + agent service, fake LLM)
 	docker compose up -d --build --wait
@@ -20,3 +20,6 @@ lint:
 
 fmt:
 	cd agent && uv run ruff check --fix . && uv run ruff format .
+
+seed:          ## dev teams and staff codes into the compose database
+	docker compose exec -T db psql -U gtmlab -d gtmlab < agent/scripts/seed_dev.sql

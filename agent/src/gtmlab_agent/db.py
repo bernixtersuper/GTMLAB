@@ -2,7 +2,6 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import cast
 
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
@@ -12,7 +11,7 @@ from gtmlab_agent.context import Ctx
 
 APP_ROLE = "gtmlab_app"
 
-Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
+type Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
 
 
 def make_pool(dsn: str, max_size: int = 10) -> Pool:
@@ -27,7 +26,7 @@ def make_pool(dsn: str, max_size: int = 10) -> Pool:
 
 
 @asynccontextmanager
-async def scoped_tx(pool: AsyncConnectionPool, ctx: Ctx) -> AsyncIterator[AsyncConnection[DictRow]]:
+async def scoped_tx(pool: Pool, ctx: Ctx) -> AsyncIterator[AsyncConnection[DictRow]]:
     """A transaction that row-level security scopes to `ctx` (design §2, BR-06, NFR-05).
 
     Every query on team data goes through here. It drops to the non-owner `gtmlab_app` role so RLS
@@ -37,4 +36,4 @@ async def scoped_tx(pool: AsyncConnectionPool, ctx: Ctx) -> AsyncIterator[AsyncC
         await conn.execute(f"set local role {APP_ROLE}")
         await conn.execute("select set_config('app.role', %s, true)", (ctx.role,))
         await conn.execute("select set_config('app.team_id', %s, true)", (ctx.team_id or "",))
-        yield cast(AsyncConnection[DictRow], conn)  # pool generics lose the row type
+        yield conn

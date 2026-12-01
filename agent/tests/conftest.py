@@ -60,3 +60,13 @@ async def pool(settings: Settings):
         )
     yield p
     await p.close()
+
+
+@pytest.fixture(scope="session")
+async def checkpoints_loaded(pool):
+    from pathlib import Path
+
+    from gtmlab_agent.checkpoints import load_checkpoints
+
+    await load_checkpoints(pool, Path(__file__).parents[2] / "config" / "checkpoints.yaml")
+    return pool

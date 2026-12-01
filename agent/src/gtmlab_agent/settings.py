@@ -24,4 +24,6 @@ class Settings(BaseSettings):
     agent_enabled: bool = True
     # local/dev convenience; in the cloud migrations run as a deploy step
     auto_migrate: bool = True
+    chat_rate_per_min: int = 6  # per team (NFR-07)
+    checkpoints_path: str = "../config/checkpoints.yaml"
     cors_origins: list[str] = ["http://localhost:3000"]

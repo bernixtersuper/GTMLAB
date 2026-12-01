@@ -102,6 +102,7 @@ class Gateway:
         tools: list[dict[str, Any]] | None = None,
         output_format: dict[str, Any] | None = None,
         on_delta: OnDelta | None = None,
+        dynamic_system: str | None = None,
         trace_id: str | None = None,
     ) -> LLMResult:
         if not await self.agent_enabled():
@@ -110,12 +111,16 @@ class Gateway:
         system_blocks: list[dict[str, Any]] = (
             [{"type": "text", "text": system}] if isinstance(system, str) else list(system)
         )
-        size = len(json.dumps([system_blocks, messages, tools or []], ensure_ascii=False))
+        size = len(
+            json.dumps([system_blocks, dynamic_system, messages, tools or []], ensure_ascii=False)
+        )
         if size / CHARS_PER_TOKEN > MAX_PROMPT_TOKENS:
             raise PromptTooLarge(f"~{size // CHARS_PER_TOKEN} tokens")
         # Cache breakpoint at the end of the stable prefix (tools + system). Per-team context goes
         # in the messages, after it (design §7).
         system_blocks[-1] = {**system_blocks[-1], "cache_control": {"type": "ephemeral"}}
+        if dynamic_system:  # per-turn facts, after the breakpoint so they never break the cache
+            system_blocks.append({"type": "text", "text": dynamic_system})
 
         result = await self._backend.create(
             model=cfg.model,

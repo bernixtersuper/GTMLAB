@@ -1,14 +1,19 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
+from gtmlab_agent.checkpoints import load_checkpoints
+from gtmlab_agent.coach.graph import build_coach_graph
 from gtmlab_agent.db import make_pool
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
 from gtmlab_agent.migrate import migrate
-from gtmlab_agent.routers import auth, jury
+from gtmlab_agent.routers import auth, coach, jury, organizer
 from gtmlab_agent.settings import Settings
 
 
@@ -22,20 +27,26 @@ def _backend(settings: Settings) -> Backend:
     return FakeLLM(dev_fake)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, backend: Backend | None = None) -> FastAPI:
     settings = settings or Settings()  # type: ignore[call-arg]
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         pool = make_pool(settings.database_url)
         await pool.open()
+        checkpointer = AsyncPostgresSaver(pool)
         if settings.auto_migrate:
             await migrate(pool)
+            await checkpointer.setup()
+        app.state.coach_graph = build_coach_graph(checkpointer)
+        cp_path = Path(settings.checkpoints_path)
+        if await asyncio.to_thread(cp_path.exists):
+            await load_checkpoints(pool, cp_path)
         app.state.pool = pool
         app.state.settings = settings
         app.state.gateway = Gateway(
             pool,
-            _backend(settings),
+            backend or _backend(settings),
             spend_cap_usd=settings.spend_cap_usd,
             meter_since=settings.meter_since,
         )
@@ -54,6 +65,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(jury.router)
+    app.include_router(organizer.router)
+    if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
+        app.include_router(coach.router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:

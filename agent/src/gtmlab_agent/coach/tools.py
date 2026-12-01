@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import DECISION_TOOL_SCHEMA
+from gtmlab_agent.submissions import SUBMISSION_TOOL_SCHEMA
 
 if TYPE_CHECKING:
     from gtmlab_agent.coach.graph import CoachDeps
@@ -42,6 +43,7 @@ TOOLS: dict[str, Tool] = {
         _list_checkpoints,
     ),
     "log_decision": Tool(DECISION_TOOL_SCHEMA, None),
+    "draft_submission": Tool(SUBMISSION_TOOL_SCHEMA, None),
 }
 
 CONFIRM_TOOLS = {name for name, t in TOOLS.items() if t.fn is None}

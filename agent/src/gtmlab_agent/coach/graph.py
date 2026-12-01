@@ -1,7 +1,7 @@
 """Coach graph: load_context → agent ⇄ tools (design §4.1). Nodes are ours, not prebuilt (T-01)."""
 
 import operator
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any, Literal, TypedDict
@@ -20,6 +20,12 @@ from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.decisions import DecisionDraft, SupersedeNotFound, insert_decision
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
 from gtmlab_agent.llm.types import Message
+from gtmlab_agent.submissions import (
+    CheckpointNotFound,
+    MissingDeliverables,
+    SubmissionDraft,
+    insert_submission,
+)
 
 MAX_STEPS = 16  # recursion limit: a few tool rounds per turn, never a runaway loop
 
@@ -135,32 +141,75 @@ async def confirm(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, A
     return {"messages": [{"role": "user", "content": results}], "partial": []}
 
 
+async def _write_decision(deps: CoachDeps, draft: Any, thread_id: str | None, tc: str) -> str:
+    row = await insert_decision(
+        deps.pool, deps.ctx, draft, source="chat", thread_id=thread_id, tool_call_id=tc
+    )
+    return f"id={row['id']}. Resumen: {row['summary']}"
+
+
+async def _write_submission(deps: CoachDeps, draft: Any, thread_id: str | None, tc: str) -> str:
+    row = await insert_submission(
+        deps.pool,
+        deps.ctx,
+        draft,
+        now=deps.now(),
+        source="chat",
+        thread_id=thread_id,
+        tool_call_id=tc,
+    )
+    late = " Quedó marcada como tardía." if row["late"] else ""
+    return f"id={row['id']}, checkpoint {row['checkpoint_id']}.{late}"
+
+
+@dataclass(frozen=True)
+class ConfirmSpec:
+    card: str
+    model: type[BaseModel]
+    write: Callable[[CoachDeps, Any, str | None, str], Awaitable[str]]
+
+
+CONFIRM_SPECS: dict[str, ConfirmSpec] = {
+    "log_decision": ConfirmSpec("confirm_decision", DecisionDraft, _write_decision),
+    "draft_submission": ConfirmSpec("confirm_submission", SubmissionDraft, _write_submission),
+}
+
+WRITE_ERRORS: dict[type[Exception], str] = {
+    SupersedeNotFound: "No existe la decisión que se quería corregir.",
+    CheckpointNotFound: "Ese checkpoint no existe. Revisá list_checkpoints.",
+}
+
+
 async def _confirm_one(
     deps: CoachDeps, use: dict[str, Any], thread_id: str | None
 ) -> dict[str, Any]:
+    spec = CONFIRM_SPECS[use["name"]]
     try:
-        draft = DecisionDraft.model_validate(use.get("input") or {})
+        draft = spec.model.model_validate(use.get("input") or {})
     except ValidationError as e:
         return {"content": f"Borrador inválido, corregilo: {e.errors()[:3]}", "is_error": True}
     answer: ConfirmResume = interrupt(
-        {"type": "confirm_decision", "tool_call_id": use["id"], "draft": draft.model_dump()},
+        {"type": spec.card, "tool_call_id": use["id"], "draft": draft.model_dump()},
         response_schema=ConfirmResume,
     )
     if answer.action == "discard":
         return {"content": "El equipo descartó el borrador. No se guardó nada."}
     if answer.action == "edit" and answer.draft:
         try:
-            draft = DecisionDraft.model_validate({**draft.model_dump(), **answer.draft})
+            draft = spec.model.model_validate({**draft.model_dump(), **answer.draft})
         except ValidationError as e:
             return {"content": f"La corrección no es válida: {e.errors()[:3]}", "is_error": True}
     try:
-        row = await insert_decision(
-            deps.pool, deps.ctx, draft, source="chat", thread_id=thread_id, tool_call_id=use["id"]
-        )
-    except SupersedeNotFound:
-        return {"content": "No existe la decisión que se quería corregir.", "is_error": True}
+        detail = await spec.write(deps, draft, thread_id, use["id"])
+    except MissingDeliverables as e:
+        return {
+            "content": f"Faltan entregables obligatorios: {', '.join(e.keys)}",
+            "is_error": True,
+        }
+    except (SupersedeNotFound, CheckpointNotFound) as e:
+        return {"content": WRITE_ERRORS[type(e)], "is_error": True}
     edited = " con la corrección del equipo" if answer.action == "edit" else ""
-    return {"content": f"Guardada{edited}. id={row['id']}. Resumen: {row['summary']}"}
+    return {"content": f"Guardado{edited}. {detail}"}
 
 
 def route_after_tools(state: CoachState) -> Literal["confirm", "agent"]:

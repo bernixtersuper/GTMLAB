@@ -2,7 +2,6 @@
 
 import re
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -64,9 +63,7 @@ async def chat(
     body: ChatIn, request: Request, ctx: Annotated[Ctx, Depends(chat_guard)]
 ) -> AsyncIterator[ServerSentEvent]:
     app = request.app
-    deps = CoachDeps(
-        ctx=ctx, pool=app.state.pool, gateway=app.state.gateway, now=lambda: datetime.now(UTC)
-    )
+    deps = CoachDeps(ctx=ctx, pool=app.state.pool, gateway=app.state.gateway, now=app.state.clock)
     async for e in run_turn(
         app.state.coach_graph,
         deps,

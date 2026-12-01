@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -13,7 +14,7 @@ from gtmlab_agent.db import make_pool
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
 from gtmlab_agent.migrate import migrate
-from gtmlab_agent.routers import auth, coach, decisions, jury, organizer
+from gtmlab_agent.routers import auth, checkpoints, coach, decisions, jury, organizer
 from gtmlab_agent.settings import Settings
 
 
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             await load_checkpoints(pool, cp_path)
         app.state.pool = pool
         app.state.settings = settings
+        app.state.clock = lambda: datetime.now(UTC)  # tests and the dry run may override
         app.state.gateway = Gateway(
             pool,
             backend or _backend(settings),
@@ -67,6 +69,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(jury.router)
     app.include_router(organizer.router)
     app.include_router(decisions.router)
+    app.include_router(checkpoints.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
 

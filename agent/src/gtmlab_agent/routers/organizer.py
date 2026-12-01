@@ -27,3 +27,14 @@ async def agent_status(ctx: Organizer, request: Request) -> dict[str, object]:
 async def set_agent(body: AgentSwitch, ctx: Organizer, request: Request) -> dict[str, bool]:
     await request.app.state.gateway.set_agent_enabled(body.enabled, by=ctx.actor_id)
     return {"enabled": body.enabled}
+
+
+@router.post("/checkpoints/reload")
+async def reload_checkpoints(ctx: Organizer, request: Request) -> dict[str, list[str]]:
+    """Re-read config/checkpoints.yaml; changed checkpoints get a new version (FR-16)."""
+    from pathlib import Path
+
+    from gtmlab_agent.checkpoints import load_checkpoints
+
+    path = Path(request.app.state.settings.checkpoints_path)
+    return {"changed": await load_checkpoints(request.app.state.pool, path)}

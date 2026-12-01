@@ -1,12 +1,14 @@
 """Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM."""
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from gtmlab_agent.auth import require
+from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.context import Ctx
+from gtmlab_agent.db import scoped_tx
 
 router = APIRouter(prefix="/organizer")
 
@@ -38,3 +40,61 @@ async def reload_checkpoints(ctx: Organizer, request: Request) -> dict[str, list
 
     path = Path(request.app.state.settings.checkpoints_path)
     return {"changed": await load_checkpoints(request.app.state.pool, path)}
+
+
+@router.get("/teams")
+async def panel(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
+    """Per team: last activity, checkpoint status, open flags, LLM spend (FR-18, roadmap E4)."""
+    app = request.app
+    async with scoped_tx(app.state.pool, ctx) as conn:
+        teams = await (
+            await conn.execute(
+                """
+                select t.id, t.name,
+                  (select max(at) from audit_event a where a.team_id = t.id) as last_activity,
+                  (select count(*) from flag f where f.team_id = t.id and f.reviewed_by is null)
+                    as open_flags,
+                  (select coalesce(sum(usd), 0) from llm_call l where l.team_id = t.id)
+                    as spent_usd
+                from team t order by t.id
+                """
+            )
+        ).fetchall()
+        out = []
+        for t in teams:
+            cps = await list_for_team(conn, t["id"], app.state.clock())
+            out.append(
+                {
+                    **t,
+                    "last_activity": t["last_activity"].isoformat() if t["last_activity"] else None,
+                    "spent_usd": str(t["spent_usd"]),
+                    "checkpoints": [
+                        {k: cp[k] for k in ("id", "status", "late", "minutes_left")} for cp in cps
+                    ],
+                }
+            )
+    return out
+
+
+@router.get("/flags")
+async def open_flags(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        rows = await (
+            await conn.execute(
+                "select id::text, team_id, at, kind, excerpt from flag"
+                " where reviewed_by is null order by at desc"
+            )
+        ).fetchall()
+    return [{**r, "at": r["at"].isoformat()} for r in rows]
+
+
+@router.post("/flags/{flag_id}/review")
+async def review_flag(flag_id: str, ctx: Organizer, request: Request) -> dict[str, str]:
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        cur = await conn.execute(
+            "update flag set reviewed_by = %s where id::text = %s and reviewed_by is null",
+            (ctx.actor_id, flag_id),
+        )
+    if cur.rowcount == 0:
+        raise HTTPException(404, "No hay un aviso pendiente con ese id.")
+    return {"id": flag_id, "reviewed_by": ctx.actor_id}

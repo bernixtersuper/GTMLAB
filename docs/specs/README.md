@@ -20,4 +20,4 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 
 | # | Feature | Status |
 | --- | --- | --- |
-| 001 | [GTM Lab agent](001-gtm-lab-agent/requirements.md) | requirements: approved · [design](001-gtm-lab-agent/design.md): draft, pending approval |
+| 001 | [GTM Lab agent](001-gtm-lab-agent/requirements.md) | requirements: approved · [design](001-gtm-lab-agent/design.md): approved · plan: next |

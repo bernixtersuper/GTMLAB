@@ -1,6 +1,6 @@
 # 001 — GTM Lab agent: design
 
-Status: **draft** · Inputs: [requirements.md](requirements.md), ADRs 0001–0007, [GLOSSARY.md](../../../GLOSSARY.md)
+Status: **approved 2026-12-01** · Diagrams: [docs/diagrams](../../diagrams/README.md) · Inputs: [requirements.md](requirements.md), ADRs 0001–0007, [GLOSSARY.md](../../../GLOSSARY.md)
 
 Library APIs named here (LangGraph, the `anthropic` SDK's Bedrock client) must be checked against the versions we pin, in spike T-01, before code depends on them. My knowledge of them can lag behind current releases.
 
@@ -13,7 +13,7 @@ Library APIs named here (LangGraph, the `anthropic` SDK's Bedrock client) must b
    Next.js app (Amplify Hosting), owned with platform front 2  ← FR-01, FR-10, OQ-09
    - login: team code / juror / mentor / organizer
    - signs a short-lived JWT {role, team_id?}
-   - plain-form fallbacks (FR-19) write to Postgres directly
+   - UI only: never touches Postgres or Bedrock
                         │ HTTPS + SSE (JWT)
    Agent service (Python, FastAPI + LangGraph, ECS Fargate)  ← C-01, ADR-0002/0006
    ├─ coach graph   (one thread per team)
@@ -26,7 +26,9 @@ Library APIs named here (LangGraph, the `anthropic` SDK's Bedrock client) must b
    platform tables · engine tables · agent tables · LangGraph checkpointer
 ```
 
-**Why one Next.js app plus one Python service:** the platform team already planned Next.js. The agent service is the only Python process with a public endpoint. The engine is imported as a library, so no extra network hop sits on the hot path. If the agent service dies, Next.js plus Postgres keep forms, launches, manual decisions and submissions working (NFR-01, FR-19). That requires launches to also be callable from Next.js; see §4.4.
+**Why one Next.js app plus one Python service:** the platform team already planned Next.js. The Python service is the **only** component that can reach Postgres (RDS stays private inside the VPC, and Amplify's server-side compute runs outside it). It is also the only one that calls Bedrock. The engine is imported as a library, so no extra network hop sits on the hot path.
+
+The service has two kinds of routes: the **agent** routes (LangGraph, LLM) and the **platform** routes (forms, launches, decisions, submissions, rulings; no LLM). If Bedrock fails or the kill switch is on, only the agent routes are affected (NFR-01, FR-19); see §4.4 and [diagram 01](../../diagrams/01-system-aws.md). The service runs as 2 Fargate tasks on event night, so one crashing task doesn't take the platform down.
 
 ## 2. Roles and isolation (BR-06, NFR-05, FR-10)
 
@@ -128,7 +130,7 @@ START → load_context → agent ⇄ tools → (confirm_decision interrupt) → 
 
 ### 4.4 Fallback path (FR-19, NFR-01, NFR-11)
 
-- The Next.js forms for decision, submission and launch write directly to Postgres. Launch calls the engine through a small endpoint that is **separate from the agent graph**: same Python package, separate FastAPI router, no LLM. `ENGINE_ONLY=1` boots just that router.
+- The Next.js forms for decision, submission and launch call the service's **platform routers**: same Python package, separate FastAPI routers from the agent graph, no LLM, never blocked by the kill switch. `AGENT_ENABLED=0` boots the service with only those routers (and is what roadmap E5, plan B, runs locally).
 - Kill switch: `agent_enabled` flag in the database. When off, the UI hides chat and shows forms. Organizers toggle it.
 
 ## 5. Jury side
@@ -147,7 +149,7 @@ A small graph with read-only tools scoped to one `team_id`: `get_timeline`, `get
 
 ### 5.4 Ruling UI (FR-12)
 
-Submission, evidence links and assessment side by side, with three buttons and a comment field. The ruling is written by Next.js directly; no LLM is involved.
+Submission, evidence links and assessment side by side, with three buttons and a comment field. The ruling goes through a platform router; no LLM is involved.
 
 ## 6. Knowledge base (FR-17)
 
@@ -260,5 +262,5 @@ Test names start with the FR or NFR they verify (`test_fr05_decision_not_saved_w
 
 1. **Bedrock access:** Haiku 5.5 and Sonnet 5.5 enabled in the account. The `bedrock-mantle` endpoint in us-east-1 accepts `AnthropicBedrockMantle` with `output_config.effort`, structured outputs, `cache_control`, and mid-conversation system messages. Measure time to first token and per-call cost against the §7 assumptions.
 2. **LangGraph:** the current `interrupt`/resume API and the Postgres checkpointer package. Expose the graph through our own FastAPI + SSE (default), or through the LangGraph server API? That decides whether LangChain's Agent Chat UI or assistant-ui works as-is. Fallback: a custom chat component in Next.js.
-3. **Amplify:** Amplify Hosting supports the Next.js version front 2 picks (SSR + route handlers).
+3. **Amplify:** Amplify Hosting supports the Next.js version front 2 picks, and SSE from the browser to the ALB works across origins (CORS).
 4. **Knowledge-base size:** put it all in the cached prompt (≤30k tokens) or use Postgres full-text search.

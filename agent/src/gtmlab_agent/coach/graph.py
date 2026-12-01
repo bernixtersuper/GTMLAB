@@ -19,7 +19,7 @@ from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.decisions import DecisionDraft, SupersedeNotFound, insert_decision
 from gtmlab_agent.jury_assessor import schedule_assessment
-from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
+from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, LLMRole
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.submissions import (
     CheckpointNotFound,
@@ -40,6 +40,7 @@ class CoachDeps:
     pool: Pool
     gateway: Gateway
     now: Callable[[], datetime]
+    log_as: LLMRole | None = None  # 'eval' when an eval drives the graph
 
 
 class CoachState(TypedDict, total=False):
@@ -87,6 +88,7 @@ async def agent(state: CoachState, runtime: Runtime[CoachDeps]) -> dict[str, Any
         messages=state["messages"],
         tools=TOOL_SCHEMAS,
         on_delta=lambda t: writer({"type": "token", "text": t}),
+        log_as=deps.log_as,
     )
     content = [b for b in result.content if not (b.get("type") == "text" and not b.get("text"))]
     return {"messages": [{"role": "assistant", "content": content}]}

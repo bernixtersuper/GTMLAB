@@ -15,7 +15,7 @@ from pydantic import BaseModel, ValidationError
 from gtmlab_agent import prompts
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
-from gtmlab_agent.llm.gateway import ROLES, AgentDisabled, Gateway
+from gtmlab_agent.llm.gateway import ROLES, AgentDisabled, Gateway, LLMRole
 
 log = logging.getLogger(__name__)
 SYSTEM_CTX = Ctx(role="system", team_id=None, actor_id="assessor")
@@ -78,7 +78,7 @@ def _untrusted(text: str) -> str:
 
 
 async def assess_submission(
-    pool: Pool, gateway: Gateway, submission_id: str
+    pool: Pool, gateway: Gateway, submission_id: str, *, log_as: LLMRole | None = None
 ) -> dict[str, Any] | None:
     async with scoped_tx(pool, SYSTEM_CTX) as conn:
         row = await (
@@ -113,6 +113,7 @@ async def assess_submission(
                 system=system,
                 messages=[{"role": "user", "content": [{"type": "text", "text": prompt}]}],
                 output_format=output_schema(keys),
+                log_as=log_as,
             )
         except AgentDisabled:
             return None

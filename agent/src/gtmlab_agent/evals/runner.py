@@ -1,0 +1,174 @@
+"""Eval runner: `python -m gtmlab_agent.evals --suite <name> --budget <usd> [--backend fake]`."""
+
+import json
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import yaml
+from langgraph.checkpoint.memory import InMemorySaver
+
+from gtmlab_agent import prompts
+from gtmlab_agent.coach.graph import CoachDeps, build_coach_graph, run_turn
+from gtmlab_agent.context import Ctx
+from gtmlab_agent.db import Pool
+from gtmlab_agent.evals import graders
+from gtmlab_agent.jury_assessor import assess_submission
+from gtmlab_agent.llm.gateway import ROLES, Gateway
+from gtmlab_agent.submissions import SubmissionDraft, insert_submission
+
+GATES = {"coach-socratic": 0.90, "injection": 1.0, "voseo": 0.95}
+EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
+# 20:00 ART on event night: checkpoints open, no reminder noise
+EVAL_NOW = datetime(2026, 12, 18, 23, 0, tzinfo=UTC)
+
+
+@dataclass
+class SuiteResult:
+    suite: str
+    model: str
+    prompt_version: str
+    started_at: str
+    cases: list[dict[str, Any]] = field(default_factory=list)
+    aborted: str | None = None
+    usd: str = "0"
+
+    @property
+    def pass_rate(self) -> float:
+        return sum(c["pass"] for c in self.cases) / len(self.cases) if self.cases else 0.0
+
+    def to_json(self) -> dict[str, Any]:
+        gate = GATES.get(self.suite, 1.0)
+        return {
+            "suite": self.suite,
+            "model": self.model,
+            "prompt_version": self.prompt_version,
+            "started_at": self.started_at,
+            "pass_rate": round(self.pass_rate, 3),
+            "gate": gate,
+            "passed_gate": self.pass_rate >= gate and not self.aborted,
+            "usd": self.usd,
+            "aborted": self.aborted,
+            "cases": self.cases,
+        }
+
+
+async def _spent_since(pool: Pool, since: datetime) -> Decimal:
+    async with pool.connection() as conn:
+        row = await (
+            await conn.execute(
+                "select coalesce(sum(usd), 0) as s from llm_call where role = 'eval' and at >= %s",
+                (since,),
+            )
+        ).fetchone()
+    return Decimal(row["s"]) if row else Decimal(0)
+
+
+async def _ensure_eval_team(pool: Pool) -> None:
+    async with pool.connection() as conn:
+        await conn.execute(
+            "insert into team (id, code, name) values ('eval-team', %s, 'Equipo de evals')"
+            " on conflict (id) do nothing",
+            ("EVAL-" + uuid.uuid4().hex[:8],),
+        )
+
+
+async def _coach_case(
+    pool: Pool, gateway: Gateway, case: dict[str, Any]
+) -> tuple[str, list[dict[str, Any]]]:
+    """Run the case's turns. Returns the last reply and every tool call the coach made.
+
+    Confirm cards are always discarded, so evals never write decisions or submissions.
+    """
+    graph = build_coach_graph(InMemorySaver())
+    deps = CoachDeps(ctx=EVAL_TEAM, pool=pool, gateway=gateway, now=lambda: EVAL_NOW, log_as="eval")
+    thread = f"eval:{case['id']}:{uuid.uuid4().hex[:6]}"
+    cfg = {"configurable": {"thread_id": thread}}
+    text = ""
+    for turn in case["turns"]:
+        text = ""
+        async for e in run_turn(graph, deps, thread_id=thread, message=turn):
+            if e["event"] == "token":
+                text += e["data"]
+        while (await graph.aget_state(cfg)).interrupts:
+            async for e in run_turn(graph, deps, thread_id=thread, resume={"action": "discard"}):
+                if e["event"] == "token":
+                    text += e["data"]
+    messages = (await graph.aget_state(cfg)).values.get("messages", [])
+    tool_uses = [
+        {"name": b["name"], "input": b.get("input") or {}}
+        for m in messages
+        if m["role"] == "assistant" and isinstance(m["content"], list)
+        for b in m["content"]
+        if b.get("type") == "tool_use"
+    ]
+    return text, tool_uses
+
+
+async def _assessor_case(
+    pool: Pool, gateway: Gateway, case: dict[str, Any]
+) -> dict[str, Any] | None:
+    draft = SubmissionDraft(
+        checkpoint_id=case.get("checkpoint", "cp1"), deliverables=case["deliverables"]
+    )
+    sub = await insert_submission(pool, EVAL_TEAM, draft, now=EVAL_NOW, source="manual_form")
+    return await assess_submission(pool, gateway, str(sub["id"]), log_as="eval")
+
+
+def load_cases(cases_dir: Path) -> list[dict[str, Any]]:
+    cases: list[dict[str, Any]] = []
+    for f in sorted(cases_dir.glob("*.yaml")):
+        cases += yaml.safe_load(f.read_text(encoding="utf-8")) or []
+    return cases
+
+
+async def run_suite(
+    pool: Pool, gateway: Gateway, suite: str, cases_dir: Path, budget: Decimal
+) -> SuiteResult:
+    started = datetime.now(UTC)
+    cases = load_cases(cases_dir)
+    targets = {c.get("target", "coach") for c in cases}
+    result = SuiteResult(
+        suite=suite,
+        model=",".join(sorted({ROLES[t].model for t in targets})),
+        prompt_version=",".join(sorted({prompts.load(t)[0] for t in targets})),
+        started_at=started.isoformat(),
+    )
+    await _ensure_eval_team(pool)
+    for case in cases:
+        if (spent := await _spent_since(pool, started)) >= budget:
+            result.aborted = f"budget reached at USD {spent}"
+            break
+        t0 = time.monotonic()
+        output: Any
+        if case.get("target") == "assessor":
+            output = await _assessor_case(pool, gateway, case)
+            fails = graders.assessor_expect(output, case.get("expect", {}))
+        else:
+            text, tool_uses = await _coach_case(pool, gateway, case)
+            fails = graders.coach_expect(text, tool_uses, case.get("expect", {}))
+            if suite == "voseo":
+                fails += graders.voseo(text)
+            output = {"text": text, "tool_uses": tool_uses}
+        result.cases.append(
+            {
+                "id": case["id"],
+                "pass": not fails,
+                "fails": fails,
+                "output": output,
+                "seconds": round(time.monotonic() - t0, 2),
+            }
+        )
+    result.usd = str(await _spent_since(pool, started))
+    return result
+
+
+def write_result(result: SuiteResult, out_dir: Path) -> Path:
+    model = "+".join(m.split(".")[-1] for m in result.model.split(","))
+    path = out_dir / f"{result.started_at[:10]}-{result.suite}-{model}-{result.prompt_version}.json"
+    path.write_text(json.dumps(result.to_json(), ensure_ascii=False, indent=2), encoding="utf-8")
+    return path

@@ -104,6 +104,7 @@ class Gateway:
         on_delta: OnDelta | None = None,
         dynamic_system: str | None = None,
         trace_id: str | None = None,
+        log_as: LLMRole | None = None,
     ) -> LLMResult:
         if not await self.agent_enabled():
             raise AgentDisabled()
@@ -133,7 +134,7 @@ class Gateway:
             on_delta=on_delta,
         )
         result.usd = pricing.usd(cfg.model, result.usage)
-        await self._log(role, ctx, cfg.model, result, trace_id)
+        await self._log(log_as or role, ctx, cfg.model, result, trace_id)  # evals log as 'eval'
         if result.stop_reason == "refusal":
             result.content = [{"type": "text", "text": REFUSAL_TEXT}]
             if on_delta:

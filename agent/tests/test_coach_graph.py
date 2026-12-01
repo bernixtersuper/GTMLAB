@@ -12,6 +12,7 @@ from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
 from gtmlab_agent.llm.gateway import Gateway
 
 TEAM = Ctx(role="team", team_id="team-a", actor_id="team-a")
+TEAM_C = Ctx(role="team", team_id="team-c", actor_id="team-c")
 EVENT_START = datetime(2026, 12, 18, 23, 0, tzinfo=UTC)  # 20:00 in Buenos Aires
 
 
@@ -20,10 +21,10 @@ async def deps_for(pool, checkpoints_loaded):
     async with pool.connection() as conn:
         await conn.execute("update app_flag set value = 'true' where key = 'agent_enabled'")
 
-    def make(script, now=EVENT_START):
+    def make(script, now=EVENT_START, ctx=TEAM):
         fake = FakeLLM(script)
         gw = Gateway(pool, fake, spend_cap_usd=__import__("decimal").Decimal("1000"))
-        return CoachDeps(ctx=TEAM, pool=pool, gateway=gw, now=lambda: now), fake
+        return CoachDeps(ctx=ctx, pool=pool, gateway=gw, now=lambda: now), fake
 
     return make
 
@@ -77,7 +78,8 @@ async def test_fr01_context_block_is_outside_cached_prefix(deps_for):
 async def test_fr08_reminder_injected_within_30_minutes_of_deadline(deps_for):
     t_minus_20 = datetime(2026, 12, 19, 1, 10, tzinfo=UTC)  # 22:10 ART, CP1 due 22:30
     graph = build_coach_graph(InMemorySaver())
-    deps, fake = deps_for([text_reply("ok")], now=t_minus_20)
+    # team-c never submits anything in the suite, so CP1 is still pending regardless of test order
+    deps, fake = deps_for([text_reply("ok")], now=t_minus_20, ctx=TEAM_C)
     await collect(graph, deps, "hola", thread="team:t-remind")
     dynamic = fake.calls[0]["system"][-1]["text"]
     assert "RECORDATORIO" in dynamic and "Checkpoint 1" in dynamic and "20 min" in dynamic

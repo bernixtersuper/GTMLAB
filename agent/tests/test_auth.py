@@ -44,7 +44,7 @@ def test_fr10_juror_code_gets_juror_token_and_sees_all_teams(client):
     token = login(client, "JURY01").json()["token"]
     r = client.get("/jury/teams", headers=bearer(token))
     assert r.status_code == 200
-    assert [t["id"] for t in r.json()] == ["team-a", "team-b"]
+    assert [t["id"] for t in r.json()] == ["team-a", "team-b", "team-c"]
 
 
 def test_fr10_team_token_cannot_reach_jury_routes(client):

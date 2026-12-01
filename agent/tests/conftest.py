@@ -50,7 +50,8 @@ async def pool(settings: Settings):
     async with p.connection() as conn:
         await conn.execute(
             "insert into team (id, code, name) values ('team-a','AAA111','Equipo A'),"
-            " ('team-b','BBB222','Equipo B') on conflict do nothing"
+            " ('team-b','BBB222','Equipo B'), ('team-c','CCC333','Equipo C (sin entregas)')"
+            " on conflict do nothing"
         )
         await conn.execute(
             "insert into staff (id, role, code, name) values"

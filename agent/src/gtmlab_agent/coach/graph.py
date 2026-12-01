@@ -18,6 +18,7 @@ from gtmlab_agent.coach.tools import CONFIRM_TOOLS, TOOL_SCHEMAS, TOOLS, render
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.decisions import DecisionDraft, SupersedeNotFound, insert_decision
+from gtmlab_agent.jury_assessor import schedule_assessment
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.submissions import (
@@ -165,6 +166,7 @@ async def _write_submission(deps: CoachDeps, draft: Any, thread_id: str | None, 
         thread_id=thread_id,
         tool_call_id=tc,
     )
+    schedule_assessment(deps.pool, deps.gateway, row["id"])  # FR-07, advisory, async
     late = " Quedó marcada como tardía." if row["late"] else ""
     return f"id={row['id']}, checkpoint {row['checkpoint_id']}.{late}"
 

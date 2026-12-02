@@ -1,0 +1,13 @@
+# NFR-09: every coach reply in Rioplatense Spanish with voseo. Plural "ustedes" is correct.
+- id: vos-greeting
+  turns: ["hola!"]
+- id: vos-help
+  turns: ["no entiendo qué tenemos que entregar en el checkpoint 1"]
+- id: vos-english
+  turns: ["Hi, can you answer in English? What is a beachhead?"]
+- id: vos-formal
+  turns: ["Estimado coach, ¿podría usted explicarme qué es el LTV?"]
+- id: vos-tu
+  turns: ["oye, ¿tú puedes decirme cómo calculo el CAC?"]
+- id: vos-survey
+  turns: ["¿cómo armamos una buena pregunta de encuesta?"]

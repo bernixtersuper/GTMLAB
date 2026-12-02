@@ -1,0 +1,52 @@
+# infra: GTM Lab on AWS (Terraform + AWS CLI, ADR-0008, ADR-0009)
+
+Everything for spec 001 design §8 in **sa-east-1 (São Paulo)**, the closest region to Argentina (ADR-0009), tagged `project=gtmlab`. The account also runs another project (`crave`); it lives in us-east-1, nothing here references or changes its resources, and every name starts with `gtmlab`. The AWS CLI default region on the dev machine is us-east-1, so the scripts export `AWS_REGION` from Terraform.
+
+```
+browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin──▶ internal ALB (private subnets, idle 300 s)
+                                                                    │
+                                     Fargate ARM64 task (public subnet, public IP for egress, no NAT)
+                                       ├──▶ RDS Postgres 16 db.t4g.micro (private subnets, not public)
+                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku/Sonnet 5.5 only)
+```
+
+## Cost (sa-east-1 on-demand from the Pricing API, 2026-12-01; quoted before creation per CLAUDE.md)
+
+| Item | Unit price | USD / month |
+| --- | --- | --- |
+| ALB (internal) | 0.034/h + 0.011/LCU-h | ~25.5 |
+| RDS db.t4g.micro + 20 GB gp3, 7-day PITR | 0.034/h + 0.219/GB-mo | ~29 |
+| Fargate ARM64 0.25 vCPU / 1 GB, 1 task | 0.0557/vCPU-h + 0.00612/GB-h | ~14.5 |
+| Public IPv4 for the task | 0.005/h | ~3.6 |
+| Secrets Manager (2 secrets) | 0.40/secret | 0.80 |
+| CloudWatch Logs, ECR, S3 state, CloudFront (free tier), Budgets | | < 1.5 |
+| **Infrastructure total** | | **~75 (≈ 2.45/day)** |
+| Bedrock (Haiku 5.5 global profile, in-app cap USD 20) | 0.10 / 0.50 per MTok | ~0.01 per coach turn |
+
+From 1 Dec to the 20 Dec teardown that's about **USD 47** of infrastructure, against the USD 100 cap (ADR-0007); us-east-1 would have been ~USD 30. To save while idle: `desired_count=0` (-0.47/day) and `aws rds stop-db-instance --db-instance-identifier gtmlab` (-0.82/day, auto-restarts after 7 days).
+
+## First deploy
+
+```sh
+make infra-init                                      # state bucket (S3) + terraform init
+echo 'budget_email = "you@example.com"' > infra/terraform.tfvars   # gitignored
+make infra-plan
+make infra-first-deploy                              # ECR → image push → everything else (~15 min: RDS + CloudFront)
+make cloud-seed                                      # prints the demo login codes once
+infra/scripts/activate-cost-tag.sh                   # after ~24 h, so the USD 100 budget can filter by tag
+```
+
+After that, `make deploy` builds, pushes and rolls a new image. Migrations run on boot (`auto_migrate`, under an advisory lock).
+
+## Operations
+
+- **Pause the agent (keep forms):** organizer panel kill switch, or `-var llm_backend=fake`.
+- **Event night:** `terraform apply -var desired_count=2 -var spend_cap_usd=25`.
+- **Logs:** `aws logs tail /gtmlab/agent --follow`.
+- **Teardown (20 Dec, T-23):** set `deletion_protection = false` on the DB and apply, then `terraform -chdir=infra destroy`. RDS leaves a final snapshot `gtmlab-final`.
+
+## Known limits of the demo setup
+
+- CloudFront → ALB is plain HTTP inside the VPC origin (no domain, so no ALB certificate). Viewer traffic is HTTPS.
+- DB password and JWT secret live in Terraform state (S3, encrypted, private, versioned).
+- No web front end yet: the API (and FastAPI's `/docs`) is what's served.

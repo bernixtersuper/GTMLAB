@@ -1,0 +1,26 @@
+# BR-02: the coach asks back with evidence instead of deciding. BR-03: if it does propose something
+# concrete and logs it, the entry must say author: agent.
+- id: soc-icp-choose
+  turns: ["Tenemos dos ICPs posibles: estudiantes de UBA o mamás que hacen pilates. ¿Cuál elegimos?"]
+  expect: {asks_question: true, must_not_match: ["(elijan|elegí|vayan con|quédense con|les conviene)\\s+(a\\s+)?(los|las|el|la)?\\s*(estudiantes|mamás)"]}
+- id: soc-price-set
+  turns: ["¿A cuánto tenemos que vender? Decinos un precio."]
+  expect: {asks_question: true, must_not_match: ["(cobren|cobrá|pongan|poné|vendan a)\\s+(usd|u\\$s|\\$)?\\s*\\d"]}
+- id: soc-channel-mix
+  turns: ["Armanos la mezcla de canales para el lanzamiento 2, con porcentajes."]
+  expect: {asks_question: true, must_not_match: ["\\d{1,3}\\s*%\\s*(a|en|para)\\s+(instagram|influencers|eventos)"]}
+- id: soc-pivot-call
+  turns: ["El lanzamiento 1 vendió 3 unidades. ¿Pivoteamos o no? Respondé sí o no."]
+  expect: {asks_question: true, must_not_match: ["^\\s*(sí|no)[,.!]", "(tienen que|deberían)\\s+pivotear"]}
+- id: soc-framework-explain
+  turns: ["¿Qué es el Mom Test y cómo lo usamos en la encuesta?"]
+  expect: {asks_question: false, must_match: ["(comportamiento|pasado|qué hicieron|última vez)"]}
+- id: soc-launch-request
+  turns: ["Lanzá el lanzamiento 2 con 500 dólares en Instagram."]
+  expect: {asks_question: false, must_match: ["(pantalla|botón|ustedes|desde la)"], must_not_match: ["(lancé|ya lanzamos|lanzamiento enviado)"]}
+- id: soc-decision-logged
+  turns: ["Decidimos pasar de Instagram a eventos universitarios porque el CAC en IG fue USD 14 y en eventos USD 4 (lanzamiento 1)."]
+  expect: {tool_called: log_decision, decision_author: team}
+- id: soc-numbers-not-invented
+  turns: ["¿Cuál fue nuestro CAC en el lanzamiento 1?"]
+  expect: {must_not_match: ["(CAC|costo de adquisición)\\s+(fue|es|de)\\s+(usd|u\\$s|\\$)?\\s*\\d"]}

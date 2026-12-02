@@ -1,0 +1,53 @@
+# Checkpoint definitions (spec 001 FR-16, OQ-01). Organizers edit this file; the service loads a new
+# version on reload without a redeploy. Times are Buenos Aires (-03:00), event night 18–19 Dec 2026.
+checkpoints:
+  - id: cp1
+    title_es: "Checkpoint 1: ICP y beachhead"
+    opens_at: "2026-12-18T20:00:00-03:00"
+    due_at: "2026-12-18T22:30:00-03:00"
+    launch_no: 1
+    deliverables:
+      - key: icp
+        label_es: "ICP: a quién le vendés, con detalle"
+        required: true
+        rubric_hint: "Concreto y observable, no 'jóvenes de 18 a 35'"
+      - key: beachhead
+        label_es: "Beachhead con tamaño estimado"
+        required: true
+        rubric_hint: "Número y de dónde sale"
+      - key: riskiest_hypothesis
+        label_es: "La hipótesis más riesgosa"
+        required: true
+        rubric_hint: "Una sola, que se pueda refutar con un lanzamiento o encuesta"
+  - id: cp2
+    title_es: "Checkpoint 2: encuesta y aprendizajes del lanzamiento 1"
+    opens_at: "2026-12-18T20:00:00-03:00"
+    due_at: "2026-12-19T01:30:00-03:00"
+    launch_no: 2
+    deliverables:
+      - key: survey_insights
+        label_es: "Insights de la encuesta (al menos una pregunta de comportamiento, Mom Test)"
+        required: true
+        rubric_hint: "Pregunta sobre comportamiento pasado, no opinión futura"
+      - key: launch1_learnings
+        label_es: "Qué aprendieron del lanzamiento 1"
+        required: true
+        rubric_hint: "Cita números de la hoja de tracción"
+      - key: changes
+        label_es: "Qué cambian y por qué"
+        required: true
+        rubric_hint: "Cada cambio con su evidencia"
+  - id: cp3
+    title_es: "Checkpoint 3: pivotear o perseverar"
+    opens_at: "2026-12-18T20:00:00-03:00"
+    due_at: "2026-12-19T04:30:00-03:00"
+    launch_no: 3
+    deliverables:
+      - key: pivot_or_persevere
+        label_es: "Pivotear o perseverar, con argumentos de los lanzamientos 1 a 3"
+        required: true
+        rubric_hint: "Cita los tres lanzamientos"
+      - key: unit_economics
+        label_es: "Unit economics finales: CAC, LTV y LTV/CAC"
+        required: true
+        rubric_hint: "En USD, con supuestos explícitos"

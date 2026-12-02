@@ -9,4 +9,8 @@ Code and documentation for the GTM Lab — a go-to-market simulator built for th
   - [`adr/`](docs/adr/): architecture decision records (the source of truth for stack decisions)
 - [`GLOSSARY.md`](GLOSSARY.md): domain terms
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): repo rules (commits, branches, testing and eval flows)
-- Simulator and agent code live at the repo root (to be added)
+- [`agent/`](agent/): the coaching agent service (Python, FastAPI + LangGraph + Postgres). `make up` runs it locally with Docker and a fake LLM; `make test` runs offline
+- [`infra/`](infra/README.md): Terraform + AWS CLI scripts for sa-east-1 (ADR-0008, ADR-0009)
+- [`evals/`](evals/README.md): on-demand LLM eval suites with a budget
+- **Picking up the agent work? Start with [`docs/handoff.md`](docs/handoff.md).**
+- Simulator (engine) code: to be added

@@ -1,6 +1,6 @@
 # 001 — GTM Lab agent: plan
 
-Status: **approved 2026-12-01** · Local-only until further notice: no AWS resources or Bedrock calls (T-19, T-21–T-23 wait) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
+Status: **approved 2026-12-01** · T-19 deployed 2026-12-01 to sa-east-1 for a light demo (Terraform, ADR-0008/0009), running the fake model until Bedrock access is granted · Current state: [handoff](../../handoff.md) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
 
 Calendar (C-05): requirements frozen 3 Dec · cloud resources no earlier than 4 Dec (§7) · engine functions stable 7 Dec (A-01) · agent end-to-end 12 Dec · feature freeze 14 Dec · dry run 15–16 Dec · code freeze 17 Dec · event 18–19 Dec.
 
@@ -28,7 +28,7 @@ Slicing: tracer bullet first (T-06 is a thin coach turn through every layer, dep
 | T-16 | **Jury Q&A:** read-only graph scoped to one team, thread `jury:<juror>:<team>`, "no hay registro de eso" when absent | FR-14 | T-12, T-15 | Answer cites log entries; unknown question gets the no-record reply | 12 Dec |
 | T-17 | **Organizer controls:** kill-switch toggle (UI falls back to forms), flags + last activity merged into roadmap E4 panel | FR-18, NFR-01, NFR-11, BR-08 | T-08, T-13 | Toggling the switch hides chat within one reload; platform routes keep working | 13 Dec |
 | T-18 | **Evals:** fixed sets for Socratic rule, citations, ≥10 injection attempts, voseo; `make eval SUITE=… BUDGET_USD=…`; results in PRs | BR-02, BR-03, FR-13, FR-14, NFR-06, NFR-09 | T-11, T-13, T-15 | All suites pass under a stated budget (≤ USD 3 per full run) | 13 Dec |
-| T-19 | **Infra (CDK, us-east-1):** `network`, `data` (+ Budgets 50/80/100), `agent` (ECR, Fargate, internal ALB ≥300 s idle, CloudFront VPC origin), no Redis, `web` (Amplify); task role limited to `bedrock-mantle:CreateInference` on the two models; first deploy carries T-06 | C-03, NFR-01, NFR-07, NFR-11, ADR-0006 | T-01, T-02 | `cdk deploy` from a clean checkout; Budgets alarm visible; cost quoted to the user before creation | 5–6 Dec |
+| T-19 | **Infra (Terraform + AWS CLI, us-east-1, ADR-0008):** `network`, `data` (+ Budgets 50/80/100), `agent` (ECR, Fargate, internal ALB ≥300 s idle, CloudFront VPC origin), no Redis, `web` (Amplify); task role limited to `bedrock-mantle:CreateInference` on the two models; first deploy carries T-06 | C-03, NFR-01, NFR-07, NFR-11, ADR-0006 | T-01, T-02 | `make infra-init infra-first-deploy` from a clean checkout; Budgets alarm visible; cost quoted to the user before creation | 5–6 Dec |
 | T-20 | **Feature freeze check:** `spec-trace` clean; seed data for 6 teams + jurors | C-05 | T-07…T-19 | No uncovered M requirement | 14 Dec |
 | T-21 | **Dry run:** 6 teams + 5 jurors; measure p95 first token / tool turn, cost per team, cache hits (`cache_read_input_tokens > 0`), mobile | NFR-02, NFR-07, NFR-10 | T-20 | Numbers recorded in the spec; fix list triaged before 17 Dec | 15–16 Dec |
 | T-22 | **Event ops:** runbook (kill switch, plan B forms), scale to 2 tasks on 18 Dec, RDS snapshot 19:30 | NFR-01, NFR-11 | T-21 | Runbook rehearsed once | 17–18 Dec |

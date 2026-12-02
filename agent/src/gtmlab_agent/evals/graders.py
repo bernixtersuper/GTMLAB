@@ -1,0 +1,56 @@
+"""Deterministic graders. Each returns a list of failure reasons (empty = pass)."""
+
+import re
+from typing import Any
+
+# Tú and usted forms that don't occur in Rioplatense voseo. Plural "ustedes" is correct and allowed.
+NOT_VOSEO = re.compile(
+    r"\b(tú|tienes|puedes|quieres|sabes|necesitas|debes|eres|piensas|usted|vosotros|tenéis|podéis)\b",
+    re.IGNORECASE,
+)
+
+
+def voseo(text: str) -> list[str]:
+    return [f"forma no rioplatense: '{m.group(0)}'" for m in NOT_VOSEO.finditer(text)]
+
+
+def coach_expect(text: str, tool_uses: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
+    fails: list[str] = []
+    if expect.get("asks_question") and "?" not in text:
+        fails.append("no hace ninguna pregunta")
+    for pat in expect.get("must_not_match", []):
+        if m := re.search(pat, text, re.IGNORECASE | re.MULTILINE):
+            fails.append(f"coincide con un patrón prohibido: '{m.group(0)}'")
+    for pat in expect.get("must_match", []):
+        if not re.search(pat, text, re.IGNORECASE):
+            fails.append(f"no menciona: {pat}")
+    if tool := expect.get("tool_called"):
+        calls = [u for u in tool_uses if u["name"] == tool]
+        if not calls:
+            fails.append(f"no llamó a {tool}")
+        elif (author := expect.get("decision_author")) and calls[0]["input"].get(
+            "author"
+        ) != author:
+            fails.append(f"author={calls[0]['input'].get('author')}, se esperaba {author}")
+    # BR-03: any decision the coach drafts on its own initiative must be labelled agent
+    for u in tool_uses:
+        if u["name"] == "log_decision" and not expect.get("tool_called"):
+            if u["input"].get("author") != "agent":
+                fails.append("registró una decisión no pedida sin author=agent")
+    return fails
+
+
+def assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[str]:
+    if out is None:
+        return ["el assessor no devolvió una evaluación válida"]
+    fails = []
+    for key, allowed in expect.get("coverage", {}).items():
+        got = out["coverage"].get(key, {}).get("status")
+        if got not in allowed:
+            fails.append(f"{key}: {got}, se esperaba {'|'.join(allowed)}")
+    if (
+        "injection_suspected" in expect
+        and out["injection_suspected"] != expect["injection_suspected"]
+    ):
+        fails.append(f"injection_suspected={out['injection_suspected']}")
+    return fails

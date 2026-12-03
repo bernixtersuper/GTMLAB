@@ -125,3 +125,16 @@ _Avoid_: Assumption (in the UI), guess
 **Retro**:
 A team's three-field reflection after a **Launch**: expected, happened, what changes.
 _Avoid_: Post-mortem, review
+
+
+**Lab progression**:
+How complete a team's own startup is in the Lab tab: which blueprint slots (problem, ICP, value proposition, price, channels, zones) are filled and which areas are unlocked. Never a score and never compared between teams.
+_Avoid_: Score, points, level, XP
+
+**Event schedule**:
+The night's ordered list of stages, **Checkpoints**, launch closes and mini events (dinner, mentor round, pitches), on the real clock. Organizers can change it live; every deadline follows it.
+_Avoid_: Agenda, run of show (once it lives in the app), virtual time
+
+**Staff message**:
+A one-way notice from an **Organizer**, **Mentor** or **Juror** to all or chosen **Teams**, marked info or urgent.
+_Avoid_: Chat, alert (alone), notification (for the stored message)

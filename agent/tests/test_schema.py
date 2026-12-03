@@ -54,4 +54,4 @@ async def test_fr10_juror_reads_all_teams(pool):
         rows = await (
             await conn.execute("select distinct team_id from decision order by 1")
         ).fetchall()
-    assert [r["team_id"] for r in rows] == ["team-a", "team-b"]
+    assert {"team-a", "team-b"} <= {r["team_id"] for r in rows}  # other suites add teams too

@@ -47,6 +47,21 @@ _Avoid_: Results, dashboard, hoja (in English docs)
 **Survey**:
 A question a team sends to a sample of **Personas**, with answers derived from persona attributes.
 
+**Zone**:
+A fixed area of Argentina (CABA, GBA Norte, Córdoba…) that **Personas** live in and a **Form** can target. Expanding means adding zones.
+_Avoid_: Region, market (alone), country
+
+**Form version**:
+One saved state of a team's **Form**. A product change creates a new version. Each **Launch** records the version it ran with.
+_Avoid_: Revision, iteration
+
+**Profile interview**:
+A closed question a team asks a persona profile, answered from persona attributes and only worded by the LLM. Like a **Survey**, never free chat.
+_Avoid_: Chat, conversation
+
+**Influencer**:
+A fictional creator with a niche and follower count. Price and reach come from a fixed formula. Teams approach them with a closed set of offers.
+
 ## Process
 
 **Agent**:
@@ -86,3 +101,40 @@ _Avoid_: Report, summary (alone)
 **Knowledge base**:
 Organizer-authored files (rules, rubric, frameworks, **Checkpoint** definitions) the **Agent** cites.
 _Avoid_: KB (in prose), docs, context
+
+**Case**:
+A realistic startup problem handed to a team during the night, from a template with a deterministic trigger or published live by a **Juror** or **Organizer**. Required or optional, with a deadline.
+_Avoid_: Challenge, scenario, event, problem (alone)
+
+**Case resolution**:
+A team's answer to a **Case**: diagnosis, evidence, options considered, chosen action, and any product change. It writes **Decisions** and may create a **Form version**.
+_Avoid_: Answer, solution
+
+**Workspace**:
+The team's own startup page (the "Demo" tab): name, pitch, description, deck, landing link, and cards from the current **Form**.
+_Avoid_: Profile, demo (in English docs)
+
+**Cash ledger**:
+A team's append-only record of money in and out (launch budgets, deals, revenue). Every team starts with the same balance.
+_Avoid_: Wallet, credits, budget (alone)
+
+**Hypothesis**:
+A risky assumption on the team's board, marked open, validated or invalidated with linked evidence.
+_Avoid_: Assumption (in the UI), guess
+
+**Retro**:
+A team's three-field reflection after a **Launch**: expected, happened, what changes.
+_Avoid_: Post-mortem, review
+
+
+**Lab progression**:
+How complete a team's own startup is in the Lab tab: which blueprint slots (problem, ICP, value proposition, price, channels, zones) are filled and which areas are unlocked. Never a score and never compared between teams.
+_Avoid_: Score, points, level, XP
+
+**Event schedule**:
+The night's ordered list of stages, **Checkpoints**, launch closes and mini events (dinner, mentor round, pitches), on the real clock. Organizers can change it live; every deadline follows it.
+_Avoid_: Agenda, run of show (once it lives in the app), virtual time
+
+**Staff message**:
+A one-way notice from an **Organizer**, **Mentor** or **Juror** to all or chosen **Teams**, marked info or urgent.
+_Avoid_: Chat, alert (alone), notification (for the stored message)

@@ -1,0 +1,136 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { createContext, startTransition, useCallback, useContext, useEffect, useState } from "react";
+import { api, getSession, type Session } from "@/lib/api";
+import type { Case, Cash, Checkpoint, Schedule, ScheduleItem, StaffMessage } from "@/lib/types";
+
+/** What the event bar shows on every tab (FR-15, FR-31, FR-32). */
+type TeamShell = {
+  /** Null during prerender and the first client render; children still render (Next instant nav). */
+  session: Session | null;
+  cash: Cash | null;
+  cases: Case[] | null;
+  checkpoints: Checkpoint[] | null;
+  schedule: Schedule | null;
+  messages: StaffMessage[] | null;
+  /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
+  skewMs: number;
+  /** Call after any write that can move cash, cases or deadlines. */
+  refresh: () => Promise<void>;
+};
+
+const Ctx = createContext<TeamShell | null>(null);
+
+export function useTeam(): TeamShell {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useTeam outside TeamProvider");
+  return v;
+}
+
+const POLL_MS = 10_000; // live cases, schedule changes and staff messages within 10 s (NFR-07)
+
+export function TeamProvider({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [session, setSession] = useState<Session | null>(null);
+  const [cash, setCash] = useState<Cash | null>(null);
+  const [cases, setCases] = useState<Case[] | null>(null);
+  const [checkpoints, setCheckpoints] = useState<Checkpoint[] | null>(null);
+  const [schedule, setSchedule] = useState<Schedule | null>(null);
+  const [messages, setMessages] = useState<StaffMessage[] | null>(null);
+  const [skewMs, setSkew] = useState(0);
+
+  const refresh = useCallback(async () => {
+    const sent = Date.now();
+    const [c, k, p, s, m] = await Promise.allSettled([
+      api<Cash>("/cash"),
+      api<Case[]>("/cases"),
+      api<Checkpoint[]>("/checkpoints"),
+      api<Schedule>("/schedule"),
+      api<StaffMessage[]>("/messages"),
+    ]);
+    if (c.status === "fulfilled") setCash(c.value);
+    if (k.status === "fulfilled") setCases(k.value);
+    if (p.status === "fulfilled") setCheckpoints(p.value);
+    if (s.status === "fulfilled") {
+      setSchedule(s.value);
+      setSkew(Date.parse(s.value.now) - (sent + Date.now()) / 2);
+    }
+    if (m.status === "fulfilled") setMessages(m.value);
+  }, []);
+
+  useEffect(() => {
+    const s = getSession();
+    if (!s || s.role !== "team") {
+      router.replace("/");
+      return;
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- session lives in sessionStorage, read once on mount
+    setSession(s);
+    refresh();
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, POLL_MS);
+    return () => clearInterval(t);
+  }, [router, refresh]);
+
+  return (
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, skewMs, refresh }}>
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+/**
+ * The event clock, ticking every second (FR-31). Null on the server and the first client render:
+ * Next can't prerender "now", so it's read in an effect (Next docs: blocking-prerender-current-time-client).
+ */
+export function useNow(): Date | null {
+  const { skewMs } = useTeam();
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => startTransition(() => setT(Date.now()));
+    tick();
+    const i = setInterval(tick, 1000);
+    return () => clearInterval(i);
+  }, []);
+  return t == null ? null : new Date(t + skewMs);
+}
+
+export type Deadline = { item: ScheduleItem; ms: number };
+
+/** The next checkpoint or launch close on the schedule, from the live clock. */
+export function nextDeadline(schedule: Schedule | null, now: Date | null): Deadline | null {
+  if (!schedule || !now) return null;
+  const next = schedule.items
+    .filter((i) => (i.kind === "checkpoint" || i.kind === "launch_close") && Date.parse(i.starts_at) > now.getTime())
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0];
+  return next ? { item: next, ms: Date.parse(next.starts_at) - now.getTime() } : null;
+}
+
+/** The stage or event happening now (later starts win, as on the server). */
+export function currentItem(schedule: Schedule | null, now: Date | null): ScheduleItem | null {
+  if (!schedule || !now) return null;
+  const items = [...schedule.items].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  let cur: ScheduleItem | null = null;
+  for (const i of items) {
+    if (i.kind === "checkpoint" || i.kind === "launch_close") continue;
+    const start = Date.parse(i.starts_at);
+    if (start > now.getTime()) continue;
+    const nextStart = items.find((x) => Date.parse(x.starts_at) > start)?.starts_at;
+    const end = i.ends_at ? Date.parse(i.ends_at) : nextStart ? Date.parse(nextStart) : Infinity;
+    if (now.getTime() < end) cur = i;
+  }
+  return cur;
+}
+
+/** A duration that can't be mistaken for a time of day: "1h 24m", "18m 05s", "42s". */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
+  if (m) return `${m}m ${String(sec).padStart(2, "0")}s`;
+  return `${sec}s`;
+}

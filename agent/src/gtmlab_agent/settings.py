@@ -26,4 +26,10 @@ class Settings(BaseSettings):
     auto_migrate: bool = True
     chat_rate_per_min: int = 6  # per team (NFR-07)
     checkpoints_path: str = "../config/checkpoints.yaml"
+    cases_path: str = "../config/cases.yaml"  # spec 002 case library and game settings
+    schedule_path: str = "../config/schedule.yaml"  # spec 002 FR-30: default until staff save one
+    # Dev and dry run only: start the server clock at this time (e.g. 2026-12-18T22:05:00-03:00)
+    # so the event timeline can be reviewed before the night. Unset in the cloud.
+    clock_start: datetime | None = None
+    upload_dir: str = "../var/uploads"  # decks (FR-18); S3 in the cloud later
     cors_origins: list[str] = ["http://localhost:3000"]

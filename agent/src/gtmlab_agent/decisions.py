@@ -8,11 +8,25 @@ from pydantic import BaseModel, ConfigDict, Field
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 
-Kind = Literal["icp", "channel", "price", "pivot", "hypothesis_dropped", "other"]
+Kind = Literal[
+    "icp",
+    "channel",
+    "price",
+    "pivot",
+    "hypothesis_dropped",
+    "other",
+    "case",
+    "expansion",
+    "hypothesis",
+    "product",
+]
+
+# The coach's tool keeps the 001 kinds, so its schema (and evals) are unchanged.
+CoachKind = Literal["icp", "channel", "price", "pivot", "hypothesis_dropped", "other"]
 
 
 class Evidence(BaseModel):
-    type: Literal["launch", "survey", "traction"]
+    type: Literal["launch", "survey", "traction", "case", "interview", "form", "hypothesis"]
     id: str = Field(max_length=64)
 
 
@@ -128,7 +142,7 @@ DECISION_TOOL_SCHEMA: dict[str, Any] = {
     "input_schema": {
         "type": "object",
         "properties": {
-            "kind": {"type": "string", "enum": list(get_args(Kind))},
+            "kind": {"type": "string", "enum": list(get_args(CoachKind))},
             "summary": {"type": "string", "description": "La decisión en una oración"},
             "alternatives": {"type": "array", "items": {"type": "string"}},
             "rationale": {"type": "string", "description": "Por qué, en palabras del equipo"},

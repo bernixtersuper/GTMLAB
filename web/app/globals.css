@@ -1,0 +1,163 @@
+@import "tailwindcss";
+@import "shadcn/tailwind.css";
+
+/*
+ * GTM Lab theme, rev 3 (spec 002 design §9.5b, NFR-01 rev 3).
+ * Dark and neutral: near-black, greys, white for text and actions. Tech Trek yellow (--brand)
+ * is a brand mark only: the logo and the timeline's "now" marker. Status colours only for status.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --font-sans: var(--font-grotesk);
+  --font-heading: var(--font-grotesk);
+  --font-mono: var(--font-jetbrains);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
+  --color-faint: var(--faint);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--destructive);
+  --color-danger-soft: var(--danger-soft);
+  --color-primary-soft: var(--primary-soft);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+}
+
+:root {
+  --radius: 12px;
+  --background: #0d0d0d;
+  --surface: #141414;
+  --surface-2: #1a1a1a;
+  --foreground: #f5f5f5;
+  --card: #141414;
+  --card-foreground: #f5f5f5;
+  --popover: #161616;
+  --popover-foreground: #f5f5f5;
+  --primary: #f5f5f5;
+  --primary-hover: #ffffff;
+  --primary-foreground: #0d0d0d;
+  --primary-soft: rgb(255 255 255 / 0.05);
+  --brand: #eec416;
+  --faint: #6b6b6b;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #f5f5f5;
+  --muted: #1a1a1a;
+  --muted-foreground: #9a9a9a;
+  --accent: #1f1f1f;
+  --accent-foreground: #f5f5f5;
+  --destructive: #e5665f;
+  --danger-soft: rgb(229 102 95 / 0.1);
+  --success: #5fb98e;
+  --success-soft: rgb(95 185 142 / 0.1);
+  --warning: #d9a441;
+  --warning-soft: rgb(217 164 65 / 0.1);
+  --border: #1f1f1f;
+  --input: #2a2a2a;
+  --ring: #8a8a8a;
+  --chart-1: #f5f5f5;
+  --chart-2: #8a8a8a;
+  --chart-3: #5a5a5a;
+  --chart-4: #3a3a3a;
+  --chart-5: #2a2a2a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    line-height: 1.55;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  h1 { font-size: 2rem; }
+  h2 { font-size: 1.5rem; }
+  h3 { font-size: 1.125rem; }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: rgb(255 255 255 / 0.2);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Numbers, timers, codes: monospace with tabular figures (NFR-01 rev 2) */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Small caps label used across the HUD */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+@keyframes fill-in {
+  from { transform: scaleX(0); }
+}
+@keyframes unlock {
+  from { opacity: 0; transform: translateY(4px); }
+}
+@utility animate-fill {
+  animation: fill-in 300ms ease-out both;
+  transform-origin: left;
+}
+@utility animate-unlock {
+  animation: unlock 250ms ease-out both;
+}

@@ -1,4 +1,8 @@
-.PHONY: dev up down db test lint fmt seed eval infra-init infra-plan infra-first-deploy deploy cloud-seed
+.PHONY: setup dev up down db test lint fmt seed seed-demo web eval infra-init infra-plan infra-first-deploy deploy cloud-seed
+
+setup:         ## one-time: Python and Node dependencies
+	cd agent && uv sync
+	cd web && npm ci
 
 up:            ## full local stack (Postgres + agent service, fake LLM)
 	docker compose up -d --build --wait
@@ -9,8 +13,9 @@ down:
 db:            ## just Postgres, for tests and `make dev`
 	docker compose up -d --wait db
 
+# make dev CLOCK=2026-12-18T22:05:00-03:00 starts the server clock there (review the night early)
 dev: db        ## agent service with reload, against the compose Postgres
-	cd agent && GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000
+	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest
@@ -30,6 +35,12 @@ fmt:
 
 seed:          ## dev teams and staff codes into the compose database
 	docker compose exec -T db psql -U gtmlab -d gtmlab < agent/scripts/seed_dev.sql
+
+seed-demo:     ## scripted demo team DEMO01 (spec 002 FR-28); needs the service running
+	cd agent && uv run python scripts/seed_demo_team.py
+
+web:           ## Next.js team app on http://localhost:3000 (spec 002)
+	cd web && npm run dev
 
 # --- AWS (ADR-0008: Terraform + AWS CLI). Creating resources costs money: see infra/README.md first.
 TF = terraform -chdir=infra

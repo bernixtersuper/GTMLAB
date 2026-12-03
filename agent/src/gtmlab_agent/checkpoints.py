@@ -12,6 +12,7 @@ from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
 from gtmlab_agent.db import Pool
+from gtmlab_agent.schedule import saved_checkpoint_dues
 
 STATUS_ES = {
     None: "pendiente",
@@ -101,16 +102,18 @@ async def list_for_team(
             (team_id,),
         )
     ).fetchall()
+    dues = await saved_checkpoint_dues(conn)  # FR-30: the schedule moves deadlines
     out = []
     for r in rows:
+        due: datetime = dues.get(r["id"]) or r["due_at"]
         state = r["verdict"] or ("submitted" if r["submission_id"] else None)
         out.append(
             {
                 "id": r["id"],
                 "version": r["version"],
                 "title": r["title_es"],
-                "due_at": r["due_at"].isoformat(),
-                "minutes_left": int((r["due_at"] - now).total_seconds() // 60),
+                "due_at": due.isoformat(),
+                "minutes_left": int((due - now).total_seconds() // 60),
                 "deliverables": r["deliverables"],
                 "status": STATUS_ES[state],
                 "late": bool(r["late"]),

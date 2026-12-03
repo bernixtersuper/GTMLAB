@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.decisions import Evidence
+from gtmlab_agent.schedule import saved_checkpoint_dues
 
 
 class SubmissionDraft(BaseModel):
@@ -62,6 +63,7 @@ async def insert_submission(
         ]
         if missing:
             raise MissingDeliverables(missing)
+        due = (await saved_checkpoint_dues(conn)).get(cp["id"], cp["due_at"])  # FR-30
         row = await (
             await conn.execute(
                 f"insert into submission (team_id, checkpoint_id, checkpoint_version, submitted_at,"
@@ -73,7 +75,7 @@ async def insert_submission(
                     cp["id"],
                     cp["version"],
                     now,
-                    now > cp["due_at"],  # BR-05
+                    now > due,  # BR-05
                     json.dumps(draft.deliverables, ensure_ascii=False),
                     json.dumps([e.model_dump() for e in draft.evidence]),
                     source,

@@ -1,6 +1,6 @@
 # GTM Lab
 
-Go-to-market simulator plus coaching agent for the Tech Trek x Picante x Talo ideathon (18–19 Dec 2026). See `README.md` and `docs/`.
+Go-to-market simulator plus coaching agent for Tech Trek Picanthon (18–19 Dec 2026). See `README.md` and `docs/`.
 
 ## How we work: spec-driven development
 

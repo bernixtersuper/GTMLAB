@@ -1,0 +1,195 @@
+# Case library and game settings (spec 002 FR-01, FR-26, design §3.1).
+# Organizers edit this file; POST /organizer/cases/reload picks it up without a redeploy.
+# A case whose content changes gets a new version. Times are Buenos Aires (-03:00).
+# The regulatory details are simplified for the game; the UI says so (BR-07).
+
+game:
+  starting_cash_usd: 10000          # BR-10, OQ-10 (default, confirm)
+  expansion_cost_usd: 500           # per new zone, charged on the resolution or form that adds it
+  launch_closes:                    # run of show (001 BR-05)
+    - "2026-12-18T22:30:00-03:00"
+    - "2026-12-19T01:30:00-03:00"
+    - "2026-12-19T04:30:00-03:00"
+  zones: [CABA, GBA Norte, GBA Sur, GBA Oeste, La Plata, Córdoba, Rosario, Mendoza]
+
+cases:
+  - id: zona-fria
+    title_es: "Vendés en una zona y en otra no"
+    category: mercado
+    sender: {name_es: "Martina, tu cofundadora", role_es: "Operaciones"}   # FR-33
+    exhibit: zone_conversion
+    required: true
+    due: next_launch_close
+    trigger: {type: zone_conversion_gap, min_overall_pct: 0.5, max_zone_ratio: 0.5}
+    narrative_es: >-
+      En el lanzamiento {launch_no}, {zone_high} convirtió al {zone_high_conv}% y {zone_low}
+      al {zone_low_conv}%. Mismo producto, mismo precio. Antes de gastar otro peso en {zone_low},
+      necesitás entender qué cambia entre las dos zonas: quién vive ahí, cuánto gana,
+      cómo se entera de las cosas, si tu propuesta le resuelve algo.
+    questions:
+      - {key: hypotheses, label_es: "¿Qué tres explicaciones posibles ves para la diferencia?"}
+      - {key: test, label_es: "¿Cómo vas a saber cuál es la correcta antes del próximo lanzamiento?"}
+    options_hint: ["Ajustar la propuesta para la zona fría", "Concentrarse en la zona que funciona", "Cambiar el canal en la zona fría"]
+    form_fields: [zones, channels, price_usd, icp, value_prop]
+    rubric_hints:
+      - "Usa datos por zona y no solo el total"
+      - "Separa hipótesis de demografía, precio y canal"
+      - "Propone una prueba concreta, no solo una opinión"
+
+  - id: comision-tarjeta
+    title_es: "Las comisiones de tarjeta se comen tu margen"
+    category: finanzas
+    sender: {name_es: "PagoYa", role_es: "Tu procesador de pagos"}   # FR-33
+    exhibit: unit_margin
+    required: false
+    due: next_launch_close
+    trigger: {type: fee_share, min_pct: 4}
+    narrative_es: >-
+      Tu procesador de pagos cobra {fee_pct}% por venta con tarjeta: USD {fee_usd} de cada
+      USD {price_usd}. Con el CAC actual, cada cliente nuevo te deja menos de lo que pensabas.
+      ¿Cómo reorganizás el modelo para que cierre sin cambiar lo que hace al producto valioso?
+    questions:
+      - {key: unit_economics, label_es: "¿Cuánto te queda por venta después de comisiones y cuánto te cuesta conseguir un cliente?"}
+      - {key: levers, label_es: "¿Qué palancas tenés? (precio, medio de pago, plan anual, costo variable)"}
+    options_hint: ["Subir el precio", "Incentivar transferencia o débito", "Pasar a suscripción anual", "Absorberlo y bajar el CAC"]
+    form_fields: [price_usd, card_fee_pct, pricing_model]
+    rubric_hints:
+      - "Calcula el margen por venta con números"
+      - "Considera el efecto del cambio en la conversión"
+
+  - id: expansion-cordoba
+    title_es: "Córdoba: otra provincia, otras reglas"
+    category: regulacion
+    sender: {name_es: "Estudio Ferreyra", role_es: "Asesoría legal en Córdoba"}   # FR-33
+    exhibit: none
+    required: true
+    due: {hours: 3}
+    trigger: {type: zone_added, zone: "Córdoba"}
+    narrative_es: >-
+      Sumaste Córdoba. Al facturar a clientes de otra provincia tenés que inscribirte en
+      Convenio Multilateral de Ingresos Brutos, y si vas a tener depósito o local, pedir
+      habilitación municipal. (Simplificado para el juego.) Todo esto lleva tiempo y plata.
+      ¿Cómo entrás a Córdoba manteniendo el producto lo más parecido posible al de CABA?
+    questions:
+      - {key: requirements, label_es: "¿Qué cambia operativamente para vender en Córdoba?"}
+      - {key: same_product, label_es: "¿Qué partes del producto mantenés iguales y cuáles adaptás?"}
+    options_hint: ["Entrar de a poco con venta online", "Esperar y consolidar CABA", "Socio local que ya está habilitado"]
+    form_fields: [zones, channels, price_usd]
+    rubric_hints:
+      - "Distingue costo fijo de entrada y costo variable"
+      - "Justifica el momento de expandir con tracción"
+
+  - id: expansion-conurbano
+    title_es: "Del centro al conurbano"
+    category: expansion
+    sender: {name_es: "Martina, tu cofundadora", role_es: "Operaciones"}   # FR-33
+    exhibit: zone_conversion
+    required: false
+    due: next_launch_close
+    trigger: {type: zone_added, zones: [GBA Norte, GBA Sur, GBA Oeste, La Plata]}
+    narrative_es: >-
+      Agregaste {zone}. Ahí la gente paga más en efectivo, la entrega cuesta más y tus canales
+      actuales no llegan igual. Lo que funcionó en CABA no se copia y pega: ¿qué asumís que
+      sigue siendo cierto y qué tenés que volver a validar?
+    questions:
+      - {key: assumptions, label_es: "¿Qué supuestos de tu modelo dependen de la zona?"}
+      - {key: validation, label_es: "¿Cómo los validás rápido y barato?"}
+    options_hint: ["Validar con encuesta antes de invertir", "Lanzar con presupuesto chico", "Cambiar medio de pago o entrega"]
+    form_fields: [zones, channels, price_usd]
+    rubric_hints: ["Identifica supuestos específicos de la zona"]
+
+  - id: caja-baja
+    title_es: "Te queda poca caja"
+    category: finanzas
+    sender: {name_es: "Lucas, tu contador", role_es: "Finanzas"}   # FR-33
+    exhibit: cash_runway
+    required: true
+    due: {hours: 2}
+    trigger: {type: cash_below, usd: 3000}
+    narrative_es: >-
+      Te quedan USD {cash_usd}. Al ritmo de gasto actual no llegás a otro lanzamiento completo.
+      Una startup real en esta situación corta, enfoca o sale a buscar plata. ¿Qué hacés vos?
+    questions:
+      - {key: runway, label_es: "¿Cuántos lanzamientos o semanas te quedan al ritmo actual?"}
+      - {key: cuts, label_es: "¿Qué dejás de hacer y por qué eso y no otra cosa?"}
+    options_hint: ["Concentrar todo en el mejor canal", "Bajar presupuesto del próximo lanzamiento", "Subir precio para mejorar el margen"]
+    form_fields: [channels, price_usd, zones]
+    rubric_hints: ["Prioriza con datos de CAC por canal"]
+
+  - id: margen-despues-de-bajar-precio
+    title_es: "Bajaste el precio: ¿cerró?"
+    category: precio
+    sender: {name_es: "Lucas, tu contador", role_es: "Finanzas"}   # FR-33
+    exhibit: unit_margin
+    required: false
+    due: next_launch_close
+    trigger: {type: resolution_chosen, case: zona-fria, option: precio, after_launch: true}
+    narrative_es: >-
+      Para resolver la zona fría elegiste "{previous_choice}". Ya corrió otro lanzamiento con ese
+      cambio. Mirá si las ventas que ganaste compensan el margen que perdiste. Esta decisión te
+      va a acompañar el resto de la noche.
+    questions:
+      - {key: result, label_es: "¿Qué pasó con compradores, ingresos y CAC después del cambio?"}
+      - {key: keep, label_es: "¿Lo mantenés, lo corregís o lo revertís?"}
+    options_hint: ["Mantener el precio nuevo", "Volver al precio anterior", "Precio distinto por zona"]
+    form_fields: [price_usd, zones]
+    rubric_hints: ["Compara antes y después con evidencia de los lanzamientos"]
+
+  - id: datos-personales
+    title_es: "Estás juntando datos de tus clientes"
+    category: regulacion
+    sender: {name_es: "Estudio Ferreyra", role_es: "Asesoría legal"}   # FR-33
+    exhibit: none
+    required: false
+    due: next_launch_close
+    trigger: {type: after_launch, n: 1}
+    narrative_es: >-
+      Para el lanzamiento {launch_no} juntaste mails y teléfonos de interesados y querés usarlos
+      para marketing por WhatsApp. En Argentina la Ley 25.326 de datos personales pide
+      consentimiento informado y que la base esté registrada. (Simplificado para el juego.)
+      ¿Cómo lo resolvés sin perder el canal?
+    questions:
+      - {key: consent, label_es: "¿Cómo pedís el consentimiento sin que se caiga la conversión?"}
+    options_hint: ["Opt-in explícito en el registro", "Dejar de usar WhatsApp", "Usar solo canales propios con suscripción"]
+    form_fields: [channels]
+    rubric_hints: ["Mantiene el canal cumpliendo la regla"]
+
+  - id: competidor-precio
+    title_es: "Un competidor bajó el precio"
+    category: mercado
+    sender: {name_es: "Un cliente fiel", role_es: "Te escribe por WhatsApp"}   # FR-33
+    exhibit: channel_cac
+    required: false
+    due: next_launch_close
+    trigger: {type: after_launch, n: 2}
+    narrative_es: >-
+      Una app parecida a la tuya bajó su precio 30% en CABA y está pautando fuerte en Instagram.
+      Tus clientes la empiezan a mencionar. No tenés su presupuesto. ¿Competís por precio o por
+      otra cosa?
+    questions:
+      - {key: differentiation, label_es: "¿Por qué te eligen hoy tus clientes y no a la alternativa?"}
+      - {key: response, label_es: "¿Qué hacés en el próximo lanzamiento?"}
+    options_hint: ["Igualar el precio", "Reforzar la diferenciación", "Ir a un nicho que el competidor no cubre"]
+    form_fields: [price_usd, value_prop, icp, channels]
+    rubric_hints: ["Usa lo que sabe de sus clientes para responder"]
+
+  - id: inversor
+    title_es: "Te escribe un inversor ángel"
+    category: inversores
+    sender: {name_es: "Carla Méndez", role_es: "Inversora ángel"}   # FR-33
+    exhibit: cash_runway
+    required: false
+    due: {at: "2026-12-19T05:45:00-03:00"}
+    trigger: {type: at, at: "2026-12-19T04:30:00-03:00"}
+    narrative_es: >-
+      Un inversor ángel vio tu producto y te da 10 minutos. Antes de la reunión te manda tres
+      preguntas: ¿cuánto te cuesta conseguir un cliente y cuánto te deja?, ¿cuánta caja te queda
+      y para qué te alcanza?, ¿por qué empezaste por esa zona y cuál sigue?
+      Respondé como si fuera el pitch de las 6.
+    questions:
+      - {key: unit, label_es: "CAC, LTV y relación LTV/CAC, con números"}
+      - {key: runway, label_es: "Caja y runway"}
+      - {key: zone, label_es: "Por qué esa zona y cuál sigue"}
+    options_hint: ["Pedir inversión ahora", "Seguir sin inversión hasta validar más"]
+    form_fields: []
+    rubric_hints: ["Números consistentes con la hoja de tracción y la caja"]

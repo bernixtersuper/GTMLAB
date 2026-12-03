@@ -24,7 +24,9 @@ services:
       GTMLAB_JWT_SECRET: local-dev-secret-not-for-prod-0000000
       GTMLAB_LLM_BACKEND: ${GTMLAB_LLM_BACKEND:-fake}
       GTMLAB_CHECKPOINTS_PATH: /config/checkpoints.yaml
-    volumes: [./config:/config:ro]
+      GTMLAB_CASES_PATH: /config/cases.yaml
+      GTMLAB_UPLOAD_DIR: /var/uploads
+    volumes: [./config:/config:ro, uploads:/var/uploads]
     ports: ["8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -33,3 +35,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

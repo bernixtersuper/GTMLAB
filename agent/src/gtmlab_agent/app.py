@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import AsyncIterator
+import dataclasses
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,14 +9,27 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
+from gtmlab_agent import schedule
+from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph
+from gtmlab_agent.company import Game
 from gtmlab_agent.db import make_pool
 from gtmlab_agent.jury.qa import build_jury_qa_graph
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
 from gtmlab_agent.migrate import migrate
-from gtmlab_agent.routers import auth, checkpoints, coach, decisions, jury, jury_llm, organizer
+from gtmlab_agent.routers import (
+    auth,
+    checkpoints,
+    coach,
+    company,
+    decisions,
+    event,
+    jury,
+    jury_llm,
+    organizer,
+)
 from gtmlab_agent.settings import Settings
 
 
@@ -27,6 +41,14 @@ def _backend(settings: Settings) -> Backend:
     from gtmlab_agent.llm.fake import FakeLLM, dev_fake
 
     return FakeLLM(dev_fake)
+
+
+def _clock(start: datetime | None) -> Callable[[], datetime]:
+    """Real time, or (dev and dry run) a clock that starts at `start` and runs in real time."""
+    if start is None:
+        return lambda: datetime.now(UTC)
+    boot = datetime.now(UTC)
+    return lambda: start + (datetime.now(UTC) - boot)
 
 
 def create_app(settings: Settings | None = None, backend: Backend | None = None) -> FastAPI:
@@ -45,9 +67,17 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         cp_path = Path(settings.checkpoints_path)
         if await asyncio.to_thread(cp_path.exists):
             await load_checkpoints(pool, cp_path)
+        cases_path = Path(settings.cases_path)
+        app.state.game = Game()
+        if await asyncio.to_thread(cases_path.exists):
+            app.state.game, _ = await load_library(pool, cases_path)
+        app.state.game = dataclasses.replace(
+            app.state.game,
+            schedule_default=await schedule.load_default(Path(settings.schedule_path)),
+        )
         app.state.pool = pool
         app.state.settings = settings
-        app.state.clock = lambda: datetime.now(UTC)  # tests and the dry run may override
+        app.state.clock = _clock(settings.clock_start)  # tests may override
         app.state.gateway = Gateway(
             pool,
             backend or _backend(settings),
@@ -72,6 +102,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(organizer.router)
     app.include_router(decisions.router)
     app.include_router(checkpoints.router)
+    app.include_router(company.router)
+    app.include_router(event.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
         app.include_router(jury_llm.router)

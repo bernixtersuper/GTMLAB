@@ -61,6 +61,36 @@ Source: conversation with Bernardo, 2026-12-05. Supersedes the "6 teams" assumpt
   prize is one concrete piece of this now; still open whether there's more to it (narrative/
   progress-visibility pieces, see the three directions sketched in chat on 2026-12-05).
 
+## Weekly follow-up (2026-12-05, pasted WhatsApp notes from Bernardo)
+
+Raw, verbatim thinking behind BR-08/OQ-06 in `requirements.md`:
+
+> pero el eje de nuestro evento es que sea un engagement loop constante / yo lo pienso como un
+> juego / Tenes que hacer una startup y podes poner mucho esfuerzo y hacer muchas cosas o hacer lo
+> necesario / entonces hay un main quest y side quests / EL main quest es crear la idea, definir
+> beachead, icp lanzar, responder a los estimulos del mercado pitchear / pero lo que mantiene a la
+> ideathon fresca y unica es que segun el tipo de equipo que se arme puedan poner esfuerzo en los
+> sidequest con los que hacen mas fit / por ejemplo se me ocurria que hagan contenido para redes /
+> ponele subir un reel de tu startup o un post es un side quest / ahi puede incluso builders off
+> the record dar una valoracion o puntaje ya que son el eje de redes del evento / despues de lo que
+> conte en la weekly y no termino de considerar que sea imposible es esto de tener mini reuniones
+> para buscar inversion / siento que puede ser un re aprendizaje y es algo que no se hace
+> actualmente / es como el que mas dificultad implica pero si no es ese hay que tener otro side
+> quest que mantenga el engagement loop
+
+Synthesis (what changed because of this):
+
+- **Main quest / side quest framing** is the actual answer to OQ-04 — not a single reward
+  mechanic, but a structure where teams choose where to put extra effort based on what their team
+  is good at. Formalized as BR-08.
+- **Content side quest** (reel/post about the startup, BOTR gives it a valoración/puntaje) is the
+  first confirmed side quest — broadens the earlier "BOTR video prize" idea from a passive link
+  field into an actual quest with BOTR actively judging it. FR-06 updated accordingly.
+- **Investor-seeking is back on the table**, explicitly as the highest-difficulty side quest
+  candidate, not a firm decision. Bernardo's own words: if it doesn't make it in, the roster needs
+  another side quest carrying similar weight. This directly reopens BR-02 ("no investor-seeking
+  mechanic") — tracked as OQ-06, not silently resolved either way.
+
 ## Known gaps from the current build (surfaced earlier in this conversation, not from the meeting notes)
 
 - No market-simulation engine exists in code yet (personas, affinity tree, channels, launch

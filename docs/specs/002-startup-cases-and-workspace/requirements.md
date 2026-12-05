@@ -172,6 +172,7 @@ Same as 001 §2. In addition:
 
 ## 10. Changelog
 
+- 2026-12-05: headcount corrected to 10 teams of 3 (30–40 participants), not the 6 teams 001 assumed — see [003](../003-event-dynamic-v2/requirements.md) BR-01. No numeric assumption in this spec depended on the team count.
 - 2026-12-02 (rev 3): after reviewing the rev 2 prototype. NFR-01: neutral palette, yellow as brand mark only. FR-29 becomes an open canvas with inline values and no unlocks (OQ-12 closed). FR-22 rewritten in plain terms ("main bet" instead of "la más riesgosa"). Added FR-34 (open decision log) and OQ-14 (LLM extraction from free text, default: suggestions the team confirms). The agent stays a drawer but is no longer a highlighted action.
 
 - 2026-12-02 (rev 2): redesign after the first local review. NFR-01 rewritten (dark, Tech Trek yellow, Space Grotesk + JetBrains Mono, game-like lab, motion ≤ 300 ms). FR-15 changed to horizontal tabs (Lab, Casos, Mercado, Caja, Decisiones, Pitch), the agent as a drawer, and a fixed event bar. Added FR-29 (lab progression), FR-30 (editable event schedule), FR-31 (event timeline and clock), FR-32 (staff messages), FR-33 (cases as incidents), BR-12–BR-14, OQ-11–OQ-13; NFR-07 extended. **Contradicts the propuesta and 001/BR-05**, which fix the run of show (22:30, 01:30, 04:30): those times become the starting schedule, and staff can change them live (FR-30), because the schedule isn't defined yet and may change during the night.

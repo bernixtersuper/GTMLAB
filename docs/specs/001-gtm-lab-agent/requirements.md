@@ -15,7 +15,7 @@ The agent never decides market outcomes. Purchases, traction and survey data com
 
 | Actor | Description |
 | --- | --- |
-| Team | 3 students, one shared team code (roadmap E1). **6 teams.** |
+| Team | 3 students, one shared team code (roadmap E1). **10 teams** (corrected 2026-12-05, see [003](../003-event-dynamic-v2/requirements.md) BR-01). |
 | Juror | Picante, Talo, sponsors. They rule on checkpoints, read timelines, query the agent. |
 | Mentor | Advisors during the night. Read-only access to timelines (OQ-03). |
 | Organizer | Tech Trek staff. They edit checkpoint config and the knowledge base, and monitor teams. |
@@ -77,7 +77,7 @@ The agent never decides market outcomes. Purchases, traction and survey data com
 | ID | Pri | Category | Requirement |
 | --- | --- | --- | --- |
 | NFR-01 | M | Availability | The event runs 20:00–08:00. If the agent or LLM is down, engine, launches, checkpoint submission and manual logging keep working (FR-19). |
-| NFR-02 | M | Latency | First token in under 3 s at p95. A tool-using turn completes in under 15 s at p95, with 6 teams and 5 jurors active together. |
+| NFR-02 | M | Latency | First token in under 3 s at p95. A tool-using turn completes in under 15 s at p95, with 10 teams and 5 jurors active together. |
 | NFR-03 | M | Persistence | Conversations (LangGraph checkpointer), decision log and checkpoints live in one Postgres. Nothing that matters lives only in memory or browser storage. |
 | NFR-04 | M | Auditability | Every agent tool call, decision entry, assessment and ruling is stored with actor, timestamp and the inputs that produced it. LLM traces go to LangSmith (or equivalent) for post-event review. |
 | NFR-05 | M | Security | Team isolation is enforced server-side on every query (BR-06), not only in the UI. Juror and organizer roles are separate. |
@@ -137,3 +137,4 @@ All resolved 2026-12-01. IDs are kept so references stay valid.
 
 - 2026-12-01: first draft (grill rounds 1–3). Same day: working answers added for OQ-01–05, 08, 09. Mentor role added under OQ-03.
 - 2026-12-01: round 4. All OQs resolved. 12 → 6 teams. AWS + Bedrock (C-03). NFR-07 set to USD 100 total. Status approved.
+- 2026-12-05: 6 → 10 teams, actual headcount is 30–40 participants (see [003](../003-event-dynamic-v2/requirements.md) BR-01). NFR-02 updated.

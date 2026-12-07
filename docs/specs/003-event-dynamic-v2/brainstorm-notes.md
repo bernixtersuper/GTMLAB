@@ -98,3 +98,125 @@ Synthesis (what changed because of this):
   built. ~13 days to the event as of 2026-12-05.
 - Rubric criterion *weights*, how multiple jurors' scores combine, and the tie-break method are
   still undefined anywhere (raised in `propuesta-gtm-lab.md` § jurado, never resolved).
+
+## Team brainstorm thread, 2026-12-06 (WhatsApp with Victoria Escobar TT, plus a Claude session)
+
+Raw ideas pasted from a same-day WhatsApp thread with Victoria, filtered and ranked with Claude.
+Ranking is based on Bernardo's own reactions where the chat shows one explicitly — marked
+**no reaction yet** where it doesn't, so this list isn't read as more decided than it is.
+
+### Structural insight (from Claude's read of the batch)
+
+Most of these ideas are neither side quests (BR-08: optional, team-chosen by strength) nor cases
+(002/BR-02: reactive, triggered off a team's own data). They're **scheduled story beats everyone
+hits at a fixed hour** — a third category that already has a home: 002/FR-30's event schedule
+already supports a `kind` of "mini event" alongside stages and checkpoints. Calling these "hitos"
+and slotting them into the schedule costs no new engine work, just new schedule entries.
+
+### Ranked ideas
+
+**Liked best — explicit strong positive from Bernardo:**
+
+1. **Slide sorpresa, personalizada.** Original idea: an organizer hands a random slide right
+   before pitching and the team has to work it in naturally. Bernardo: *"uu es muy buena"* — then
+   extended it himself: *"como nosotros conocemos sus fuertes y sus debilidades les podemos hacer
+   una slide con las cosas que salieron mal, y ellos tienen que incluirlo"*. This is the stronger
+   version — the slide is built from the team's own decision log / case history (a pivot that
+   didn't pan out, a persevere call that aged badly), not a random draw. Surfaces the same evidence
+   the jury's "Adaptabilidad" criterion needs (002/BR-04), live on stage, with zero new platform
+   mechanic. Supersedes the earlier plain "random slide" draft.
+2. **Consultor pago por información privilegiada.** A real person (explicitly *not* a mentor, not
+   AI — Victoria: *"no, real, alguien crack"*) who sells what the free interview mechanic can't: a
+   deep market study (5–6 thousand people) too expensive to give away for free. Bernardo proposed
+   the mechanic himself and confirmed it: *"si banque"*. Maps onto 002/FR-13's existing interview
+   cap (default 30/launch window) and BR-10/11's cash ledger — paying to blow past the cap, same
+   spirit as BR-06's influencer pricing formula. Open fork, needs Bernardo's call: pure platform
+   mechanic (cheap, reuses FR-13) vs. an actually-recruited human at a "consultant desk" (ops cost,
+   closer to his own "alguien crack" framing).
+3. **Clientes de carne y hueso.** Invited guests play real users who approach teams in person with
+   complaints or requests, tied to the team's own numbers. Bernardo: *"uuuu"*. Zero platform
+   mechanics needed live; logged afterward as a decision-log entry, same as any other evidence.
+   Real cost is ops: recruiting and briefing enough volunteers with team-specific scripts for 10
+   teams.
+4. **Inversor fantasma** (Claude's suggestion, not Victoria's): an organizer in an "angel investor"
+   role corners a team in person for two sharp, unscored questions — no new deterministic rules,
+   no engine dependency (unlike the original OQ-06 framing of a full fictional-fundraising-meeting
+   mechanic). Bernardo: *"the last english one is a good candidate"*. **Candidate to close OQ-06**
+   as "yes, but as a live event, not a platform mechanic" — not yet formally resolved in
+   `requirements.md`, pending Bernardo confirming this (rather than, or alongside, Victoria's
+   separate "Hablar con un inversor" hito below) is the actual answer.
+
+**Noted, reaction unclear or already in-flight — not yet candidates, not yet dropped:**
+
+5. **Diario de la noche / noticias de mercado ficticias.** Already being built via the existing
+   cases mechanic. Bernardo: *"si, es lo que vamos a hacer con la parte de casos... pero van a ser
+   unicos a tu startup"* — redirected from a shared feed to per-team, deterministic cases. Not
+   really an open "idea" anymore so much as confirmed scope.
+6. **Algo general que afecte a todos los equipos** (Victoria's push for a shared/global moment,
+   distinct from per-team cases). Bernardo: *"okay no es imposible"* — tepid, not rejected, not
+   embraced. Still open; see the global-flavor options below (Boletín del canal, Lanzar en
+   público) as cheaper ways to answer this than a real shared engine effect.
+7. **Pitch inverso.** Before the real pitch, each team defends the worst version of their idea for
+   30 seconds, to see what risks they recognize. Posted with a laugh in the chat, but the
+   attribution (Bernardo's reaction vs. Victoria's own amusement at her idea) isn't clean in the
+   raw log — **no clear reaction from Bernardo yet**, flagging rather than ranking it.
+
+**Proposed, no reaction yet — need Bernardo's read:**
+
+8. **Competidor sorpresa.** Mid-night, an organizer "launches" a rival startup against one team
+   (with a competitor profile/card), who has to react. Cheap: reuses 002/FR-03 (live-publish a case
+   to a chosen team) as a new case template, no new engine work.
+9. **Sabotaje legal** + **Superar una crisis**, as a pair. One team's one allowed "sabotage" (a
+   public dig, an uncomfortable question in the diario de la noche — capped at one per team, clear
+   rules per Victoria) could literally be the crisis the target team has 5 minutes to resolve with
+   a public statement. Elegant fit, but needs guardrails before it's spec-able: rate-limited,
+   organizer-moderated before anything posts, no access to the other team's real private data
+   (002/BR-09 team isolation stays intact — this is a narrative action, never a data leak).
+10. **Hitos roster** (Victoria: *"lo que me divierte es que haya hitos en la noche que solo pasan a
+    x hora"*), scheduled as 002/FR-30 "mini event" items:
+    - **Ir a la feria** — a mini trade-fair slot; each team mans a stand 10 min and needs 3
+      contacts/"intenciones de compra" from mentors and other teams.
+    - **Conseguir tu primer cliente piloto** — a guest/mentor plays customer, only signs with
+      whoever explains the product best.
+    - **Hablar con un inversor** — a table with a fictional (or real, Picante/Talo) investor; 3 min
+      per team to earn a second meeting. Distinct from "Inversor fantasma" above (#4) — scheduled
+      and structured rather than a surprise walk-up; both are OQ-06 candidates, not yet compared
+      against each other.
+    - **Inscribir la empresa** — a red-tape window, a short absurd form, a stamp. Pure humor, zero
+      platform cost.
+    - **Salir en la prensa** — an organizer plays journalist, interviews teams who request it; the
+      piece runs in the diario de la noche.
+    - **Lanzar en público** — each team posts a product poster on a shared wall, voted with
+      stickers (Product Hunt style). The clearest answer yet to #6's "something shared," but it's
+      an informal cross-team ranking even though it never touches the jury (002/BR-13) — **needs
+      Bernardo's explicit call** on whether that kind of social competitive pressure fits the
+      event's no-leaderboard ethos.
+    - **Conseguir una alianza** — sign an agreement with another team on an "alliance board." Open
+      question: purely narrative/decision-log flavor, or does it unlock an actual mechanical
+      effect (e.g. a shared channel)?
+    - **Superar una crisis** — see #9.
+
+**Dropped:**
+
+11. **Mentor sombra.** Each team gets a mentor who shadows silently for an hour, then gives feedback
+    on how they work, not the idea. Bernardo: *"mm weird"* — reading this as a kill, not a maybe,
+    unless he says otherwise. (Also real mentor-hours: 1 hour × 10 teams is a meaningful ask of
+    whoever's volunteering mentor time, if it does come back.)
+
+### New constraint surfaced
+
+- **Prize money, not credits.** Juan Ignacio Filips (country manager — company not yet confirmed
+  in this thread, needs attribution before this goes in `event-facts.md`) said any prize needs to
+  be real money, not an in-kind/credits package. Directly answers part of the original "BOTR
+  reward" question: whatever BOTR's best-video prize (or any other side-quest prize) ends up being,
+  it's cash.
+
+### Open logistics / risk flags (not spec decisions, just don't lose them)
+
+- **Cartelitos cost.** Victoria asked about printing placards/posters for ~40 people (likely for
+  "Lanzar en público") — a production-budget question for the team to cost out directly, not a
+  platform question.
+- **Facilitation risk.** Victoria: *"igual para que esto salga bien tiene que estar muy organizado
+  sino es papelón"* — the hitos roster (feria, inversor table, prensa corner) only works with tight
+  staffing and timing. Worth a line in the spec as a feasibility risk distinct from whether the
+  ideas themselves are good.

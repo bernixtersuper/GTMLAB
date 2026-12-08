@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.routers.strategy import team_summaries
 from gtmlab_agent.timeline import team_timeline
 
 router = APIRouter(prefix="/jury")
@@ -17,10 +18,24 @@ Juror = Annotated[Ctx, require("juror", "organizer")]
 
 
 @router.get("/teams")
-async def list_teams(ctx: Staff, request: Request) -> list[dict[str, str]]:
+async def list_teams(ctx: Staff, request: Request) -> list[dict[str, Any]]:
+    """Each team with its vertical and achievements summary (spec 004 design §4)."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        rows = await (await conn.execute("select id, name from team order by id")).fetchall()
-    return [dict(r) for r in rows]
+        rows = await (
+            await conn.execute("select id, name from team order by length(id), id")
+        ).fetchall()
+        summary = await team_summaries(
+            conn, request.app.state.achievements, [r["id"] for r in rows]
+        )
+    return [
+        {
+            **r,
+            "vertical_id": summary[r["id"]]["vertical_id"],
+            "specialization": summary[r["id"]]["specialization"],
+            "unlocked_count": summary[r["id"]]["unlocked_count"],
+        }
+        for r in rows
+    ]
 
 
 @router.get("/teams/{team_id}/timeline")

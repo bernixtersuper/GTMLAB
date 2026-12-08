@@ -1,7 +1,7 @@
 """Decision log (FR-04, FR-05, FR-19, BR-03, BR-09, ADR-0003). Insert-only."""
 
 import json
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,9 +20,6 @@ Kind = Literal[
     "hypothesis",
     "product",
 ]
-
-# The coach's tool keeps the 001 kinds, so its schema (and evals) are unchanged.
-CoachKind = Literal["icp", "channel", "price", "pivot", "hypothesis_dropped", "other"]
 
 
 class Evidence(BaseModel):
@@ -130,41 +127,3 @@ def _jsonable(row: dict[str, Any]) -> dict[str, Any]:
     out["supersedes"] = str(out["supersedes"]) if out["supersedes"] else None
     out["created_at"] = out["created_at"].isoformat()
     return out
-
-
-DECISION_TOOL_SCHEMA: dict[str, Any] = {
-    "name": "log_decision",
-    "description": (
-        "Propone registrar una decisión del equipo (ICP, canal, precio, pivot, hipótesis "
-        "descartada). No guarda nada: el equipo ve una tarjeta y confirma, corrige o descarta. "
-        "Usala cuando el equipo decide algo. Si la idea concreta la propusiste vos, author='agent'."
-    ),
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "kind": {"type": "string", "enum": list(get_args(CoachKind))},
-            "summary": {"type": "string", "description": "La decisión en una oración"},
-            "alternatives": {"type": "array", "items": {"type": "string"}},
-            "rationale": {"type": "string", "description": "Por qué, en palabras del equipo"},
-            "evidence": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "type": {"type": "string", "enum": ["launch", "survey", "traction"]},
-                        "id": {"type": "string"},
-                    },
-                    "required": ["type", "id"],
-                    "additionalProperties": False,
-                },
-            },
-            "author": {"type": "string", "enum": ["team", "agent"]},
-            "supersedes": {
-                "type": "string",
-                "description": "id de la decisión que corrige, si corrige una",
-            },
-        },
-        "required": ["kind", "summary", "rationale", "author"],
-        "additionalProperties": False,
-    },
-}

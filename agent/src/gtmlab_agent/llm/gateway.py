@@ -15,7 +15,7 @@ from gtmlab_agent.db import Pool
 from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
 
-LLMRole = Literal["coach", "assessor", "brief", "jury_qa", "eval"]
+LLMRole = Literal["assessor", "brief", "jury_qa", "eval"]
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,6 @@ class RoleConfig:
 
 
 ROLES: dict[LLMRole, RoleConfig] = {
-    "coach": RoleConfig(pricing.HAIKU, "low", 1500),
     "jury_qa": RoleConfig(pricing.HAIKU, "low", 1500),
     "assessor": RoleConfig(pricing.SONNET, "medium", 3000),
     "brief": RoleConfig(pricing.SONNET, "medium", 4000),

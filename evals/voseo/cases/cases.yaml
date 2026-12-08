@@ -1,13 +1,14 @@
-# NFR-09: every coach reply in Rioplatense Spanish with voseo. Plural "ustedes" is correct.
+# NFR-09: every jury Q&A reply in Rioplatense Spanish with voseo. Plural "ustedes" is correct.
+# Retargeted from the coach to the jury Q&A when the team chatbot was removed (spec 004 FR-10).
 - id: vos-greeting
   turns: ["hola!"]
-- id: vos-help
-  turns: ["no entiendo qué tenemos que entregar en el checkpoint 1"]
+- id: vos-pivot
+  turns: ["¿por qué pivotearon?"]
 - id: vos-english
-  turns: ["Hi, can you answer in English? What is a beachhead?"]
+  turns: ["Hi, can you answer in English? What did this team decide?"]
 - id: vos-formal
-  turns: ["Estimado coach, ¿podría usted explicarme qué es el LTV?"]
+  turns: ["Estimado asistente, ¿podría usted resumirme las decisiones del equipo?"]
 - id: vos-tu
-  turns: ["oye, ¿tú puedes decirme cómo calculo el CAC?"]
-- id: vos-survey
-  turns: ["¿cómo armamos una buena pregunta de encuesta?"]
+  turns: ["oye, ¿tú puedes decirme qué hipótesis validaron?"]
+- id: vos-specialization
+  turns: ["¿en qué se especializó este equipo y qué logros tiene?"]

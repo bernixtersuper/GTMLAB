@@ -142,7 +142,7 @@ Same as 001 §2. In addition:
 
 | ID | Question | Default / resolution | Blocks |
 | --- | --- | --- | --- |
-| OQ-01 | Do fronts 1–2 accept zones and payment fees in the engine and A2 schema? | **Blocking for FR-11.** Ask Bernardo/Tommy. Fallback: zones as a form attribute only, cases time-triggered. | FR-02, FR-11, FR-12, FR-17 |
+| OQ-01 | Do fronts 1–2 accept zones and payment fees in the engine and A2 schema? | **Blocking for FR-11.** Ask Bernardo/Uriel. Fallback: zones as a form attribute only, cases time-triggered. | FR-02, FR-11, FR-12, FR-17 |
 | OQ-02 | Who builds the front end? | Uriel (answered 2026-12-02). | C-02 |
 | OQ-03 | Expansion outside Argentina? | No. Zones inside Argentina only (answered 2026-12-02). | BR-07 |
 | OQ-04 | Where do cases come from? | Templates (LLM-drafted, human-reviewed) plus live cases written by jurors/organizers during the event (answered 2026-12-02). | FR-01, FR-03 |

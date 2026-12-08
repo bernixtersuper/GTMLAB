@@ -1,8 +1,8 @@
-# Event dynamic v2 — final side-quest roster (pending Woody's sign-off)
+# Event dynamic v2 — final side-quest roster (pending Uriel's sign-off)
 
-Status: **decided by Bernardo (2026-12-08), pending Woody's confirmation.** This supersedes the
+Status: **decided by Bernardo (2026-12-08), pending Uriel's confirmation.** This supersedes the
 earlier checkbox version of this file — every item below got an explicit call, not a tentative
-tier. Once Woody confirms, fold this into `requirements.md`: extend BR-08's roster with each
+tier. Once Uriel confirms, fold this into `requirements.md`: extend BR-08's roster with each
 confirmed side quest (own FR, the way FR-06 covers content already), resolve OQ-06, and move the
 rejected candidates into Out of scope (§10) instead of letting them silently disappear.
 
@@ -157,11 +157,11 @@ Worth an engineering-effort estimate for these three specifically before they go
 Exact timing for every new item in §2 is still unplaced on `schedule.yaml` — Bernardo's own note on
 Pitch inverso/Fuck-up night ("falta confirmar cuándo hacerlo a nivel cronograma") applies to the
 whole roster, not just that one. A scheduling pass against the real event-night schedule is a
-separate step after Woody's sign-off, not a blocker to confirming the roster itself.
+separate step after Uriel's sign-off, not a blocker to confirming the roster itself.
 
 ## 7. Next step
 
-Show this to Woody. Once he confirms:
+Show this to Uriel. Once he confirms:
 
 1. Fold §2 into `requirements.md` as BR-08 roster extensions (own FR per item, like FR-06 already
    has for content).

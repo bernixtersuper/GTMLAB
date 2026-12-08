@@ -3,7 +3,18 @@
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useState } from "react";
 import { api, getSession, type Session } from "@/lib/api";
-import type { Case, Cash, Checkpoint, Schedule, ScheduleItem, StaffMessage } from "@/lib/types";
+import { homeFor } from "@/lib/session";
+import type {
+  AchievementTree,
+  Case,
+  Cash,
+  Checkpoint,
+  Schedule,
+  ScheduleItem,
+  StaffMessage,
+  Vertical,
+  VerticalChoice,
+} from "@/lib/types";
 
 /** What the event bar shows on every tab (FR-15, FR-31, FR-32). */
 type TeamShell = {
@@ -14,6 +25,10 @@ type TeamShell = {
   checkpoints: Checkpoint[] | null;
   schedule: Schedule | null;
   messages: StaffMessage[] | null;
+  /** The team's vertical (004 FR-03). Null until loaded; teams without one are sent to /vertical. */
+  vertical: Vertical | null;
+  /** The team's achievements tree (004 FR-08), polled with the rest. */
+  achievements: AchievementTree | null;
   /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
   skewMs: number;
   /** Call after any write that can move cash, cases or deadlines. */
@@ -38,16 +53,20 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [checkpoints, setCheckpoints] = useState<Checkpoint[] | null>(null);
   const [schedule, setSchedule] = useState<Schedule | null>(null);
   const [messages, setMessages] = useState<StaffMessage[] | null>(null);
+  const [vertical, setVertical] = useState<Vertical | null>(null);
+  const [achievements, setAchievements] = useState<AchievementTree | null>(null);
   const [skewMs, setSkew] = useState(0);
 
   const refresh = useCallback(async () => {
     const sent = Date.now();
-    const [c, k, p, s, m] = await Promise.allSettled([
+    const [c, k, p, s, m, a, v] = await Promise.allSettled([
       api<Cash>("/cash"),
       api<Case[]>("/cases"),
       api<Checkpoint[]>("/checkpoints"),
       api<Schedule>("/schedule"),
       api<StaffMessage[]>("/messages"),
+      api<AchievementTree>("/achievements"),
+      api<VerticalChoice>("/vertical"),
     ]);
     if (c.status === "fulfilled") setCash(c.value);
     if (k.status === "fulfilled") setCases(k.value);
@@ -57,12 +76,18 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       setSkew(Date.parse(s.value.now) - (sent + Date.now()) / 2);
     }
     if (m.status === "fulfilled") setMessages(m.value);
-  }, []);
+    if (a.status === "fulfilled") setAchievements(a.value);
+    // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
+    if (v.status === "fulfilled") {
+      if (v.value.vertical) setVertical(v.value.vertical);
+      else router.replace("/vertical");
+    }
+  }, [router]);
 
   useEffect(() => {
     const s = getSession();
     if (!s || s.role !== "team") {
-      router.replace("/");
+      router.replace(s ? homeFor(s.role) : "/");
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- session lives in sessionStorage, read once on mount
@@ -75,7 +100,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

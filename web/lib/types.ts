@@ -199,3 +199,46 @@ export type StaffMessage = {
 
 export type Sender = { name_es: string; role_es: string };
 export type Exhibit = "zone_conversion" | "channel_cac" | "unit_margin" | "cash_runway" | "none";
+
+
+// ---- spec 004 (design §4) ----
+
+export type Vertical = {
+  id: string;
+  name_es: string;
+  tagline_es: string;
+  description_es: string;
+  /** lucide icon name, e.g. "graduation-cap" */
+  icon: string;
+  /** CSS colour for the picker glow (NFR-02) */
+  accent: string;
+  full: boolean;
+};
+
+export type VerticalChoice = { vertical: Vertical | null; chosen_at: string | null };
+
+export type AchievementBranch = { id: string; title_es: string; description_es: string; icon: string };
+
+export type AchievementNode = {
+  id: string;
+  branch: string;
+  title_es: string;
+  description_es: string;
+  how_es: string;
+  requires: string[];
+  kind: "auto" | "staff";
+  state: "unlocked" | "available" | "locked";
+  /** award time for staff nodes; null for auto */
+  unlocked_at: string | null;
+  awarded_by: string | null;
+  note: string | null;
+  progress: { current: number; target: number } | null;
+};
+
+export type AchievementTree = {
+  branches: AchievementBranch[];
+  nodes: AchievementNode[];
+  /** branch id; null on tie or zero */
+  specialization: string | null;
+  unlocked_count: number;
+};

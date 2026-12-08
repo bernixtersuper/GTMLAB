@@ -52,7 +52,14 @@ Unchanged from the brainstorm: organizers hand the team a slide built from their
 in live. Zero new platform mechanic — reuses the same evidence the jury's Adaptabilidad criterion
 already needs.
 
-*Cost: 0 code, ~10 min organizer prep/team (~100 min staff time total).*
+**Clarified 2026-12-08: "con el contenido, sin style."** The slide is the raw content pulled
+straight from the decision log — no per-team design pass, no deck-making. This drops the organizer
+prep estimate below: if it's a plain auto-pulled summary (even a printed card, not a designed
+slide), the ~10 min/team was assuming manual slide-building that this explicitly rules out.
+
+*Cost: 0 code, organizer prep time now closer to "print/pull the data," not "design a slide" —
+worth a fresh time estimate once it's clear whether this is fully automated or still
+organizer-assembled from raw data.*
 
 ### 2.3 Consultor pago por información privilegiada
 
@@ -60,17 +67,32 @@ already needs.
 mentor, not an AI persona.
 
 **New mechanic clarified this round — a data-gap rule:** if a team asks the consultor for a data
-point the simulated market doesn't cover yet (Bernardo's example: número de personas sordas), the
-consultor/organizers do quick research and **append it to the persona dataset** (`hoja-de-ruta` B3)
-before handing it back — not just answer once and forget it. The same rule applies symmetrically
-if a team's own encuesta (002/D2) surfaces an uncovered data point: it gets researched and appended
-the same way. Net effect: the market model gets richer as the night goes, and if a second team asks
-the same question later, the gap is already filled.
+point the simulated market doesn't cover yet (Bernardo's example: número de personas ciegas en el
+mercado), the consultor/organizers do quick research and **append it to the persona dataset**
+(`hoja-de-ruta` B3) before handing it back — not just answer once and forget it. The same rule
+applies symmetrically if a team's own encuesta (002/D2) surfaces an uncovered data point: it gets
+researched and appended the same way. Net effect: the market model gets richer as the night goes,
+and if a second team asks the same question later, the gap is already filled. **Confirmed 2026-12-08
+as an explicit dependency**, not just a nice-to-have — both the consultor mechanic and encuestas
+need this to work at all.
 
-*Cost: 0 new platform code for the consultor mechanic itself, but this data-gap rule touches the
-market dataset's contract (hoja-de-ruta B3, A2 schema) — needs a simple way for a human to append a
-new attribute to the 10k-person dataset mid-event, which didn't exist as a requirement before this
-decision. Also needs 1 recruited subject-matter expert for the night.*
+**Two more pieces clarified 2026-12-08:**
+
+- **The organizer side needs its own query tool.** Whoever plays the consultor (an organizer, or
+  the recruited expert) needs a way to actually query the persona dataset live — not dig through
+  raw data by hand mid-event. This is the organizer-facing half of the mechanic, separate from
+  anything the team sees.
+- **Encuestas al mercado (002/D2) get a real sample size and selection rule:** ~100 random people
+  per encuesta (not the ~30 `hoja-de-ruta` D2 currently assumes), drawn randomly from the market —
+  not filtered to the team's own ICP, the way FR-13's profile interviews are. This is market-wide
+  research, a different shape of question than FR-13's targeted interviews.
+
+*Cost: 0 new platform code for the consultor mechanic's human side, but three real dependencies
+now: (1) an organizer-facing query tool over the persona dataset, (2) the data-gap
+append-on-demand rule (touches the dataset's contract, hoja-de-ruta B3/A2 schema), and (3) D2's
+encuestas sample size moving from 30 to ~100 random. None of this existed as a requirement before
+this decision — worth sizing alongside the other items in §5. Also needs 1 recruited subject-matter
+expert for the night.*
 
 ### 2.4 Diario de la noche / noticias de mercado ficticias
 
@@ -84,6 +106,11 @@ triggered off a team's own data. A broadcast case like "budget drops X% for ever
 variant — fired to all 10 teams at once with the same (or team-scaled) effect — not just another
 per-team template. Worth its own line when this gets specced, not assumed to fall out of FR-03 as
 written today.
+
+**Timing pinned 2026-12-08:** fires before the last launch — i.e. sometime before `cierre-l3`
+(04:30, `schedule.yaml`), inside the "Pivot, sub-entregas y descanso" block, so every team still has
+a launch left to react to it with. This is the one item in this roster whose scheduling question
+(§6) is already answered; the rest still need a pass.
 
 *Cost: content/writing only, reuses the cases engine once it exists (same A-01 dependency as the
 rest of the market engine).*
@@ -141,25 +168,37 @@ event. Keeping the line here, not deleting it, in case any of these comes back f
 ## 5. New engineering this roster adds — not in the original feasibility sim's cost ledger
 
 The feasibility sim (`engagement-loop-feasibility-sim.md`) costed most of this roster as "0 code."
-Three of this round's decisions change that:
+Four of this round's decisions change that:
 
 | Item | Why it's not 0 code anymore |
 | --- | --- |
 | Social tab + reactions (2.1) | New feed UI and reaction mechanic — real platform feature, unsized. |
-| Consultor's data-gap rule (2.3) | Needs a way to append a new attribute to the persona dataset mid-event. |
+| Consultor pago's query tool + data-gap rule (2.3) | An organizer-facing query tool over the persona dataset, plus a way to append a new attribute to it mid-event. |
+| Encuestas al mercado sample size (2.3) | 002/D2 moves from ~30 to ~100 random people per encuesta — a scope change to an existing roadmap task, not yet a formal FR anywhere. |
 | Conseguir una alianza's shared channel (2.6) | New engine logic on top of 002/C2, blocked on A-01 (market engine not yet built). |
 
-Worth an engineering-effort estimate for these three specifically before they go into
-`requirements.md`'s FR list — unlike 2.2, 2.4 and 2.5, which stay genuinely low/zero-cost.
+Worth an engineering-effort estimate for these four specifically before they go into
+`requirements.md`'s FR list — unlike 2.2 (now even cheaper, see "sin style" above), 2.4 and 2.5,
+which stay genuinely low/zero-cost.
 
 ## 6. Still open: scheduling pass
 
-Exact timing for every new item in §2 is still unplaced on `schedule.yaml` — Bernardo's own note on
-Pitch inverso/Fuck-up night ("falta confirmar cuándo hacerlo a nivel cronograma") applies to the
-whole roster, not just that one. A scheduling pass against the real event-night schedule is a
-separate step after Uriel's sign-off, not a blocker to confirming the roster itself.
+Exact timing for every new item in §2 is still unplaced on `schedule.yaml`, **except Diario de la
+noche (2.4), now pinned to before the last launch.** Bernardo's own note on Pitch inverso/Fuck-up
+night ("falta confirmar cuándo hacerlo a nivel cronograma") still applies to everything else. A
+scheduling pass against the real event-night schedule is a separate step after Uriel's sign-off,
+not a blocker to confirming the roster itself.
 
-## 7. Next step
+## 7. Open question, not part of this roster: how the Lab shows projection
+
+Raised 2026-12-08, explicitly **not yet decided** — logging it here so it isn't lost, but it's a
+traction-sheet question (002/FR-19, E3; `hoja-de-ruta` "Extras" #1: PMF/LTV-CAC), not a side quest:
+should the Lab project forward past the event night — when the startup would start being
+profitable, the "valle de la muerte" (the cash-burn runway before breakeven)? Needs its own design
+pass; tracked as a new open question (OQ) the next time `requirements.md` gets a grilling round, not
+resolved here.
+
+## 8. Next step
 
 Show this to Uriel. Once he confirms:
 
@@ -167,5 +206,6 @@ Show this to Uriel. Once he confirms:
    has for content).
 2. Write OQ-06's resolution (§3) directly into that row.
 3. Move §3/§4's rejections into Out of scope (§10).
-4. Size the three items flagged in §5 before committing to them in the plan.
+4. Size the four items flagged in §5 before committing to them in the plan.
 5. Run the scheduling pass (§6) against `schedule.yaml`.
+6. Open an OQ for §7's projection/valley-of-death question next time `requirements.md` is grilled.

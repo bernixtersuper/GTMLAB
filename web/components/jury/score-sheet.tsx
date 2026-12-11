@@ -65,6 +65,7 @@ function CriterionRow({
   onNoteBlur,
   onRetry,
   footer,
+  active,
 }: {
   index: number;
   criterion: RubricCriterion;
@@ -77,6 +78,7 @@ function CriterionRow({
   onNoteBlur: () => void;
   onRetry: () => void;
   footer?: React.ReactNode;
+  active: boolean;
 }) {
   const [preview, setPreview] = useState<number | null>(null);
   const [anchorsOpen, setAnchorsOpen] = useState(false);
@@ -88,7 +90,7 @@ function CriterionRow({
   const labelId = `crit-${criterion.id}`;
 
   return (
-    <li className="rounded-xl border bg-surface p-3.5" data-criterion={criterion.id}>
+    <li className={cn("rounded-xl border bg-surface p-3.5 transition-colors", active && "border-ring")} data-criterion={criterion.id}>
       <div className="flex items-start justify-between gap-2">
         <p id={labelId} className="min-w-0 font-medium">
           <span className="num mr-1.5 text-faint">{index + 1}.</span>
@@ -219,6 +221,7 @@ export function ScoreSheet({
   closed,
   onSave,
   criterionFooter,
+  active,
 }: {
   rubric: Rubric | null;
   rubricError: string | null;
@@ -230,6 +233,8 @@ export function ScoreSheet({
   closed: boolean;
   onSave: SaveScore;
   criterionFooter?: (c: RubricCriterion) => React.ReactNode;
+  /** Criterion whose evidence is open, outlined so the juror keeps their place. */
+  active?: string | null;
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saves, setSaves] = useState<Record<string, Save>>({});
@@ -378,6 +383,7 @@ export function ScoreSheet({
               if (s?.state === "error") write(c.id, s.score, s.note);
             }}
             footer={criterionFooter?.(c)}
+            active={active === c.id}
           />
         ))}
       </ol>

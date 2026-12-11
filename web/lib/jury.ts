@@ -105,6 +105,57 @@ export function weightedTotal(rubric: Rubric, sheet: MyScores | null | undefined
   return { total, max };
 }
 
+/* ---- evidence (spec 003 FR-03, agent evidence.py) ---- */
+
+export type EvidenceRef = { type: string; id: string; title_es: string; link: string | null };
+
+export type EvidenceItem = {
+  type: string;
+  id: string;
+  at: string;
+  title_es: string;
+  summary_es: string;
+  link: string | null;
+  refs: EvidenceRef[];
+};
+
+/** Evidence fragment type → timeline row kind (agent migrations, `timeline` view). */
+const EVIDENCE_TO_TIMELINE: Record<string, string> = {
+  decision: "decision",
+  case_resolution: "case_resolved",
+  case: "case_fired",
+  launch: "launch",
+  form: "form_version",
+  submission: "submission",
+};
+
+/** A timeline row's key, as the side panel's timeline marks it. */
+export const timelineKey = (kind: string, ref: string) => `${kind}:${ref}`;
+
+/**
+ * Where an evidence link points inside the jury app. Links follow evidence.py:
+ * `/jurado?team=<id>&tab=<timeline|cash>#<type>-<id>`. Only items that are timeline rows can be
+ * shown (the jury app has no cash ledger view), so anything else returns null and is shown as text.
+ */
+export function evidenceTarget(link: string | null | undefined): { team: string; highlight: string } | null {
+  if (!link) return null;
+  let url: URL;
+  try {
+    url = new URL(link, "http://x");
+  } catch {
+    return null;
+  }
+  const team = url.searchParams.get("team");
+  if (url.pathname !== "/jurado" || !team || url.searchParams.get("tab") !== "timeline") return null;
+  const frag = decodeURIComponent(url.hash.slice(1));
+  const dash = frag.indexOf("-");
+  if (dash <= 0) return null;
+  const kind = EVIDENCE_TO_TIMELINE[frag.slice(0, dash)];
+  const id = frag.slice(dash + 1);
+  if (!kind || !id) return null;
+  return { team, highlight: timelineKey(kind, id) };
+}
+
 /* ---- copy ---- */
 
 export const TOOL_ES: Record<string, string> = {

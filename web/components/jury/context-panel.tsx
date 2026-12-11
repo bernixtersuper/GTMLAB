@@ -10,6 +10,7 @@ import { dateTime, time } from "@/lib/format";
 import {
   describeRow,
   openDeck,
+  timelineKey,
   useResource,
   type AchievementBranch,
   type AchievementTree,
@@ -117,7 +118,8 @@ function TeamTab({
 
   useEffect(() => {
     if (!highlight || !timeline.data) return;
-    list.current?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(highlight)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const sel = `[data-key="${CSS.escape(highlight)}"], [data-ref="${CSS.escape(highlight)}"]`;
+    list.current?.querySelector<HTMLElement>(sel)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [highlight, timeline.data]);
 
   return (
@@ -194,11 +196,14 @@ function TeamTab({
           <ol ref={list} className="relative space-y-0.5 border-l border-border pl-0">
             {timeline.data.map((row) => {
               const d = describeRow(row);
-              const on = highlight != null && row.ref === highlight;
+              // Brief citations highlight by ref; evidence links by kind:ref (spec 003 FR-03)
+              const key = timelineKey(row.kind, row.ref);
+              const on = highlight != null && (row.ref === highlight || key === highlight);
               return (
                 <li
-                  key={`${row.kind}:${row.ref}`}
+                  key={key}
                   data-ref={row.ref}
+                  data-key={key}
                   className={cn("relative -ml-px rounded-r-lg border-l py-1.5 pr-2 pl-3 transition-colors", on ? "border-foreground bg-surface-2" : "border-transparent")}
                 >
                   <div className="flex items-baseline gap-2">
@@ -226,6 +231,7 @@ export function ContextPanel({
   onBranches,
   onClose,
   scoring,
+  overlay,
 }: {
   team: JuryTeam;
   vertical: Vertical | null;
@@ -237,6 +243,8 @@ export function ContextPanel({
   onClose: () => void;
   /** The juror's rubric sheet for this team (spec 003 FR-02). */
   scoring: React.ReactNode;
+  /** Rendered inside the panel's tree (not a tab), e.g. the evidence drawer, so it survives tab switches. */
+  overlay?: React.ReactNode;
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
@@ -264,6 +272,7 @@ export function ContextPanel({
           <TeamTab team={team} vertical={vertical} highlight={highlight} />
         </TabsContent>
       </div>
+      {overlay}
     </Tabs>
   );
 }

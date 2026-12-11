@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardCheck, Menu, PanelLeft, PanelRight } from "lucide-react";
+import { ClipboardCheck, FileSearch, Menu, PanelLeft, PanelRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { api, getSession, setSession } from "@/lib/api";
 import {
   branchTitle,
+  evidenceTarget,
   scoredCount,
   useResource,
   type AchievementBranch,
@@ -19,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ContextPanel, type PanelTab } from "./context-panel";
 import { Conversation } from "./conversation";
+import { EvidenceDrawer, PITCH_ONLY_ES, type EvidenceJump } from "./evidence-drawer";
 import { ScoreSheet } from "./score-sheet";
 import { JurySidebar, VerticalChip } from "./sidebar";
 import { useJuryChat } from "./use-chat";
@@ -43,6 +45,7 @@ export function JuryApp() {
   const params = useSearchParams();
   const [session] = useState(() => getSession());
   const isMd = useMedia("(min-width: 768px)");
+  const isLg = useMedia("(min-width: 1024px)");
   const isXl = useMedia("(min-width: 1280px)");
 
   const teams = useResource<JuryTeam[]>("/jury/teams");
@@ -78,16 +81,23 @@ export function JuryApp() {
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileTeams, setMobileTeams] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
+  // An evidence link opened as a URL (`/jurado?team=…&tab=timeline#decision-…`, spec 003 FR-03)
+  // lands on the team's timeline with that row marked
+  const [deepLink] = useState(() =>
+    typeof window !== "undefined" ? evidenceTarget(window.location.pathname + window.location.search + window.location.hash) : null,
   );
-  const [tab, setTab] = useState<PanelTab>("resumen");
-  const [highlight, setHighlight] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(
+    () => !!deepLink || (typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches),
+  );
+  const [tab, setTab] = useState<PanelTab>(deepLink ? "equipo" : "resumen");
+  const [highlight, setHighlight] = useState<string | null>(deepLink?.highlight ?? null);
+  const [evidence, setEvidence] = useState<{ team: string; criterion: string } | null>(null);
 
   const select = useCallback(
     (id: string) => {
       setMobileTeams(false);
       setHighlight(null);
+      setEvidence(null);
       router.replace(`${pathname}?team=${encodeURIComponent(id)}`, { scroll: false });
     },
     [router, pathname],
@@ -99,6 +109,12 @@ export function JuryApp() {
     if (!selectedId || !teams.data.some((t) => t.id === selectedId))
       router.replace(`${pathname}?team=${encodeURIComponent(teams.data[0].id)}`, { scroll: false });
   }, [teams.data, selectedId, router, pathname]);
+
+  // Drop the deep link's tab and fragment once read, so the URL stays `?team=` like the rest
+  const tabParam = params.get("tab");
+  useEffect(() => {
+    if (tabParam && selectedId) router.replace(`${pathname}?team=${encodeURIComponent(selectedId)}`, { scroll: false });
+  }, [tabParam, selectedId, router, pathname]);
 
   // Branch titles for the sidebar's specialisation labels: any team's tree carries them
   const firstId = teams.data?.[0]?.id;
@@ -116,6 +132,17 @@ export function JuryApp() {
     setTab("equipo");
     setPanelOpen(true);
   }, []);
+
+  const jump = useCallback(
+    (t: EvidenceJump) => {
+      if (t.team !== selectedId) select(t.team);
+      else if (!isLg) setEvidence(null); // narrow screens: the drawer would cover the timeline
+      setHighlight(t.highlight);
+      setTab("equipo");
+      setPanelOpen(true);
+    },
+    [selectedId, select, isLg],
+  );
 
   const logout = () => {
     setSession(null);
@@ -145,6 +172,9 @@ export function JuryApp() {
     />
   );
 
+  const openCriterion =
+    (team && evidence?.team === team.id && rubric.data?.criteria.find((c) => c.id === evidence.criterion)) || null;
+
   const panel = team && (
     <ContextPanel
       team={team}
@@ -167,6 +197,31 @@ export function JuryApp() {
           canScore={isJuror}
           closed={closed}
           onSave={(criterion, score, note) => scores.save(team.id, criterion, score, note)}
+          active={openCriterion?.id ?? null}
+          criterionFooter={(c) =>
+            c.evidence.length ? (
+              <button
+                type="button"
+                onClick={() => setEvidence({ team: team.id, criterion: c.id })}
+                aria-pressed={openCriterion?.id === c.id}
+                className="ml-auto flex items-center gap-1 text-sm font-medium text-foreground/90 hover:text-foreground"
+              >
+                <FileSearch className="size-3.5" /> Ver evidencia
+              </button>
+            ) : (
+              <span className="w-full text-sm text-faint">{PITCH_ONLY_ES}</span>
+            )
+          }
+        />
+      }
+      overlay={
+        <EvidenceDrawer
+          teamId={team.id}
+          teamName={team.name}
+          criterion={openCriterion}
+          docked={isXl}
+          onClose={() => setEvidence(null)}
+          onJump={jump}
         />
       }
     />

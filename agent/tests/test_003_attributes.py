@@ -366,3 +366,22 @@ def test_003_fr11_http_personas_cached_on_app_state(c, org):
     cached = c.app.state.personas
     c.post("/organizer/market/query", headers=org, json={})
     assert c.app.state.personas is cached and len(cached) == 10_000
+
+
+def test_003_fr11_http_catalog_lists_query_options_from_config(c, org, cfg):
+    for h in (org, auth(c, "MENT01")):
+        r = c.get("/organizer/market/catalog", headers=h)
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert [z["id"] for z in body["zones"]] == [z.id for z in cfg.zones]
+        assert body["age_bands"][0] == {"id": "18-24", "min": 18, "max": 24}
+        assert {"id": "medio-alto", "label_es": "Medio alto"} in body["nse"]
+        assert [i["id"] for i in body["interests"]] == [i.id for i in cfg.interests]
+        assert {"id": "idiomas", "label_es": "Aprender idiomas", "vertical": "a"} in body[
+            "interests"
+        ]
+
+
+def test_003_fr11_http_catalog_forbidden_for_team_and_juror(c):
+    for code in ("AAA111", "JURY01"):
+        assert c.get("/organizer/market/catalog", headers=auth(c, code)).status_code == 403

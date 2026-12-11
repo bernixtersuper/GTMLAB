@@ -23,7 +23,7 @@ from gtmlab_agent.engine.attributes import (
 from gtmlab_agent.engine.config import MarketConfig
 from gtmlab_agent.engine.market import Persona
 from gtmlab_agent.engine.query import Query, QueryError, QueryResult, run_query, validate_query
-from gtmlab_agent.engine_store import load_personas
+from gtmlab_agent.engine_store import attribute_from_row, load_attributes, load_personas
 
 router = APIRouter()
 
@@ -42,6 +42,16 @@ class QueryIn(BaseModel):
     interests: list[str] = Field(default_factory=list, max_length=100)
     attributes: list[str] = Field(default_factory=list, max_length=50)
 
+    def to_query(self) -> Query:
+        return Query(
+            zone=self.zone,
+            age_min=self.age_min,
+            age_max=self.age_max,
+            nse=tuple(self.nse),
+            interests=tuple(self.interests),
+            attributes=tuple(self.attributes),
+        )
+
 
 class AttributeIn(BaseModel):
     key: str = Field(max_length=40)
@@ -51,7 +61,7 @@ class AttributeIn(BaseModel):
     source: str = Field(min_length=1, max_length=500)
 
 
-def _cfg(request: Request) -> MarketConfig:
+def market_cfg(request: Request) -> MarketConfig:
     """config/market.yaml, parsed once per app."""
     cfg: MarketConfig | None = getattr(request.app.state, "market_cfg", None)
     if cfg is None:
@@ -60,7 +70,7 @@ def _cfg(request: Request) -> MarketConfig:
     return cfg
 
 
-async def _personas(request: Request) -> list[Persona]:
+async def cached_personas(request: Request) -> list[Persona]:
     """Personas are immutable once loaded (design §2.1), so they are read from the DB once and
     kept on app.state. An empty table is not cached: the market may be loaded later."""
     cached: list[Persona] | None = getattr(request.app.state, "personas", None)
@@ -70,18 +80,6 @@ async def _personas(request: Request) -> list[Persona]:
     if personas:
         request.app.state.personas = personas
     return personas
-
-
-def _attribute(row: dict[str, Any]) -> Attribute:
-    return Attribute(
-        key=row["key"],
-        label_es=row["label_es"],
-        prevalence=float(row["prevalence"]),
-        by_segment=row["by_segment"] or {},
-        source=row["source"],
-        added_by=row["added_by"],
-        added_at=row["added_at"],
-    )
 
 
 def _public(a: Attribute) -> dict[str, Any]:
@@ -96,29 +94,16 @@ def _public(a: Attribute) -> dict[str, Any]:
     }
 
 
-async def _attributes(request: Request, ctx: Ctx) -> list[Attribute]:
-    async with scoped_tx(request.app.state.pool, ctx) as conn:
-        rows = await (await conn.execute("select * from market_attribute order by id")).fetchall()
-    return [_attribute(r) for r in rows]
-
-
 @router.post("/organizer/market/query")
 async def query(body: QueryIn, ctx: Consultor, request: Request) -> QueryResult:
-    cfg = await asyncio.to_thread(_cfg, request)
-    attrs = await _attributes(request, ctx)
-    q = Query(
-        zone=body.zone,
-        age_min=body.age_min,
-        age_max=body.age_max,
-        nse=tuple(body.nse),
-        interests=tuple(body.interests),
-        attributes=tuple(body.attributes),
-    )
+    cfg = await asyncio.to_thread(market_cfg, request)
+    attrs = await load_attributes(request.app.state.pool, ctx)
+    q = body.to_query()
     try:
         validate_query(q, cfg, attrs)
     except QueryError as e:
         raise HTTPException(422, str(e)) from e
-    personas = await _personas(request)
+    personas = await cached_personas(request)
     if not personas:
         raise HTTPException(503, NO_MARKET_ES)
     return await asyncio.to_thread(run_query, personas, q, attrs, cfg)
@@ -126,13 +111,13 @@ async def query(body: QueryIn, ctx: Consultor, request: Request) -> QueryResult:
 
 @router.get("/organizer/market/attributes")
 async def list_attributes(ctx: Consultor, request: Request) -> list[dict[str, Any]]:
-    return [_public(a) for a in await _attributes(request, ctx)]
+    return [_public(a) for a in await load_attributes(request.app.state.pool, ctx)]
 
 
 @router.post("/organizer/market/attributes", status_code=201)
 async def add_attribute(body: AttributeIn, ctx: Organizer, request: Request) -> dict[str, Any]:
     """Append-only (BR-09): an attribute is never edited; a correction is a new key."""
-    cfg = await asyncio.to_thread(_cfg, request)
+    cfg = await asyncio.to_thread(market_cfg, request)
     try:
         key = validate_key(body.key)
         by_segment = validate_by_segment(body.by_segment, cfg)
@@ -158,7 +143,7 @@ async def add_attribute(body: AttributeIn, ctx: Organizer, request: Request) -> 
     except psycopg.errors.UniqueViolation as e:
         raise HTTPException(409, DUPLICATE_ES) from e
     assert row
-    return _public(_attribute(row))
+    return _public(attribute_from_row(row))
 
 
 @router.get("/organizer/market/gaps")

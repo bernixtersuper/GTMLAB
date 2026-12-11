@@ -5,9 +5,11 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
+from gtmlab_agent.engine.attributes import Attribute
 from gtmlab_agent.engine.config import MarketConfig
 from gtmlab_agent.engine.market import Persona, dataset_hash, generate, persona_record
 
@@ -103,3 +105,23 @@ async def load_personas(pool: Pool) -> list[Persona]:
         )
         for r in rows
     ]
+
+
+def attribute_from_row(row: dict[str, Any]) -> Attribute:
+    return Attribute(
+        key=row["key"],
+        label_es=row["label_es"],
+        prevalence=float(row["prevalence"]),
+        by_segment=row["by_segment"] or {},
+        source=row["source"],
+        added_by=row["added_by"],
+        added_at=row["added_at"],
+    )
+
+
+async def load_attributes(pool: Pool, ctx: Ctx) -> list[Attribute]:
+    """Appended market attributes (FR-12, BR-09), in insertion order. Read fresh every time:
+    organizers add them mid-event."""
+    async with scoped_tx(pool, ctx) as conn:
+        rows = await (await conn.execute("select * from market_attribute order by id")).fetchall()
+    return [attribute_from_row(r) for r in rows]

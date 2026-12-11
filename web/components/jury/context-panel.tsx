@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { AchievementsView } from "./achievements";
 import { Markdown } from "./markdown";
 
-export type PanelTab = "resumen" | "logros" | "equipo";
+export type PanelTab = "resumen" | "puntaje" | "logros" | "equipo";
 
 const path = (id: string, rest: string) => `/jury/teams/${encodeURIComponent(id)}/${rest}`;
 
@@ -89,7 +89,12 @@ function AchievementsTab({ teamId, onBranches }: { teamId: string; onBranches: (
   }, [branches, onBranches]);
   if (r.error) return <Failed message={r.error.message} retry={r.reload} />;
   if (!r.data) return <Skeleton rows={6} />;
-  return <AchievementsView tree={r.data} />;
+  return (
+    <>
+      <AchievementsView tree={r.data} />
+      <p className="mt-5 border-t pt-3 text-sm text-faint">Los logros son color, no puntaje: no entran en la rúbrica.</p>
+    </>
+  );
 }
 
 function TeamTab({
@@ -220,6 +225,7 @@ export function ContextPanel({
   onCite,
   onBranches,
   onClose,
+  scoring,
 }: {
   team: JuryTeam;
   vertical: Vertical | null;
@@ -229,12 +235,15 @@ export function ContextPanel({
   onCite: (ref: string) => void;
   onBranches: (b: AchievementBranch[]) => void;
   onClose: () => void;
+  /** The juror's rubric sheet for this team (spec 003 FR-02). */
+  scoring: React.ReactNode;
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
         <TabsList className="h-9 flex-1">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
+          <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
           <TabsTrigger value="logros">Logros</TabsTrigger>
           <TabsTrigger value="equipo">Equipo</TabsTrigger>
         </TabsList>
@@ -247,6 +256,7 @@ export function ContextPanel({
         <TabsContent value="resumen">
           <BriefTab teamId={team.id} onCite={onCite} />
         </TabsContent>
+        <TabsContent value="puntaje">{scoring}</TabsContent>
         <TabsContent value="logros">
           <AchievementsTab teamId={team.id} onBranches={onBranches} />
         </TabsContent>

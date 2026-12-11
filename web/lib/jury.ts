@@ -61,6 +61,50 @@ export type TeamCompany = {
   form?: { version?: number; fields?: Record<string, unknown> } & Record<string, unknown>;
 } & Record<string, unknown>;
 
+/* ---- rubric (spec 003 FR-02, design §4 Jury) ---- */
+
+export type RubricCriterion = {
+  id: string;
+  title_es: string;
+  question_es: string;
+  /** Keys come as strings over JSON ("1".."5"). */
+  anchors: Record<string, string>;
+  /** Evidence sources (FR-03). Empty = judged on the pitch only. */
+  evidence: string[];
+};
+
+export type Rubric = {
+  criteria: RubricCriterion[];
+  weights: Record<string, number>;
+  tie_margin: number;
+  closed: boolean;
+};
+
+export type MyScore = { score: number; note: string | null; at: string };
+/** `GET /jury/teams/{id}/scores`: the calling juror's latest score per criterion. */
+export type MyScores = Record<string, MyScore>;
+
+export const SCORES = [1, 2, 3, 4, 5] as const;
+
+/** How many of the rubric's criteria this sheet has a score for. */
+export function scoredCount(rubric: Rubric | null | undefined, sheet: MyScores | null | undefined): number {
+  if (!rubric || !sheet) return 0;
+  return rubric.criteria.filter((c) => sheet[c.id] != null).length;
+}
+
+/** Σ weight × score over the scored criteria, and the maximum it can reach (FR-04). */
+export function weightedTotal(rubric: Rubric, sheet: MyScores | null | undefined): { total: number; max: number } {
+  let total = 0;
+  let max = 0;
+  for (const c of rubric.criteria) {
+    const w = rubric.weights[c.id] ?? 1;
+    max += w * 5;
+    const s = sheet?.[c.id]?.score;
+    if (s != null) total += w * s;
+  }
+  return { total, max };
+}
+
 /* ---- copy ---- */
 
 export const TOOL_ES: Record<string, string> = {

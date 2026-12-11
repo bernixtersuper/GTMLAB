@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, PanelLeft, PanelRight } from "lucide-react";
+import { ClipboardCheck, Menu, PanelLeft, PanelRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,17 +8,21 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { api, getSession, setSession } from "@/lib/api";
 import {
   branchTitle,
+  scoredCount,
   useResource,
   type AchievementBranch,
   type AchievementTree,
   type JuryTeam,
+  type Rubric,
   type Vertical,
 } from "@/lib/jury";
 import { cn } from "@/lib/utils";
 import { ContextPanel, type PanelTab } from "./context-panel";
 import { Conversation } from "./conversation";
+import { ScoreSheet } from "./score-sheet";
 import { JurySidebar, VerticalChip } from "./sidebar";
 import { useJuryChat } from "./use-chat";
+import { useMyScores } from "./use-scores";
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -48,6 +52,23 @@ export function JuryApp() {
     [verticalsRes.data],
   );
   const [branches, setBranches] = useState<AchievementBranch[] | null>(null);
+
+  // Rubric sheet (spec 003 FR-02): only jurors score; organizers see the rubric read-only
+  const isJuror = session?.role === "juror";
+  const rubric = useResource<Rubric>("/jury/rubric");
+  const teamIds = useMemo(() => teams.data?.map((t) => t.id) ?? null, [teams.data]);
+  const scores = useMyScores(teamIds, isJuror);
+  const closed = !!rubric.data?.closed || scores.closed;
+  const reloadRubric = rubric.reload;
+  useEffect(() => {
+    if (scores.closed) reloadRubric();
+  }, [scores.closed, reloadRubric]);
+  const progress = useMemo(() => {
+    if (!isJuror || !rubric.data || !teamIds) return null;
+    return Object.fromEntries(
+      teamIds.filter((id) => scores.sheets[id]).map((id) => [id, scoredCount(rubric.data, scores.sheets[id])]),
+    );
+  }, [isJuror, rubric.data, teamIds, scores.sheets]);
 
   const selectedId = params.get("team");
   const team = teams.data?.find((t) => t.id === selectedId) ?? null;
@@ -116,6 +137,8 @@ export function JuryApp() {
       branches={branches}
       selected={team?.id ?? null}
       streaming={streaming}
+      progress={progress}
+      criteriaCount={rubric.data?.criteria.length ?? 0}
       onSelect={select}
       onCollapse={collapsible ? () => setSidebarOpen(false) : undefined}
       onLogout={logout}
@@ -132,8 +155,24 @@ export function JuryApp() {
       onCite={cite}
       onBranches={onBranches}
       onClose={() => setPanelOpen(false)}
+      scoring={
+        <ScoreSheet
+          key={team.id}
+          rubric={rubric.data}
+          rubricError={rubric.error?.message ?? null}
+          onRetryRubric={rubric.reload}
+          sheet={isJuror ? scores.sheets[team.id] : undefined}
+          sheetError={isJuror ? (scores.errors[team.id] ?? null) : null}
+          onRetrySheet={() => scores.load(team.id)}
+          canScore={isJuror}
+          closed={closed}
+          onSave={(criterion, score, note) => scores.save(team.id, criterion, score, note)}
+        />
+      }
     />
   );
+  const teamProgress = team && progress ? progress[team.id] : undefined;
+  const criteriaCount = rubric.data?.criteria.length ?? 0;
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
@@ -184,6 +223,26 @@ export function JuryApp() {
               <span className="text-muted-foreground">Jurado</span>
             )}
           </div>
+          {team && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setTab("puntaje");
+                setPanelOpen(true);
+              }}
+              aria-label="Puntuar al equipo"
+              title={teamProgress != null ? `Puntuaste ${teamProgress} de ${criteriaCount} criterios` : "Puntuar al equipo"}
+            >
+              <ClipboardCheck />
+              <span className="hidden sm:inline">Puntaje</span>
+              {teamProgress != null && criteriaCount > 0 && (
+                <span className={cn("num text-sm", teamProgress === criteriaCount ? "text-success" : "text-muted-foreground")}>
+                  {teamProgress}/{criteriaCount}
+                </span>
+              )}
+            </Button>
+          )}
           {team && (
             <Button
               variant={panelOpen ? "secondary" : "ghost"}
@@ -241,7 +300,7 @@ export function JuryApp() {
           <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
             <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
               <SheetTitle className="sr-only">Panel del equipo</SheetTitle>
-              <SheetDescription className="sr-only">Resumen, logros y línea de tiempo del equipo.</SheetDescription>
+              <SheetDescription className="sr-only">Resumen, puntaje, logros y línea de tiempo del equipo.</SheetDescription>
               {panel}
             </SheetContent>
           </Sheet>

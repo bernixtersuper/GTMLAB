@@ -7,12 +7,16 @@ from pydantic import BaseModel
 
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
+from gtmlab_agent.company import launches
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.decisions import list_decisions
+from gtmlab_agent.surprise import Slide, pick
 
 router = APIRouter(prefix="/organizer")
 
 Organizer = Annotated[Ctx, require("organizer")]
+Staff = Annotated[Ctx, require("organizer", "mentor")]  # mentors read (design §4 Staff)
 
 
 class AgentSwitch(BaseModel):
@@ -74,6 +78,19 @@ async def panel(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
                 }
             )
     return out
+
+
+@router.get("/teams/{team_id}/surprise-slide")
+async def surprise_slide(team_id: str, ctx: Staff, request: Request) -> Slide:
+    """One plain card from the team's decision log and launches (spec 003 FR-10, design §7)."""
+    pool = request.app.state.pool
+    decisions = await list_decisions(pool, ctx, team_id)
+    async with scoped_tx(pool, ctx) as conn:
+        runs = await launches(conn, team_id)
+    slide = pick(decisions, runs)
+    if slide is None:
+        raise HTTPException(404, "Este equipo todavía no registró decisiones.")
+    return slide
 
 
 @router.get("/flags")

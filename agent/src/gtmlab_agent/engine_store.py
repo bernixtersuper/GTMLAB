@@ -11,6 +11,7 @@ from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.engine.attributes import Attribute
 from gtmlab_agent.engine.config import MarketConfig
+from gtmlab_agent.engine.events import MarketEvent
 from gtmlab_agent.engine.market import Persona, dataset_hash, generate, persona_record
 
 log = logging.getLogger(__name__)
@@ -125,3 +126,17 @@ async def load_attributes(pool: Pool, ctx: Ctx) -> list[Attribute]:
     async with scoped_tx(pool, ctx) as conn:
         rows = await (await conn.execute("select * from market_attribute order by id")).fetchall()
     return [attribute_from_row(r) for r in rows]
+
+
+def event_from_row(row: dict[str, Any]) -> MarketEvent:
+    """A `market_event` row (020) as the pure engine type (design §2.6)."""
+    return MarketEvent(
+        id=row["id"],
+        kind=row["kind"],
+        params=row["params"] or {},
+        headline_es=row["headline_es"],
+        body_es=row["body_es"],
+        published_by=row["published_by"],
+        published_at=row["published_at"],
+        withdraws=row["withdraws"],
+    )

@@ -33,6 +33,7 @@ from gtmlab_agent.routers import (
     launches,
     market,
     market_chat,
+    market_events,
     organizer,
     rubric,
     strategy,
@@ -127,6 +128,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(rubric.router)
     app.include_router(social_routes.router)
     app.include_router(market.router)
+    app.include_router(market_events.router)
     app.include_router(surveys.router)
     app.include_router(strategy.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)

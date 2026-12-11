@@ -127,13 +127,22 @@ class LiveCase(BaseModel):
     questions: list[str] = Field(default_factory=list, max_length=6)
 
 
-async def publish_live(conn: Conn, case: LiveCase, published_by: str, now: datetime) -> str:
+async def publish_live(
+    conn: Conn,
+    case: LiveCase,
+    published_by: str,
+    now: datetime,
+    *,
+    due: Any = None,
+) -> str:
+    """Insert a live case; it fires on each targeted team's next read. `due` overrides
+    `{hours: case.hours}` with any due rule `triggers.due_at` knows (e.g. "next_launch_close")."""
     id = f"live-{int(now.timestamp())}-{hashlib.sha1(case.title_es.encode()).hexdigest()[:6]}"
     body = {
         "title_es": case.title_es,
         "category": case.category,
         "required": case.required,
-        "due": {"hours": case.hours},
+        "due": due if due is not None else {"hours": case.hours},
         "trigger": {"type": "manual"},
         "narrative_es": case.narrative_es,
         "questions": [{"key": f"q{i + 1}", "label_es": q} for i, q in enumerate(case.questions)],

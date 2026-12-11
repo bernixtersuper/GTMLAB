@@ -129,6 +129,68 @@ def aggregate(
     return {"teams": out, "ties": ties}
 
 
+# ---- tie-break (FR-05, OQ-02) ----
+
+
+class TiebreakError(ValueError):
+    """Invalid tie-break request; the message is user-facing Spanish copy."""
+
+
+def parse_tiebreak(body: Any) -> tuple[list[str], str, str]:
+    """Shape checks with Spanish messages: >= 2 distinct teams, winner among them, a reason.
+    Returns the teams sorted (canonical order for storage and matching)."""
+    if not isinstance(body, dict):
+        raise TiebreakError("Mandá los equipos, el ganador y el motivo del desempate.")
+    teams = body.get("teams")
+    if (
+        not isinstance(teams, list)
+        or not all(isinstance(t, str) and t for t in teams)
+        or len(set(teams)) < 2
+        or len(set(teams)) != len(teams)
+    ):
+        raise TiebreakError("Indicá al menos dos equipos distintos para el desempate.")
+    winner = body.get("winner")
+    if not isinstance(winner, str) or winner not in teams:
+        raise TiebreakError("El ganador tiene que ser uno de los equipos del desempate.")
+    reason = body.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        raise TiebreakError("Contá el motivo del desempate (qué se rediscutió en Adaptabilidad).")
+    if len(reason) > 2000:
+        raise TiebreakError("El motivo es muy largo: dejalo en 2000 caracteres como mucho.")
+    return sorted(teams), winner, reason.strip()
+
+
+def all_tied(ties: Iterable[list[Any]], teams: Iterable[str]) -> bool:
+    """True when every pair of `teams` is flagged as a tie on the board (FR-05). Unscored
+    teams never tie, so they never pass."""
+    flagged = {frozenset(t[:2]) for t in ties}
+    return all(frozenset(p) in flagged for p in combinations(sorted(teams), 2))
+
+
+def tie_details(
+    ties: Iterable[list[Any]], tiebreaks: Iterable[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """One entry per flagged pair. A pair is resolved by a tie-break recorded for exactly that
+    pair of teams; with several, the newest wins (`tiebreaks` comes newest first). A three-way
+    tie-break doesn't resolve its pairs one by one: it is listed on `/organizer/tiebreaks`."""
+    by_set: dict[frozenset[str], dict[str, Any]] = {}
+    for tb in tiebreaks:
+        by_set.setdefault(frozenset(tb["teams"]), tb)
+    out = []
+    for a, b, diff in ties:
+        hit = by_set.get(frozenset((a, b)))
+        out.append(
+            {
+                "teams": [a, b],
+                "diff": diff,
+                "resolved": hit is not None,
+                "winner": hit["winner"] if hit else None,
+                "reason": hit["reason"] if hit else None,
+            }
+        )
+    return out
+
+
 # ---- storage (connections from scoped_tx; RLS keeps teams out) ----
 
 
@@ -140,6 +202,32 @@ async def latest_rows(conn: Conn) -> list[ScoreRow]:
         )
     ).fetchall()
     return [(r["juror_id"], r["team_id"], r["criterion"], r["score"]) for r in rows]
+
+
+async def tiebreaks(conn: Conn) -> list[dict[str, Any]]:
+    """Every recorded tie-break, newest first."""
+    rows = await (
+        await conn.execute(
+            "select id, teams, winner, reason, created_by, created_at"
+            " from rubric_tiebreak order by id desc"
+        )
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+async def add_tiebreak(
+    conn: Conn, teams: list[str], winner: str, reason: str, *, by: str
+) -> dict[str, Any]:
+    row = await (
+        await conn.execute(
+            "insert into rubric_tiebreak (teams, winner, reason, created_by)"
+            " values (%s, %s, %s, %s)"
+            " returning id, teams, winner, reason, created_by, created_at",
+            (teams, winner, reason, by),
+        )
+    ).fetchone()
+    assert row
+    return dict(row)
 
 
 async def is_closed(conn: Conn) -> bool:

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -93,14 +93,62 @@ async def put_score(
     }
 
 
+async def _board(conn: Conn, request: Request) -> dict[str, Any]:
+    teams = await (await conn.execute("select id, name from team order by id")).fetchall()
+    rows = await rubric.latest_rows(conn)
+    return rubric.aggregate(_rubric(request), [(t["id"], t["name"]) for t in teams], rows)
+
+
+def _tiebreak_out(row: dict[str, Any]) -> dict[str, Any]:
+    return {**row, "created_at": row["created_at"].isoformat()}
+
+
 @router.get("/organizer/scores")
 async def scoreboard(ctx: Board, request: Request) -> dict[str, Any]:
+    """`ties` keeps the [[a, b, diff]] shape; `tie_details` adds the tie-break outcome (FR-05)."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        teams = await (await conn.execute("select id, name from team order by id")).fetchall()
-        rows = await rubric.latest_rows(conn)
+        board = await _board(conn, request)
+        tiebreaks = await rubric.tiebreaks(conn)
         closed = await rubric.is_closed(conn)
-    board = rubric.aggregate(_rubric(request), [(t["id"], t["name"]) for t in teams], rows)
-    return {**board, "closed": closed}
+    return {**board, "tie_details": rubric.tie_details(board["ties"], tiebreaks), "closed": closed}
+
+
+@router.get("/organizer/tiebreaks")
+async def list_tiebreaks(ctx: Board, request: Request) -> list[dict[str, Any]]:
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        rows = await rubric.tiebreaks(conn)
+    return [_tiebreak_out(r) for r in rows]
+
+
+@router.post("/organizer/tiebreaks", status_code=201, response_model=None)
+async def record_tiebreak(
+    ctx: Organizer, request: Request, body: Annotated[Any, Body()] = None
+) -> dict[str, Any] | JSONResponse:
+    """Append-only record of a broken tie (FR-05, OQ-02). Strict on purpose: every pair of the
+    given teams must be flagged as tied on the board right now, so a tie-break can't be logged
+    for teams that aren't tied (or whose scores moved since). There is no override flag; if the
+    board changed, rescore or record nothing."""
+    try:
+        teams, winner, reason = rubric.parse_tiebreak(body)
+    except rubric.TiebreakError as e:
+        raise HTTPException(422, str(e)) from e
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        known = await (
+            await conn.execute("select id from team where id = any(%s)", (teams,))
+        ).fetchall()
+        missing = set(teams) - {r["id"] for r in known}
+        if missing:
+            raise HTTPException(422, f"No existen esos equipos: {', '.join(sorted(missing))}")
+        board = await _board(conn, request)
+        if not rubric.all_tied(board["ties"], teams):
+            margin = _rubric(request).tie_margin
+            msg = (
+                "Esos equipos no están empatados en el tablero: para desempatar, cada par tiene"
+                f" que estar a {margin:g} puntos o menos y con puntaje completo."
+            )
+            return JSONResponse({"detail": msg, "detail_es": msg}, status_code=409)
+        row = await rubric.add_tiebreak(conn, teams, winner, reason, by=ctx.actor_id)
+    return _tiebreak_out(row)
 
 
 async def _set_closed(ctx: Ctx, request: Request, closed: bool) -> dict[str, bool]:

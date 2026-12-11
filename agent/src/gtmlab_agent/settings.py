@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     chat_rate_per_min: int = 6  # per team (NFR-07)
     checkpoints_path: str = "../config/checkpoints.yaml"
     cases_path: str = "../config/cases.yaml"  # spec 002 case library and game settings
+    rubric_path: str = "../config/rubric.yaml"  # spec 003 FR-02: jury rubric, weights, tie margin
     schedule_path: str = "../config/schedule.yaml"  # spec 002 FR-30: default until staff save one
     # Dev and dry run only: start the server clock at this time (e.g. 2026-12-18T22:05:00-03:00)
     # so the event timeline can be reviewed before the night. Unset in the cloud.

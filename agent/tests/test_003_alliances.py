@@ -240,8 +240,21 @@ def test_003_fr16_allied_teams_sharing_an_influencer_each_pay_half(c, settings):
             {"id": INFLUENCER, "shared_with": "al-b" if team == "al-a" else "al-a"}
         ]
         # reach is the engine's, for this team's own product
-        (inf,) = [ch for ch in body["traction"]["by_channel"] if ch["spend_usd"] == 123.0]
+        (inf,) = [ch for ch in body["traction"]["by_channel"] if ch["spend_usd"] == 61.5]
         assert inf["reached"] > 0
+
+
+def test_003_fr16_allied_traction_reports_what_the_team_paid(c):
+    """#45: the traction sheet and CAC use the paid half, not the list price."""
+    launches = c.get("/launches", headers=auth(c, "ALA111")).json()
+    t = next(x for x in launches if x["launch_no"] == 1)["traction"]
+    assert t["spend_usd"] == 711.5
+    assert sorted(ch["spend_usd"] for ch in t["by_channel"] if ch["spend_usd"]) == [
+        61.5,
+        300.0,
+        350.0,
+    ]
+    assert t["cac"] == (round(711.5 / t["buyers"], 2) if t["buyers"] else 0.0)
 
 
 def test_003_fr16_sharing_an_event_also_halves_it(c, settings):

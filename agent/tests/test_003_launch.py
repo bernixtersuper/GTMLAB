@@ -134,7 +134,7 @@ def test_003_fr17_buyers_conversion_and_money(run, channel_cfg):
     t = r.traction
     assert 0 < t["buyers"] <= t["reach"]
     assert t["conversion"] == round(t["buyers"] / t["reach"] * 100, 2)
-    spend = sum(amount for _, amount, _ in r.spend)
+    spend = sum(s.amount_usd for s in r.spend)
     assert spend == pytest.approx(400 + 150 + 123 + 350)  # 8200 / 1000 × 15 = 123
     assert t["cac"] == round(spend / t["buyers"], 2)
     assert t["cac_defined"] is True
@@ -152,12 +152,77 @@ def test_003_fr17_buyers_conversion_and_money(run, channel_cfg):
 def test_003_fr17_spend_categories_match_the_cash_ledger(run):
     spend = run().spend
     assert spend == [
-        ("launch", 400.0, "instagram"),
-        ("launch", 150.0, "tiktok"),
-        ("influencer", 123.0, "inf-ingles-sin-vueltas"),
-        ("launch", 350.0, "evt-feria-caba"),
+        ("launch", 400.0, "instagram", 400.0),
+        ("launch", 150.0, "tiktok", 150.0),
+        ("influencer", 123.0, "inf-ingles-sin-vueltas", 123.0),
+        ("launch", 350.0, "evt-feria-caba", 350.0),
     ]
-    assert {c for c, _, _ in spend} <= {"launch", "influencer"}
+    assert {s.category for s in spend} <= {"launch", "influencer"}
+
+
+SHARED = replace(BUDGET, influencers=(ch.InfluencerBuy("inf-ingles-sin-vueltas", "t-beta"),))
+HALF = {"inf-ingles-sin-vueltas": 0.5}
+
+
+def _label(r, ref="inf-ingles-sin-vueltas"):
+    return next(c.label_es for c in r.reach.channels if c.id == ref)
+
+
+def _channel(t, label):
+    (row,) = [c for c in t["by_channel"] if c["channel"] == label]
+    return row
+
+
+def test_003_fr16_shared_buy_shows_paid_spend_in_traction(run):
+    full, half = run(budget=SHARED), run(budget=SHARED, cost_factors=HALF)
+    label = _label(half)
+    assert _channel(full.traction, label)["spend_usd"] == 123.0
+    assert _channel(half.traction, label)["spend_usd"] == 61.5
+    assert half.traction["spend_usd"] == 400 + 150 + 61.5 + 350
+    # the alliance only changes money: reach, buyers and every other row stay the same
+    for k in ("reach", "clicks", "buyers", "conversion", "revenue_usd", "by_zone", "reasons"):
+        assert half.traction[k] == full.traction[k], k
+    others = [c for c in half.traction["by_channel"] if c["channel"] != label]
+    assert others == [c for c in full.traction["by_channel"] if c["channel"] != label]
+    # the spend lines keep the list price and carry what the team paid
+    (inf,) = [s for s in half.spend if s.ref == "inf-ingles-sin-vueltas"]
+    assert (inf.category, inf.amount_usd, inf.paid_usd) == ("influencer", 123.0, 61.5)
+    assert all(s.paid_usd == s.amount_usd for s in half.spend if s.ref != inf.ref)
+
+
+def test_003_fr16_cac_and_ltv_cac_use_paid_spend(run):
+    r = run(budget=SHARED, cost_factors=HALF)
+    t = r.traction
+    assert t["buyers"] > 0
+    assert t["cac"] == round(961.5 / t["buyers"], 2)
+    assert t["ltv_cac"] == round(t["ltv_usd"] / t["cac"], 2)
+    label = _label(r)
+    row = _channel(t, label)
+    assert row["cac"] == (round(61.5 / row["buyers"], 2) if row["buyers"] else 0.0)
+    assert t["cac"] < run(budget=SHARED).traction["cac"]
+
+
+def test_003_fr16_non_allied_launch_is_unchanged(run):
+    base = json.dumps(run().traction, sort_keys=True)
+    assert json.dumps(run(cost_factors={}).traction, sort_keys=True) == base
+    # a factor of 1.0 is the list price: same sheet, same hash
+    same = run(cost_factors={"inf-ingles-sin-vueltas": 1.0})
+    assert json.dumps(same.traction, sort_keys=True) == base
+
+
+def test_003_fr16_paid_spend_is_deterministic_and_hashed(run):
+    a, b = run(budget=SHARED, cost_factors=HALF), run(budget=SHARED, cost_factors=dict(HALF))
+    assert json.dumps(a.traction, sort_keys=True) == json.dumps(b.traction, sort_keys=True)
+    assert a.spend == b.spend
+    assert a.traction["inputs_hash"] != run(budget=SHARED).traction["inputs_hash"]
+
+
+def test_003_fr16_bad_cost_factors_are_refused(run):
+    with pytest.raises(ValueError):
+        run(cost_factors={"inf-no-existe": 0.5})
+    for bad in (-0.1, 1.5):
+        with pytest.raises(ValueError):
+            run(cost_factors={"inf-ingles-sin-vueltas": bad})
 
 
 def test_003_fr17_referral_buyers_go_to_boca_a_boca(run, personas, affinity_cfg):

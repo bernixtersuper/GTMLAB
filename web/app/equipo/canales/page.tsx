@@ -1,22 +1,30 @@
 "use client";
 
+import { Rocket } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormFieldsEditor } from "@/components/form-fields";
-import { Empty, Field, Load, NotYet, Panel, Section } from "@/components/kit";
+import { Empty, Field, Load, Panel, Pill, Section } from "@/components/kit";
+import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { post, useApi } from "@/lib/api";
 import { num, usd } from "@/lib/format";
+import { WORD_OF_MOUTH } from "@/lib/launch";
 import { useTeam } from "@/lib/team";
-import type { FormFields, FormState, Launch } from "@/lib/types";
+import type { ChannelCatalogue, FormFields, FormState, Launch } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function Performance({ launches }: { launches: Launch[] }) {
   const rows = launches.flatMap((l) => (l.traction.by_channel ?? []).map((c) => ({ ...c, launch_no: l.launch_no })));
   if (!rows.length) return <Empty title="Todavía no hay resultados por canal" />;
-  const best = Math.min(...rows.filter((r) => r.buyers > 0).map((r) => r.cac));
+  // Best CAC among paid channels that sold: word of mouth costs nothing, so it never competes
+  const paid = rows.filter((r) => r.buyers > 0 && r.spend_usd > 0 && r.channel !== WORD_OF_MOUTH);
+  const best = paid.length ? Math.min(...paid.map((r) => r.cac)) : null;
+  const cac = (r: (typeof rows)[number]) =>
+    r.channel === WORD_OF_MOUTH || r.spend_usd === 0 ? "Gratis" : r.buyers > 0 ? usd(r.cac) : "—";
   return (
     <Panel className="overflow-x-auto p-0">
       <Table>
@@ -38,12 +46,47 @@ function Performance({ launches }: { launches: Launch[] }) {
               <TableCell className="num text-right">{usd(r.spend_usd)}</TableCell>
               <TableCell className="num text-right">{num(r.reached)}</TableCell>
               <TableCell className="num text-right">{num(r.buyers)}</TableCell>
-              <TableCell className={cn("num pr-5 text-right", r.cac === best && "font-medium text-success")}>{usd(r.cac)}</TableCell>
+              <TableCell className={cn("num pr-5 text-right", best != null && r.cac === best && paid.includes(r) && "font-medium text-success")}>
+                {cac(r)}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </Panel>
+  );
+}
+
+/** The fictitious influencer roster (spec 003 design §2.4). Buying happens in the launch builder. */
+function Roster({ cat, zones }: { cat: ChannelCatalogue; zones: string[] }) {
+  return (
+    <div className="space-y-3">
+      <Panel className="divide-y p-0">
+        {cat.influencers.map((i) => {
+          const off = i.zones != null && !i.zones.some((z) => zones.includes(z));
+          return (
+            <div key={i.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3">
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="font-medium">{i.name}</p>
+                <p className="text-sm text-muted-foreground">
+                  {i.interest_label_es} · {num(i.followers)} seguidores · {i.zones == null ? "todo el país" : i.zones.join(", ")}
+                </p>
+              </div>
+              <div className="flex items-center gap-3 text-sm">
+                {off && <Pill tone="warning">Fuera de tus zonas</Pill>}
+                <span className="num text-muted-foreground">≈ {num(i.est_reach)} personas</span>
+                <span className="num font-medium">{usd(i.cost_usd)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </Panel>
+      <Button asChild>
+        <Link href="/equipo/lanzar">
+          <Rocket /> Sumarlos a un lanzamiento
+        </Link>
+      </Button>
+    </div>
   );
 }
 
@@ -93,20 +136,21 @@ function ChannelForm({ form, onSaved }: { form: FormState; onSaved: () => void }
 export default function Canales() {
   const form = useApi<FormState>("/form");
   const launches = useApi<Launch[]>("/launches");
+  const cat = useApi<ChannelCatalogue>("/channels");
   return (
-    <div className="space-y-10">
-      <Section title="Tus canales" description="Por dónde te encuentra la gente en el próximo lanzamiento.">
-        <Load state={form}>{(f) => <ChannelForm form={f} onSaved={form.reload} />}</Load>
-      </Section>
-      <Section title="Cómo rindió cada canal" description="El CAC más bajo está marcado en verde.">
-        <Load state={launches}>{(l) => <Performance launches={l} />}</Load>
-      </Section>
-      <Section title="Influencers">
-        <NotYet title="Contactar influencers">
-          Vas a poder ver influencers ficticios con su nicho y su precio, proponerles un acuerdo y recibir su respuesta. Un acuerdo
-          aceptado se suma como canal.
-        </NotYet>
-      </Section>
+    <div>
+      <MarketNav />
+      <div className="space-y-10">
+        <Section title="Tus canales" description="Por dónde te encuentra la gente en el próximo lanzamiento.">
+          <Load state={form}>{(f) => <ChannelForm form={f} onSaved={form.reload} />}</Load>
+        </Section>
+        <Section title="Cómo rindió cada canal" description="El CAC más bajo entre los canales pagos está en verde. Boca a boca son los recomendados por tus compradores.">
+          <Load state={launches}>{(l) => <Performance launches={l} />}</Load>
+        </Section>
+        <Section title="Influencers" description="Cuentas ficticias: llegan a gente con su interés, en las zonas de su comunidad.">
+          <Load state={cat}>{(c) => <Roster cat={c} zones={form.data?.fields.zones ?? []} />}</Load>
+        </Section>
+      </div>
     </div>
   );
 }

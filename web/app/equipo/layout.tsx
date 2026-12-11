@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, CircleHelp, LogOut, Trophy, X } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { useLaunchOpen } from "@/components/market-nav";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -18,7 +19,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/equipo/lab", label: "Lab" },
   { href: "/equipo/casos", label: "Casos" },
-  { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales"] },
+  { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales", "/equipo/lanzar"] },
   // spec 003 team tabs
   { href: "/equipo/encuestas", label: "Encuestas" },
   { href: "/equipo/social", label: "Social" },
@@ -164,8 +165,10 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages, vertical, achievements } = useTeam();
+  const { session, cash, schedule, messages, vertical, achievements, launchWindow } = useTeam();
   const router = useRouter();
+  const path = usePathname();
+  const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar";
   const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
   const { seen, mark } = useSeen(session?.team_id);
   useUnlockToasts(session?.team_id, achievements);
@@ -196,6 +199,15 @@ function EventBar() {
               {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "—"}
             </span>
           </Link>
+          {/* spec 003 FR-17: the launch builder, one tap away while the window is open */}
+          {launchOpen && (
+            <Button size="sm" className="shrink-0" asChild>
+              <Link href="/equipo/lanzar" aria-label={`Lanzar (lanzamiento ${launchWindow?.next_launch_no ?? ""})`}>
+                <Rocket />
+                <span className="hidden sm:inline">Lanzar</span>
+              </Link>
+            </Button>
+          )}
           {/* spec 003 FR-07: the consigna, one tap away from every tab */}
           <Button variant="ghost" size="icon" className="shrink-0" asChild>
             <Link href="/equipo/consigna" aria-label="Cómo se juega" title="Cómo se juega">

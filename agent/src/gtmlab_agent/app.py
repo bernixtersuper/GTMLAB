@@ -9,8 +9,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent import consigna, schedule, social
+from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph

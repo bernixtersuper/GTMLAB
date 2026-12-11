@@ -242,3 +242,10 @@ export type AchievementTree = {
   specialization: string | null;
   unlocked_count: number;
 };
+
+
+
+// ---- spec 003 (design §4) ----
+
+/** `GET /consigna` (FR-07): the apertura script, requirements §6. `text_md` is light markdown. */
+export type Consigna = { title_es: string; items: { n: number; text_md: string }[] };

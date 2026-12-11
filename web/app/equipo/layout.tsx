@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, LogOut, Trophy, X } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -193,6 +193,12 @@ function EventBar() {
               {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "—"}
             </span>
           </Link>
+          {/* spec 003 FR-07: the consigna, one tap away from every tab */}
+          <Button variant="ghost" size="icon" className="shrink-0" asChild>
+            <Link href="/equipo/consigna" aria-label="Cómo se juega" title="Cómo se juega">
+              <CircleHelp />
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"

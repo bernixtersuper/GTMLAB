@@ -1,0 +1,269 @@
+# Spec 003 NFR-04 (roadmap C5): known Argentine B2C ideas the calibration runs through the engine.
+# `make calibrate` (agent/scripts/calibrate.py) classifies each canvas with the keyword classifier,
+# runs one launch with its budget and ranks the ideas by CAC. It fails if a `bad` idea ranks in
+# the top 3, a `mid` idea converts outside the credible band, a good/mid CAC is outside the
+# credible band, a `beats` pair comes out the wrong way round, or 3 launches like this one don't
+# fit in the starting cash (config/cases.yaml game.starting_cash_usd).
+#
+# Fields: id, tier (good | mid | bad), why (one line, why we expect that tier), canvas (Lab
+# fields, same as agent/scripts/examples/canvas.yaml), budget (same as examples/budget.yaml),
+# optional beats: [idea ids] this idea must get a lower CAC than (targeting beats spray-and-pray).
+# Canvas copy is Rioplatense Spanish, like a team would write it.
+
+ideas:
+  # ---- good: interest-matched product, affordable for the NSE, ICP-matched channels ----
+  - id: ingles-universitarios
+    tier: good
+    why: "Inglés barato para estudiantes, por IG, un influencer de inglés y ferias en la facu"
+    canvas:
+      vertical: a
+      problem: >-
+        Los estudiantes universitarios necesitan inglés para rendir finales y conseguir su primer
+        laburo, pero las clases particulares son caras.
+      value_prop: Clases de conversación en inglés online en grupos chicos, 3 veces por semana.
+      icp: Estudiantes universitarios de 18 a 25 años del AMBA.
+      price_usd: 8
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 600
+      influencers: [inf-ingles-sin-vueltas]
+      events: [evt-feria-caba, evt-feria-gba-sur]
+    beats: [ingles-mal-targeteado, ingles-caro]
+
+  - id: ingles-caro
+    tier: bad
+    why: "El mismo inglés para estudiantes, mismos canales, pero a USD 45 por mes: caro para su NSE"
+    canvas:
+      vertical: a
+      problem: >-
+        Los estudiantes universitarios necesitan inglés para rendir finales y conseguir su primer
+        laburo, pero las clases particulares son caras.
+      value_prop: Clases de conversación en inglés online en grupos chicos, 3 veces por semana.
+      icp: Estudiantes universitarios de 18 a 25 años del AMBA.
+      price_usd: 45
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 600
+      influencers: [inf-ingles-sin-vueltas]
+      events: [evt-feria-caba, evt-feria-gba-sur]
+
+  - id: ingreso-cbc
+    tier: good
+    why: "Curso de ingreso al CBC para ingresantes, por TikTok, IG, un influencer del CBC y feria"
+    canvas:
+      vertical: a
+      problem: Muchos ingresantes dejan el CBC en el primer cuatrimestre porque no saben estudiar.
+      value_prop: >-
+        Un curso de ingreso online con simulacros de parciales y técnicas de estudio para rendir
+        el CBC.
+      icp: Ingresantes de 18 a 20 años de CABA y GBA que van a cursar el CBC.
+      price_usd: 12
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 300
+      tiktok_usd: 300
+      influencers: [inf-cbc-sin-drama]
+      events: [evt-feria-caba]
+
+  - id: cuotas-sin-sustos
+    tier: good
+    why: "App barata para ordenar cuotas y gastos en el conurbano, con una influencer de cuotas"
+    canvas:
+      vertical: b
+      problem: >-
+        Las familias del conurbano compran todo en cuotas y a fin de mes no saben cuánto deben.
+      value_prop: >-
+        Una app que junta tus cuotas y tus gastos de la tarjeta y te avisa antes de llegar a
+        fin de mes. Económica.
+      icp: Familias de GBA Sur y GBA Oeste que compran en cuotas sin interés.
+      price_usd: 3
+      pricing_model: suscripción mensual
+      zones: [GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 400
+      tiktok_usd: 300
+      influencers: [inf-cuotas-o-contado]
+
+  - id: patitas-oeste
+    tier: good
+    why: "Recordatorios de vacunas y veterinario a domicilio para mascotas, nicho local con influencer"
+    canvas:
+      vertical: c
+      problem: Los dueños de mascotas de GBA Oeste se olvidan las vacunas y el veterinario queda lejos.
+      value_prop: >-
+        Un collar con sensor y una app que te avisa las vacunas de tu perro o gato y te reserva
+        veterinario a domicilio.
+      icp: Dueños de mascotas de GBA Oeste.
+      price_usd: 6
+      pricing_model: suscripción mensual
+      zones: [GBA Oeste]
+    budget:
+      instagram_usd: 300
+      influencers: [inf-patitas-del-oeste]
+
+  # ---- mid: real demand, but price, reach or channel fit cost them ----
+  - id: bootcamp-programacion
+    tier: mid
+    why: "Aprender a programar sirve, pero USD 35 por mes pesa y el nicho es chico"
+    canvas:
+      vertical: a
+      problem: Mucha gente quiere cambiar de carrera a tecnología pero no sabe por dónde empezar.
+      value_prop: Un bootcamp online para aprender a programar en Python y desarrollo web en 6 meses.
+      icp: Jóvenes y profesionales de 22 a 35 años que quieren programar.
+      price_usd: 35
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, Córdoba]
+    budget:
+      instagram_usd: 900
+      influencers: [inf-codea-con-mica]
+
+  - id: apoyo-escolar-online
+    tier: mid
+    why: "Padres que pagan apoyo escolar, pero el micro influencer es caro para lo que trae"
+    canvas:
+      vertical: a
+      problem: Los padres no llegan a ayudar a sus hijos con las tareas de la secundaria.
+      value_prop: Clases particulares online de apoyo escolar con profes de la zona.
+      icp: Padres y madres de 30 a 50 años con hijos en primaria o secundaria.
+      price_usd: 20
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 800
+      influencers: [inf-tareas-en-casa]
+
+  - id: invertir-de-a-poco
+    tier: mid
+    why: "App para empezar a invertir, buena idea, nicho chico y anuncios que se van a no interesados"
+    canvas:
+      vertical: b
+      problem: La gente quiere invertir sus ahorros pero no entiende bonos, FCI ni cedears.
+      value_prop: Una app que arma tu primera cartera de inversión con FCI y cedears desde USD 10.
+      icp: Profesionales de 25 a 45 años de CABA y GBA Norte con ahorros.
+      price_usd: 5
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte]
+    budget:
+      instagram_usd: 700
+      influencers: [inf-invierto-tranqui]
+
+  - id: enchufe-que-ahorra
+    tier: mid
+    why: "Enchufe inteligente que mide el consumo: interés amplio, pero USD 25 y adopción lenta"
+    canvas:
+      vertical: c
+      problem: La factura de luz subió y nadie sabe qué electrodoméstico consume más.
+      value_prop: >-
+        Un enchufe inteligente con app que mide el consumo eléctrico de cada aparato y te dice
+        cómo ahorrar en la factura de luz.
+      icp: Familias de todo el país que quieren pagar menos de luz.
+      price_usd: 25
+      pricing_model: pago único
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste, La Plata, Córdoba, Rosario, Mendoza]
+    budget:
+      instagram_usd: 900
+      tiktok_usd: 300
+      influencers: [inf-la-luz-que-no-pagas]
+
+  - id: bici-segura-rosario
+    tier: mid
+    why: "Rastreador de bici en Rosario: nicho real pero chico, un solo mercado"
+    canvas:
+      vertical: c
+      problem: En Rosario te roban la bici y nunca la recuperás.
+      value_prop: Un sensor GPS escondido en la bici que te muestra dónde está en la app.
+      icp: Ciclistas de Rosario de 18 a 40 años que van a trabajar en bici.
+      price_usd: 10
+      pricing_model: suscripción mensual
+      zones: [Rosario]
+    budget:
+      instagram_usd: 300
+      influencers: [inf-pedaleando]
+
+  # ---- bad: overpriced for the NSE, B2B, or channels that don't reach the ICP ----
+  - id: kit-premium-barrios-populares
+    tier: bad
+    why: "Kit de casa inteligente de alta gama a USD 350 para barrios populares"
+    canvas:
+      vertical: c
+      problem: Los barrios populares del conurbano tienen problemas de seguridad.
+      value_prop: >-
+        Un kit premium de casa inteligente de alta gama con cámaras, alarmas y luces
+        inteligentes.
+      icp: Familias de barrios populares de GBA Sur y GBA Oeste.
+      price_usd: 350
+      pricing_model: pago único
+      zones: [GBA Sur, GBA Oeste]
+    budget:
+      instagram_usd: 1500
+      tiktok_usd: 500
+
+  - id: capacitacion-pymes
+    tier: bad
+    why: "Plataforma de capacitación para empresas: B2B en un mercado de consumidores"
+    canvas:
+      vertical: a
+      problem: Las pymes no tienen cómo capacitar a sus empleados en programación e idiomas.
+      value_prop: >-
+        Una plataforma de cursos online para empresas, con licencia por empleado y reportes
+        para recursos humanos.
+      icp: Pymes y empresas de CABA con áreas de RRHH.
+      price_usd: 200
+      pricing_model: licencia mensual por empresa
+      zones: [CABA, GBA Norte]
+    budget:
+      instagram_usd: 1000
+      events: [evt-feria-caba]
+
+  - id: boton-abuelos-por-tiktok
+    tier: bad
+    why: "Botón antipánico para jubilados vendido con TikTok, un gamer y una feria universitaria"
+    canvas:
+      vertical: c
+      problem: Los adultos mayores que viven solos se caen y nadie se entera.
+      value_prop: Un botón antipánico con sensor de caídas que avisa a la familia.
+      icp: Jubilados de 65 a 70 años que viven solos.
+      price_usd: 30
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      tiktok_usd: 300
+      influencers: [inf-partida-larga]
+      events: [evt-feria-caba, evt-feria-gba-norte]
+
+  - id: ingles-mal-targeteado
+    tier: bad
+    why: "El mismo inglés para estudiantes, pero con un influencer gamer y ferias fuera del AMBA"
+    canvas:
+      vertical: a
+      problem: >-
+        Los estudiantes universitarios necesitan inglés para rendir finales y conseguir su primer
+        laburo, pero las clases particulares son caras.
+      value_prop: Clases de conversación en inglés online en grupos chicos, 3 veces por semana.
+      icp: Estudiantes universitarios de 18 a 25 años del AMBA.
+      price_usd: 8
+      pricing_model: suscripción mensual
+      zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+    budget:
+      tiktok_usd: 150
+      influencers: [inf-partida-larga, inf-guita-clara]
+      events: [evt-feria-cordoba, evt-feria-mendoza]
+
+  - id: senales-cripto-premium
+    tier: bad
+    why: "Señales de cripto premium a USD 90 por mes para jóvenes: caro para su bolsillo"
+    canvas:
+      vertical: b
+      problem: Los jóvenes compran bitcoin sin saber cuándo.
+      value_prop: Un grupo exclusivo premium con señales de compra y venta de cripto y bitcoin.
+      icp: Jóvenes de 18 a 30 años que invierten en cripto.
+      price_usd: 90
+      pricing_model: suscripción mensual
+      zones: [CABA, Rosario, Córdoba]
+    budget:
+      instagram_usd: 800
+      tiktok_usd: 400
+      influencers: [inf-cripto-de-barrio]

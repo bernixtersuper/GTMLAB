@@ -33,7 +33,9 @@ CANVAS = {
     "zones": ["CABA", "GBA Sur"],
     "channels": ["Anuncios en Instagram", "Tincho Arregui · inglés sin vueltas"],
 }
-BUDGET_1 = {"instagram_usd": 1400, "influencers": [{"id": "inf-ingles-sin-vueltas"}]}
+# Launch 1 stays small enough that the ads reach mostly the ICP, so the CABA vs GBA Sur price
+# gap shows (zona-fria fires; checked against the calibrated engine, spec 003 NFR-04).
+BUDGET_1 = {"instagram_usd": 400, "influencers": [{"id": "inf-ingles-sin-vueltas"}]}
 BUDGET_2 = {
     "instagram_usd": 600,
     "influencers": [{"id": "inf-ingles-sin-vueltas"}],
@@ -197,7 +199,7 @@ def main() -> None:
             headers=h,
             json={
                 "launch_no": 1,
-                "expected": "Unas 300 ventas repartidas entre las dos zonas.",
+                "expected": "Unas 40 ventas repartidas entre las dos zonas.",
                 "happened": f"{t1['buyers']} ventas; {hi['zone']} convirtió"
                 f" {pct(hi['conversion'])} y {lo['zone']} {pct(lo['conversion'])}.",
                 "change": f"Solo {hi['zone']}, menos anuncios y probamos un evento universitario.",

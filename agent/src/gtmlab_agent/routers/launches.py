@@ -14,9 +14,10 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import classify, classify_llm, company, launches, verticals
+from gtmlab_agent import alliances, classify, classify_llm, company, launches, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
+from gtmlab_agent.company import Conn
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.engine import channels
@@ -32,6 +33,10 @@ TeamCtx = Annotated[Ctx, require("team")]
 NO_VERTICAL_ES = "Primero elegí la vertical de tu equipo."
 NO_FORM_ES = "Primero completá el canvas en el Lab."
 NO_ALLY_ES = "Todavía no tenés una alianza registrada."
+NOT_ALLY_ES = "Ese equipo no es tu aliado."
+AD_SHARE_ES = (
+    "Los anuncios de Instagram y TikTok no se pueden compartir: solo influencers y eventos."
+)
 UNKNOWN_VERTICAL_ES = "Tu vertical no está en el mercado simulado. Avisale a la organización."
 RACE_ES = "Se registró otro lanzamiento tuyo recién. Mirá el resultado antes de volver a lanzar."
 FORM_MOVED_ES = "Cambiaste el canvas mientras se lanzaba. Volvé a lanzar con la versión nueva."
@@ -79,6 +84,19 @@ def _window_view(w: launches.Window, cash_usd: float) -> dict[str, Any]:
     }
 
 
+async def _cost_factors(conn: Conn, team: str, budget: channels.Budget) -> dict[str, float]:
+    """channel id -> share of its list price this team pays; 409 when a shared buy names a team
+    that isn't the caller's active ally (FR-16)."""
+    out: dict[str, float] = {}
+    for channel_id, ally in launches.shared_allies(budget).items():
+        factor = await launches.shared_cost_factor(conn, team, ally)
+        if factor is None:
+            no_ally = await alliances.active_ally(conn, team) is None
+            raise HTTPException(409, NO_ALLY_ES if no_ally else NOT_ALLY_ES)
+        out[channel_id] = factor
+    return out
+
+
 @router.get("/launches/window")
 async def launch_window(ctx: TeamCtx, request: Request) -> dict[str, Any]:
     """`{next_launch_no, closes_at, open, cash_usd, launches_done, max_launches}`."""
@@ -107,6 +125,9 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
     market = await asyncio.to_thread(market_cfg, request)
     affinity_cfg, channel_cfg = await asyncio.to_thread(_engine_cfg, settings.market_path)
     budget = body.to_budget()
+    ad_ids = {a.id for a in channel_cfg.ads}
+    if any(b.id in ad_ids and b.shared_with for b in (*body.influencers, *body.events)):
+        raise HTTPException(422, AD_SHARE_ES)
     try:
         launches.check_budget(budget, channel_cfg)
     except ValueError as e:
@@ -123,12 +144,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
         chosen = (await verticals.current(conn, [team])).get(team)
         if chosen is None:
             raise HTTPException(409, NO_VERTICAL_ES)
-        cost_factor: dict[str, float] = {}
-        for channel_id, ally in launches.shared_allies(budget).items():
-            factor = await launches.shared_cost_factor(conn, team, ally)
-            if factor is None:
-                raise HTTPException(409, NO_ALLY_ES)
-            cost_factor[channel_id] = factor
+        await _cost_factors(conn, team, budget)  # refuse before running the engine
         budget_factor = await launches.budget_factor(conn, now)
 
     vertical = chosen["vertical_id"]
@@ -169,6 +185,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
                 raise HTTPException(409, RACE_ES)
             if (await company.current_form(conn, team))["version"] != form["version"]:
                 raise HTTPException(409, FORM_MOVED_ES)
+            cost_factor = await _cost_factors(conn, team, budget)  # an alliance may be gone
             row = await launches.book(
                 conn,
                 team,

@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from gtmlab_agent import company, schedule
+from gtmlab_agent import alliances, company, schedule
 from gtmlab_agent.company import Conn, Game
 from gtmlab_agent.engine.channels import Budget, ChannelConfig
 from gtmlab_agent.engine.launch import ENGINE_VERSION, LaunchResult, budget_record
@@ -91,8 +91,9 @@ async def budget_factor(conn: Conn, at: datetime) -> float:
 
 async def shared_cost_factor(conn: Conn, team_id: str, ally: str) -> float | None:
     """Share of a shared buy's list price this team pays, or None when `ally` isn't its
-    registered ally (design §2.4, FR-16). No alliances exist until T-16, so always None."""
-    return None
+    active ally (design §2.4, FR-16). Each team pays its half when it launches."""
+    current = await alliances.active_ally(conn, team_id)
+    return alliances.SHARE if current is not None and current["id"] == ally else None
 
 
 # ---- budget checks ----
@@ -123,6 +124,20 @@ def shared_allies(budget: Budget) -> dict[str, str]:
 # ---- booking ----
 
 
+async def _ally_names(conn: Conn, budget: Budget, factors: dict[str, float]) -> dict[str, str]:
+    """channel id -> ally team name, for the shared buys that got a cost factor."""
+    by_channel = {c: t for c, t in shared_allies(budget).items() if c in factors}
+    if not by_channel:
+        return {}
+    rows = await (
+        await conn.execute(
+            "select id, name from team where id = any(%s)", (list(set(by_channel.values())),)
+        )
+    ).fetchall()
+    names = {r["id"]: r["name"] for r in rows}
+    return {c: names.get(t, t) for c, t in by_channel.items()}
+
+
 async def book(
     conn: Conn,
     team_id: str,
@@ -137,7 +152,8 @@ async def book(
 ) -> dict[str, Any]:
     """Charge the spend, insert the launch and book the revenue, in the caller's transaction.
 
-    `cost_factor` maps a channel id to the share of its list price this team pays (alliances).
+    `cost_factor` maps a channel id to the share of its list price this team pays (alliances);
+    those lines name the ally in the ledger reason.
     Raises `company.InsufficientCash` before writing anything when the cash can't cover the
     whole launch, so a refused launch leaves the ledger untouched.
     """
@@ -153,10 +169,13 @@ async def book(
     bal = await company.balance(conn, team_id)
     if total > bal:
         raise company.InsufficientCash(bal, total)
+    allies = await _ally_names(conn, budget, factors)
     ref = f"launch:{launch_no}"
     for s, amount in lines:
         if amount > 0:
             reason = f"Lanzamiento {launch_no}: {labels.get(s.ref, s.ref)}"
+            if s.ref in allies:
+                reason += f" (compartido con {allies[s.ref]})"
             await company.charge(conn, team_id, amount, s.category, reason, ref)
     row = await (
         await conn.execute(

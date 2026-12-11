@@ -35,6 +35,7 @@ RuleKind = Literal[
     "reactions_given",
     "reactions_received",
     "surveys",
+    "alliance",
     "staff",
 ]
 MIN_KINDS = {
@@ -188,6 +189,7 @@ class Snapshot:
     reactions_given: int = 0  # active, on other teams' live posts (003 FR-09)
     reactions_received: int = 0  # active, from other teams on this team's live posts
     surveys: int = 0  # encuestas that ran; gap rows excluded (003 FR-13)
+    alliance: bool = False  # part of an alliance that isn't dissolved (003 FR-16)
     awards: dict[str, Award] = field(default_factory=dict)  # newest row per achievement
 
 
@@ -294,6 +296,12 @@ async def fetch_snapshots(conn: Conn, team_ids: Iterable[str]) -> dict[str, Snap
         " group by team_id"
     ):
         raw[r["team_id"]]["surveys"] = r["n"]
+    for r in await rows(
+        "select t.id as team_id from unnest(%s::text[]) t(id) where exists ("
+        " select 1 from alliance a where t.id in (a.team_a, a.team_b) and not exists"
+        " (select 1 from alliance_dissolution d where d.alliance_id = a.id))"
+    ):
+        raw[r["team_id"]]["alliance"] = True
     awards: dict[str, dict[str, Award]] = {t: {} for t in ids}
     for r in await rows(
         "select distinct on (team_id, achievement_id) team_id, achievement_id, action, by_actor,"
@@ -337,6 +345,8 @@ def rule_status(
         return (a is not None and a.action == "award"), None
     if k == "main_bet":
         return snap.main_bet, None
+    if k == "alliance":
+        return snap.alliance, None
     if k in FIELDS_KINDS:
         assert rule.fields
         if k == "form_fields":

@@ -48,7 +48,7 @@ NEW_NODES = {
     "mkt-first-post": ("marketing", "auto"),
     "mkt-social-buzz": ("marketing", "auto"),
     "mkt-good-neighbour": ("marketing", "auto"),
-    "mkt-alliance": ("marketing", "staff"),
+    "mkt-alliance": ("marketing", "auto"),  # rule kind alliance (FR-16, T-16)
     "pitch-surprise-slide": ("pitch", "staff"),
     "num-paid-consultant": ("numbers", "staff"),
     "res-market-survey": ("research", "auto"),
@@ -312,7 +312,7 @@ def test_003_fr20_surveys_unlock_and_gap_rows_dont_count(c, settings):
 
 def test_003_fr20_staff_side_quest_nodes_are_awardable(c):
     org = auth(c, "ORG001")
-    for aid in ("mkt-alliance", "pitch-surprise-slide", "res-fuckup-night", "res-night-news"):
+    for aid in ("pitch-surprise-slide", "res-fuckup-night", "res-night-news"):
         r = c.post(f"/organizer/teams/ac-a/achievements/{aid}/award", headers=org, json={})
         assert r.status_code == 201, (aid, r.text)
         assert node(r.json(), aid)["state"] == "unlocked", aid

@@ -5,10 +5,10 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev
-# checkpoint config ships in the image (build with --build-context config=../config); compose mounts over it
-COPY --from=config checkpoints.yaml /config/checkpoints.yaml
-# spec 004: verticals and achievements trees (cwd /app, so the ../config defaults resolve here)
-COPY --from=config verticals.yaml achievements.yaml /config/
+# all event config ships in the image (build with --build-context config=../config); compose mounts
+# over it. cwd is /app, so the ../config/*.yaml defaults in settings.py resolve here. Spec 003 adds
+# market, rubric, social and consigna; schedule and cases were missing before.
+COPY --from=config . /config/
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 GTMLAB_CHECKPOINTS_PATH=/config/checkpoints.yaml
 EXPOSE 8000
 CMD ["python", "-m", "gtmlab_agent"]

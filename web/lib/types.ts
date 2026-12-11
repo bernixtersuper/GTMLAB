@@ -287,3 +287,24 @@ export type SurveyOptions = {
   launch_window: number;
   used: number;
 };
+
+
+export type PostKind = "reel" | "video" | "post";
+
+/** `GET /stickers` (FR-09): fixed set from config/social.yaml. */
+export type Sticker = { id: string; label_es: string; emoji: string };
+
+/** `GET /feed` and `GET /jury/teams/{id}/posts` item (FR-08, FR-09, BR-10: public on purpose). */
+export type FeedPost = {
+  id: string;
+  /** `vertical` may come as the vertical object, its id, or null until the backend fills it. */
+  team: { id: string; name: string; vertical: Vertical | string | null };
+  kind: PostKind;
+  url: string;
+  caption: string;
+  created_at: string;
+  /** Count per sticker id, every configured sticker present. */
+  reactions: Record<string, number>;
+  /** Stickers the viewer's team dropped on this post. */
+  mine: string[];
+};

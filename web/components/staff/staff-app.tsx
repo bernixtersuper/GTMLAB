@@ -12,6 +12,7 @@ import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff"
 import { AgentPanel } from "./agent";
 import { VerticalDialog } from "./dialogs";
 import { MessagesPanel } from "./messages";
+import { MarketPanel } from "./market";
 import { AchievementsOverviewView } from "./overview";
 import { ScoresPanel } from "./scores";
 import { TeamSheet } from "./team-sheet";
@@ -70,6 +71,8 @@ export function StaffApp() {
   const verticalList = useMemo(() => verticalsRes.data?.verticals ?? [], [verticalsRes.data]);
   const verticals = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v])), [verticalList]);
   const branches = overview.data?.branches ?? null;
+  const verticalNames = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v.name_es])), [verticalList]);
+  const teamNames = useMemo(() => Object.fromEntries((teams ?? []).map((t) => [t.id, t.name])), [teams]);
 
   const [tab, setTab] = useState("equipos");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -110,12 +113,13 @@ export function StaffApp() {
             <TabsList className="h-10">
               <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
               <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
+              <TabsTrigger value="mercado" className="px-3">Mercado (consultor)</TabsTrigger>
               <TabsTrigger value="logros" className="px-3">Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
               {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
             </TabsList>
             {!canWrite && (
-              <p className="text-sm text-muted-foreground">Vista de solo lectura: como mentor podés mandar mensajes.</p>
+              <p className="text-sm text-muted-foreground">Vista de solo lectura: como mentor podés mandar mensajes y consultar el mercado.</p>
             )}
           </div>
 
@@ -150,6 +154,10 @@ export function StaffApp() {
 
           <TabsContent value="puntajes">
             <ScoresPanel canWrite={canWrite} />
+          </TabsContent>
+
+          <TabsContent value="mercado">
+            <MarketPanel canWrite={canWrite} teamNames={teamNames} verticalNames={verticalNames} />
           </TabsContent>
 
           <TabsContent value="logros" className="space-y-4">

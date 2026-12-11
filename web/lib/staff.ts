@@ -125,6 +125,52 @@ export type Tiebreak = {
   created_at: string;
 };
 
+/* ---- consultor's market tools (spec 003 FR-11, FR-12, BR-09; routers/market.py) ---- */
+
+/** `GET /organizer/market/catalog`: query options from config/market.yaml. */
+export type MarketCatalog = {
+  zones: { id: string }[];
+  age_bands: { id: string; min: number; max: number }[];
+  nse: { id: string; label_es: string }[];
+  interests: { id: string; label_es: string; vertical: string }[];
+};
+
+export type SegmentDim = "zone" | "age_band" | "nse";
+
+/** `GET /organizer/market/attributes` item. Prevalences are 0–1. */
+export type MarketAttribute = {
+  key: string;
+  label_es: string;
+  prevalence: number;
+  by_segment: Partial<Record<SegmentDim, Record<string, number>>>;
+  source: string;
+  added_by: string | null;
+  added_at: string | null;
+};
+
+export type MarketQuery = {
+  zone?: string;
+  age_min?: number;
+  age_max?: number;
+  nse?: string[];
+  interests?: string[];
+  attributes?: string[];
+};
+
+/** `POST /organizer/market/query`. Breakdowns list every segment in config order, zeros included. */
+export type MarketQueryResult = {
+  count: number;
+  total: number;
+  by_zone: Record<string, number>;
+  by_age: Record<string, number>;
+  by_nse: Record<string, number>;
+};
+
+/** `GET /organizer/market/gaps` item, newest first. */
+export type MarketGap = { team_id: string; question: string; asked_at: string; target: string | null; filled: boolean };
+
+export const SEGMENT_ES: Record<SegmentDim, string> = { zone: "Zona", age_band: "Franja de edad", nse: "NSE" };
+
 export const ROLE_ES: Record<string, string> = {
   organizer: "Organización",
   mentor: "Mentor",

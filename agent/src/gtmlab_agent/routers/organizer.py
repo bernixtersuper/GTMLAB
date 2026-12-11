@@ -1,4 +1,5 @@
-"""Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM."""
+"""Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM, except the canvas
+classifier (spec 003 FR-18), which goes through the gateway and falls back to keywords."""
 
 import asyncio
 from pathlib import Path
@@ -7,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from gtmlab_agent import classify
+from gtmlab_agent import classify, classify_llm
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.company import current_form, launches
@@ -121,7 +122,8 @@ async def team_classification(
     if not form["version"]:
         raise HTTPException(404, "Este equipo todavía no completó el canvas.")
     inp = classify.canvas_input(form["fields"], vertical)
-    out = await classify.classify_with_meta(app.state.pool, inp, cfg, team_id=team_id)
+    llm = classify_llm.make_classifier(app.state.settings, app.state.gateway)
+    out = await classify.classify_with_meta(app.state.pool, inp, cfg, team_id=team_id, llm=llm)
     return {
         **classify.form_to_json(out.form),
         "method": out.method,

@@ -15,7 +15,7 @@ from gtmlab_agent.db import Pool
 from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
 
-LLMRole = Literal["coach", "assessor", "brief", "jury_qa", "eval"]
+LLMRole = Literal["coach", "assessor", "brief", "jury_qa", "classifier", "eval"]
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,8 @@ ROLES: dict[LLMRole, RoleConfig] = {
     "jury_qa": RoleConfig(pricing.HAIKU, "low", 1500),
     "assessor": RoleConfig(pricing.SONNET, "medium", 3000),
     "brief": RoleConfig(pricing.SONNET, "medium", 4000),
+    # spec 003 FR-18: one short structured answer per canvas, cached by input hash
+    "classifier": RoleConfig(pricing.HAIKU, "low", 600),
     "eval": RoleConfig(pricing.HAIKU, "low", 1500),
 }
 

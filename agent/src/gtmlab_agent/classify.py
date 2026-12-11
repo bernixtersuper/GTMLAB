@@ -3,8 +3,8 @@ NFR-02, design §3).
 
 `classify` looks the canvas up in the `classification` cache by input hash and only computes on a
 miss, so the same canvas always classifies the same (NFR-02). This ticket (T-07) ships the
-deterministic keyword fallback; the LLM path (T-08) plugs in through the `Classifier` protocol and
-falls back to keywords when it fails.
+deterministic keyword fallback; the LLM path (T-08, `classify_llm.py`) plugs in through the
+`Classifier` protocol and falls back to keywords when it fails. The fallback is cached too.
 
 A canvas that doesn't read as B2C (BR-07) or that tries to instruct the classifier (BR-08) raises
 one staff flag per team and canvas. The classification still stands: staff decide, not the system.
@@ -29,6 +29,7 @@ from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.engine import config as market_config
 from gtmlab_agent.engine.config import MarketConfig
 from gtmlab_agent.engine.types import ClassifiedForm, Innovation, MarketKind
+from gtmlab_agent.llm.gateway import AgentDisabled
 
 log = logging.getLogger(__name__)
 
@@ -315,6 +316,8 @@ async def _compute(
             if form.interests <= cfg.interest_ids(inp.get("vertical")):
                 return form, llm
             log.warning("classifier %s returned interests outside the vertical", llm.model)
+        except AgentDisabled:  # kill switch or spend cap: expected, no traceback
+            log.info("agent disabled, classifying with keywords")
         except Exception:  # any LLM failure falls back to keywords (design §3)
             log.exception("classifier %s failed, using keywords", llm.model)
     kw = KeywordClassifier()

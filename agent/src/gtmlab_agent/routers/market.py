@@ -94,6 +94,26 @@ def _public(a: Attribute) -> dict[str, Any]:
     }
 
 
+def catalog(cfg: MarketConfig) -> dict[str, Any]:
+    """The ids a query accepts, with their Spanish labels, in config order."""
+    return {
+        "zones": [{"id": z.id} for z in cfg.zones],
+        "age_bands": [{"id": b.id, "min": b.min, "max": b.max} for b in cfg.age_bands],
+        "nse": [{"id": n.id, "label_es": n.label_es} for n in cfg.nse],
+        "interests": [
+            {"id": i.id, "label_es": i.label_es, "vertical": i.vertical} for i in cfg.interests
+        ],
+    }
+
+
+@router.get("/organizer/market/catalog")
+async def get_catalog(ctx: Consultor, request: Request) -> dict[str, Any]:
+    """Read-only filter options for the staff query form (FR-11): zones, age bands, NSE levels
+    and interests from config/market.yaml. Appended attributes are listed by
+    `GET /organizer/market/attributes`."""
+    return catalog(await asyncio.to_thread(market_cfg, request))
+
+
 @router.post("/organizer/market/query")
 async def query(body: QueryIn, ctx: Consultor, request: Request) -> QueryResult:
     cfg = await asyncio.to_thread(market_cfg, request)

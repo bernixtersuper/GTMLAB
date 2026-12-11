@@ -34,13 +34,13 @@ export const textOf = (m: ChatMsg) =>
     .map((p) => p.text)
     .join("");
 
-function tokenText(data: unknown): string {
+export function tokenText(data: unknown): string {
   if (typeof data === "string") return data;
   if (data && typeof data === "object" && "text" in data) return String((data as { text: unknown }).text ?? "");
   return "";
 }
 
-function withAssistant(s: ChatState, f: (m: ChatMsg) => ChatMsg): ChatState {
+export function withAssistant(s: ChatState, f: (m: ChatMsg) => ChatMsg): ChatState {
   const i = s.messages.length - 1;
   const last = s.messages[i];
   if (!last || last.role !== "assistant") return s;
@@ -49,7 +49,7 @@ function withAssistant(s: ChatState, f: (m: ChatMsg) => ChatMsg): ChatState {
   return { ...s, messages };
 }
 
-function addText(m: ChatMsg, text: string): ChatMsg {
+export function addText(m: ChatMsg, text: string): ChatMsg {
   const parts = m.parts.slice();
   const last = parts[parts.length - 1];
   if (last && last.t === "text") parts[parts.length - 1] = { t: "text", text: last.text + text };
@@ -57,7 +57,7 @@ function addText(m: ChatMsg, text: string): ChatMsg {
   return { ...m, parts };
 }
 
-function endTool(m: ChatMsg, name: string, ok: boolean): ChatMsg {
+export function endTool(m: ChatMsg, name: string, ok: boolean): ChatMsg {
   const parts = m.parts.slice();
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];

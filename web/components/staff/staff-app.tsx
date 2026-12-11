@@ -13,6 +13,7 @@ import { AgentPanel } from "./agent";
 import { VerticalDialog } from "./dialogs";
 import { MessagesPanel } from "./messages";
 import { AchievementsOverviewView } from "./overview";
+import { ScoresPanel } from "./scores";
 import { TeamSheet } from "./team-sheet";
 import { TeamsTable } from "./teams-table";
 
@@ -108,6 +109,7 @@ export function StaffApp() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <TabsList className="h-10">
               <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
+              <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
               <TabsTrigger value="logros" className="px-3">Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
               {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
@@ -144,6 +146,10 @@ export function StaffApp() {
                 onVertical={setVerticalFor}
               />
             )}
+          </TabsContent>
+
+          <TabsContent value="puntajes">
+            <ScoresPanel canWrite={canWrite} />
           </TabsContent>
 
           <TabsContent value="logros" className="space-y-4">

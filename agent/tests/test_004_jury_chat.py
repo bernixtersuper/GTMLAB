@@ -145,13 +145,13 @@ def test_004_fr11_get_achievements_tool_is_last_and_team_scoped(make):
     ]
     c, _ = make([])
     org = auth(c, "ORG001")
-    c.post("/organizer/teams/team-c/achievements/pitch-first-pilot/award", headers=org)
+    c.post("/organizer/teams/team-c/achievements/pitch-surprise-slide/award", headers=org)
     c2, fake = make([tool_reply("get_achievements", {}, id="t-ach"), text_reply("ok")])
     ask(c2, "JURY01", "team-c", "¿en qué se especializaron?")
     result = json.loads(fake.calls[1]["messages"][-1]["content"][0]["content"])
     assert result["nota"] == "Reconocimiento, no puntaje."
     states = {n["id"]: n["state"] for n in result["nodes"]}
-    assert states["pitch-first-pilot"] == "unlocked"
+    assert states["pitch-surprise-slide"] == "unlocked"
 
 
 def test_004_fr11_dev_fake_answers_jury_in_spanish_with_a_tool(make):

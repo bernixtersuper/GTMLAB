@@ -226,45 +226,47 @@ def test_004_fr06_three_decisions_with_evidence_unlock_over_http(c):
 
 def test_004_fr07_award_staff_only(c, pool):
     org = auth(c, "ORG001")
-    url = "/organizer/teams/team-c/achievements/mkt-public-launch/award"
+    url = "/organizer/teams/team-c/achievements/mkt-alliance/award"
     for code in ("JURY01", "MENT01", "CCC333"):
         assert c.post(url, headers=auth(c, code), json={}).status_code == 403
     auto = "/organizer/teams/team-c/achievements/num-data-decisions/award"
     assert c.post(auto, headers=org, json={}).status_code == 400
     ghost = "/organizer/teams/team-c/achievements/nope/award"
     assert c.post(ghost, headers=org, json={}).status_code == 404
-    no_team = "/organizer/teams/team-zz/achievements/mkt-public-launch/award"
+    no_team = "/organizer/teams/team-zz/achievements/mkt-alliance/award"
     assert c.post(no_team, headers=org, json={}).status_code == 404
 
-    r = c.post(url, headers=org, json={"note": "Pitch en el hall"})
+    r = c.post(url, headers=org, json={"note": "Alianza con el equipo B"})
     assert r.status_code == 201
-    n = node(r.json(), "mkt-public-launch")
+    n = node(r.json(), "mkt-alliance")
     assert (
-        n["state"] == "unlocked" and n["awarded_by"] == "org-1" and n["note"] == "Pitch en el hall"
+        n["state"] == "unlocked"
+        and n["awarded_by"] == "org-1"
+        and n["note"] == "Alianza con el equipo B"
     )
     again = c.post(url, headers=org)  # no body: note is optional; a repeat is a no-op
     assert (
         again.status_code == 201
-        and node(again.json(), "mkt-public-launch")["note"] == "Pitch en el hall"
+        and node(again.json(), "mkt-alliance")["note"] == "Alianza con el equipo B"
     )
     assert (
-        node(c.get("/achievements", headers=auth(c, "CCC333")).json(), "mkt-public-launch")["state"]
+        node(c.get("/achievements", headers=auth(c, "CCC333")).json(), "mkt-alliance")["state"]
         == "unlocked"
     )
 
 
 async def test_004_fr07_revoke(c, pool):
     org = auth(c, "ORG001")
-    base = "/organizer/teams/team-c/achievements/res-real-customers"
-    c.post(f"{base}/award", headers=org, json={"note": "Entrevistas en la plaza"})
-    r = c.post(f"{base}/revoke", headers=org, json={"note": "Eran del equipo"})
-    assert r.status_code == 201 and node(r.json(), "res-real-customers")["state"] == "available"
+    base = "/organizer/teams/team-c/achievements/res-fuckup-night"
+    c.post(f"{base}/award", headers=org, json={"note": "Contaron el primer lanzamiento"})
+    r = c.post(f"{base}/revoke", headers=org, json={"note": "No se presentaron"})
+    assert r.status_code == 201 and node(r.json(), "res-fuckup-night")["state"] == "available"
     c.post(f"{base}/revoke", headers=org, json={})  # no-op
     async with pool.connection() as conn:
         rows = await (
             await conn.execute(
                 "select action from achievement_award where team_id = 'team-c'"
-                " and achievement_id = 'res-real-customers' order by seq"
+                " and achievement_id = 'res-fuckup-night' order by seq"
             )
         ).fetchall()
         assert [r["action"] for r in rows] == ["award", "revoke"]
@@ -273,7 +275,7 @@ async def test_004_fr07_revoke(c, pool):
 
 
 def test_004_fr06_staff_award_still_needs_requires(c):
-    # mkt-social-content requires mkt-first-channel; team-c has no channels
+    # mkt-social-content requires mkt-first-post; team-c has no posts
     org = auth(c, "ORG001")
     r = c.post("/organizer/teams/team-c/achievements/mkt-social-content/award", headers=org)
     n = node(r.json(), "mkt-social-content")
@@ -308,7 +310,7 @@ def test_004_br09_team_sees_only_its_own_tree(c):
     assert c.get("/jury/teams/team-c/achievements", headers=h).status_code == 403
     assert c.get("/organizer/achievements", headers=h).status_code == 403
     mine = c.get("/achievements", headers=h).json()
-    assert node(mine, "mkt-public-launch")["state"] != "unlocked"  # awarded to team-c only
+    assert node(mine, "mkt-alliance")["state"] != "unlocked"  # awarded to team-c only
     assert c.get("/achievements", headers=auth(c, "JURY01")).status_code == 403
 
 

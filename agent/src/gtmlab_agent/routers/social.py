@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import social
+from gtmlab_agent import social, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -21,6 +21,7 @@ Anyone = Annotated[Ctx, require("team", "juror", "mentor", "organizer")]
 Staff = Annotated[Ctx, require("juror", "mentor", "organizer")]
 
 NOT_FOUND = "Ese post no existe."
+SYSTEM = Ctx(role="system", team_id=None, actor_id="social")
 
 
 class PostIn(BaseModel):
@@ -39,6 +40,13 @@ def _cfg(request: Request) -> social.SocialConfig:
     return cfg
 
 
+async def _vertical_ids(request: Request) -> dict[str, str]:
+    """Every team's current vertical for the feed's `team.vertical` (spec 004). RLS hides other
+    teams' `team_vertical` rows from a team, so this reads as `system`."""
+    async with scoped_tx(request.app.state.pool, SYSTEM) as conn:
+        return await verticals.vertical_ids(conn)
+
+
 def _check_sticker(cfg: social.SocialConfig, sticker: str) -> None:
     if sticker not in cfg.sticker_ids():
         raise HTTPException(422, "Ese sticker no existe.")
@@ -51,8 +59,9 @@ async def stickers(ctx: Anyone, request: Request) -> list[dict[str, str]]:
 
 @router.get("/feed")
 async def feed(ctx: Anyone, request: Request) -> list[dict[str, Any]]:
+    vids = await _vertical_ids(request)
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        return await social.feed(conn, _cfg(request), ctx.team_id)
+        return await social.feed(conn, _cfg(request), ctx.team_id, vertical_ids=vids)
 
 
 @router.post("/posts", status_code=201)
@@ -61,9 +70,10 @@ async def create_post(body: PostIn, ctx: TeamCtx, request: Request) -> dict[str,
     if body.kind not in cfg.kinds:
         raise HTTPException(422, f"El tipo tiene que ser uno de: {', '.join(cfg.kinds)}.")
     assert ctx.team_id
+    vids = await _vertical_ids(request)
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         post_id = await social.create_post(conn, ctx.team_id, body.kind, body.url, body.caption)
-        (item,) = await social.feed(conn, cfg, ctx.team_id, post_id=post_id)
+        (item,) = await social.feed(conn, cfg, ctx.team_id, post_id=post_id, vertical_ids=vids)
     return item
 
 
@@ -109,7 +119,8 @@ async def unreact(post_id: str, sticker: str, ctx: TeamCtx, request: Request) ->
 
 @router.get("/jury/teams/{team_id}/posts")
 async def team_posts(team_id: str, ctx: Staff, request: Request) -> list[dict[str, Any]]:
+    vids = await _vertical_ids(request)
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         if not await social.team_exists(conn, team_id):
             raise HTTPException(404, "Ese equipo no existe.")
-        return await social.feed(conn, _cfg(request), None, team_id=team_id)
+        return await social.feed(conn, _cfg(request), None, team_id=team_id, vertical_ids=vids)

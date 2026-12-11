@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from gtmlab_agent import classify, classify_llm
+from gtmlab_agent import classify, classify_llm, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.company import current_form, launches
@@ -110,8 +110,9 @@ async def team_classification(
     """The team's current canvas in closed categories, with method and cache key (spec 003
     FR-18, BR-07, design §3). A B2B or injection reading raises a staff flag once.
 
-    TODO(004): `vertical` is a query parameter until `team_vertical` (spec 004, PR #6) lands;
-    then it comes from the team and the parameter goes away.
+    The vertical is the team's current one (spec 004 `team_vertical`); the `vertical` query
+    parameter overrides it so staff can see how the canvas reads in another vertical. A team
+    vertical the market config doesn't know classifies across every interest.
     """
     app = request.app
     cfg = getattr(app.state, "classifier", None)
@@ -125,6 +126,10 @@ async def team_classification(
         if team is None:
             raise HTTPException(404, "No encontramos ese equipo.")
         form = await current_form(conn, team_id)
+        if vertical is None:
+            chosen = (await verticals.current(conn, [team_id])).get(team_id)
+            if chosen and chosen["vertical_id"] in cfg.market.verticals:
+                vertical = chosen["vertical_id"]
     if not form["version"]:
         raise HTTPException(404, "Este equipo todavía no completó el canvas.")
     inp = classify.canvas_input(form["fields"], vertical)

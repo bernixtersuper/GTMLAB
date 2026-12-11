@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import classify, company, schedule
+from gtmlab_agent import classify, company, schedule, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -151,9 +151,14 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
         if not personas:
             raise HTTPException(503, NO_MARKET_ES)
         form = await company.current_form(conn, ctx.team_id)
-        # TODO(004): pass the team's vertical once `team_vertical` lands on main.
-        inp = classify.canvas_input(form["fields"], None)
         ccfg = await asyncio.to_thread(classify.load_config, Path(app.state.settings.market_path))
+        # the product's interests stay inside the team's vertical (spec 004); none picked yet,
+        # or one the market doesn't know, reads across every interest
+        chosen = (await verticals.current(conn, [ctx.team_id])).get(ctx.team_id)
+        vertical = chosen["vertical_id"] if chosen else None
+        inp = classify.canvas_input(
+            form["fields"], vertical if vertical in ccfg.market.verticals else None
+        )
         actx = AnswerCtx(
             survey=scfg,
             affinity=await asyncio.to_thread(_affinity_cfg, app.state.settings.market_path),

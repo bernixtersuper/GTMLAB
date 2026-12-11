@@ -86,6 +86,18 @@ async def current(conn: Conn, team_ids: Iterable[str]) -> dict[str, dict[str, An
     }
 
 
+async def vertical_ids(conn: Conn) -> dict[str, str]:
+    """{team_id: current vertical_id} for every team RLS lets `conn` see. The social feed shows
+    every team's vertical (spec 003 §4 `/feed`), so it reads this on a `system` connection."""
+    rows = await (
+        await conn.execute(
+            "select distinct on (team_id) team_id, vertical_id from team_vertical"
+            " order by team_id, seq desc"
+        )
+    ).fetchall()
+    return {r["team_id"]: r["vertical_id"] for r in rows}
+
+
 async def counts(conn: Conn) -> dict[str, int]:
     """Teams per vertical (current choice). Call it on a `system` connection: RLS would hide other
     teams' rows from a team ctx."""

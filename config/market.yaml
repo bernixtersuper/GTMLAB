@@ -120,3 +120,24 @@ verticals:
     - {id: autos, label_es: "Autos", prevalence: 0.30, age_skew: neutral, source: estimate}
     - {id: electrodomesticos, label_es: "Electrodomésticos y cocina", prevalence: 0.25, age_skew: neutral, source: estimate}
     - {id: monitoreo_salud, label_es: "Monitoreo de salud", prevalence: 0.12, age_skew: old, source: estimate}
+
+
+# Affinity (design §2.3, FR-17; roadmap C1/C3): points per component, summed and clamped to
+# 0–100. Parsed by engine/affinity.py. Calibrated so that an interested persona of the right
+# age, with an affordable price and an early adopter, scores ~85–95; interested but the price is
+# heavy, ~55–70; no interest match, always < 50. All values are estimates (NFR-04 calibration).
+affinity:
+  base: 30
+  interest: {one: 45, two_or_more: 52}  # persona has 1 / 2+ of the product's interests
+  age: {inside: 5, per_year_outside: 2, max_penalty: 25}  # soft penalty by distance to the range
+  # [price / effective budget, points]; linear in between, flat after the last point.
+  # Effective budget = budget_usd × market-event factors (§2.6). Price 0 is never penalised.
+  price_curve: [[0, 5], [0.10, 5], [0.30, -5], [0.60, -20], [1.00, -35]]
+  # innovation level -> adopter -> points (Rogers): new things win early adopters, lose laggards.
+  innovation:
+    high: {innovator: 8, early_adopter: 6, early_majority: 0, late_majority: -8, laggard: -15}
+    mid: {innovator: 4, early_adopter: 3, early_majority: 0, late_majority: -3, laggard: -6}
+    low: {}
+  nse_mismatch: -8  # the product targets NSE levels and the persona is outside them
+  buy_threshold: 70  # roadmap C3
+  referral_threshold: 90

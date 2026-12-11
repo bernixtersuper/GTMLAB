@@ -259,3 +259,16 @@ classifier:
   innovation:
     high: [ia, inteligencia artificial, app, apps, aplicacion*, blockchain, iot, sensor*, machine learning, realidad aumentada, chatbot]
     low: [presencial*, tradicional*, papel, a domicilio, artesanal*, fisico*]
+
+# Spec 003 design §2.7 (FR-13, OQ-08): encuestas al mercado. Parsed by engine/survey.py.
+# A survey asks `sample_size` personas drawn from the whole market (not the team's ICP). Answers
+# come from persona data (The Mom Test): a behaviour question is faithful (has the interest and
+# the team's price fits `behaviour_budget_share` of the persona's budget); a hypothetical one
+# ("¿lo comprarías?") says yes from affinity `hypothetical_threshold`, below the purchase bar
+# (affinity.buy_threshold), so it comes back inflated on purpose.
+surveys:
+  sample_size: 100
+  cap_per_window: 3  # surveys per launch window; repeating a question doesn't count
+  cost_usd: 0  # charged to cash (category `interviews`) when > 0
+  hypothetical_threshold: 50
+  behaviour_budget_share: 0.30  # price <= 30 % of the budget: they already pay for it

@@ -26,7 +26,7 @@ Sources:
 - `cash`: every ledger entry.
 - `form`: one item per form version listing the fields that changed against the previous one.
 - `submission[:<checkpoint>]`: checkpoint submissions with their deliverables.
-- `survey`: encuestas don't exist yet (T-09), so it returns nothing.
+- `survey`: the team's encuestas (T-09): question, kind and yes count, or the data gap.
 
 Links are relative web routes for the jury view: `/jurado?team=<team>&tab=<tab>#<type>-<id>`.
 `tab` is `cash` for cash entries and `timeline` for everything else (all of those are timeline
@@ -78,6 +78,13 @@ CASH_ES = {
     "expansion": "Gasto en expansión",
     "revenue": "Ingresos",
     "other": "Otro movimiento",
+}
+
+SURVEY_KIND_ES = {
+    "interest": "Pregunta de interés",
+    "behaviour": "Pregunta por lo que ya hacen",
+    "hypothetical": "Pregunta hipotética (¿lo comprarías?)",
+    "attribute": "Pregunta por un dato del mercado",
 }
 
 REF_ES = {
@@ -392,8 +399,35 @@ async def submissions(conn: Conn, team_id: str, checkpoint: str | None, __: set[
 
 
 async def surveys(conn: Conn, team_id: str, _: str | None, __: set[str]) -> list[Row]:
-    # TODO(T-09): encuestas land with the survey tables; return them here.
-    return []
+    """The team's encuestas (FR-13): the question, its kind and how many said yes."""
+    rows = await (
+        await conn.execute(
+            "select id, created_at, question_kind, wording, result, gap from survey"
+            " where team_id = %s",
+            (team_id,),
+        )
+    ).fetchall()
+    out = []
+    for r in rows:
+        res = r["result"] or {}
+        kind = SURVEY_KIND_ES.get(r["question_kind"], r["question_kind"])
+        if r["gap"]:
+            summary = f"{kind}. El mercado no tenía ese dato: quedó pedido a la organización."
+        else:
+            n, yes = int(res.get("sample_size", 0)), int(res.get("yes", 0))
+            pct = _num(round(Decimal(str(res.get("share", 0))) * 100, 1))
+            summary = f"{kind}. Dijeron que sí {yes} de {n} ({pct}%)."
+        out.append(
+            _item(
+                team_id,
+                "survey",
+                str(r["id"]),
+                r["created_at"],
+                f"Encuesta: {r['wording']}",
+                summary,
+            )
+        )
+    return out
 
 
 SOURCES: dict[str, Source] = {

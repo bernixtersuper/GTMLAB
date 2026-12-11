@@ -224,7 +224,7 @@ def test_003_fr03_icp_shows_form_versions_and_only_the_cp1_submission(c):
     assert len(subs) == 1 and subs[0]["title_es"].startswith("Checkpoint 1")
     assert "ICP: a quién le vendés, con detalle: Entrega cp1" in subs[0]["summary_es"]
     assert [i["id"] for i in items if i["type"] == "form"] == ["1", "2"]
-    assert "Primera versión" in items[0]["summary_es"]  # survey: none yet (T-09)
+    assert "Primera versión" in items[0]["summary_es"]  # no surveys in this fixture
 
 
 def test_003_fr03_pitch_only_criteria_have_no_evidence(c):

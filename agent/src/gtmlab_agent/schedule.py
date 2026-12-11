@@ -98,6 +98,12 @@ def launch_closes(items: list[Item]) -> list[datetime]:
     return sorted(i.starts_at for i in items if i.kind == "launch_close")
 
 
+def launch_window(closes: list[datetime], now: datetime) -> int:
+    """The launch the night is working towards at `now`: 1 + launch closes already passed. After
+    the last close it is len(closes) + 1 (spec 003 FR-13: the encuesta cap counts per window)."""
+    return 1 + sum(1 for c in closes if c <= now)
+
+
 def moved_closes(old: list[Item], new: list[Item]) -> list[tuple[datetime, datetime]]:
     """(old time, new time) for each launch close whose time changed, matched by launch_no."""
     before = {i.launch_no: i.starts_at for i in old if i.kind == "launch_close"}

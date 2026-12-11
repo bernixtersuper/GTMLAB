@@ -77,24 +77,87 @@ export type ChannelRow = {
 };
 export type Reason = { code: string; label_es: string; count: number };
 
+/** One influencer or event buy in a launch budget (spec 003 design §2.4). `shared_with`: ally team id (FR-16). */
+export type ChannelBuy = { id: string; shared_with?: string | null };
+
+/** `POST /launches` body and `launch.budget` (spec 003 design §2.4). */
+export type LaunchBudget = {
+  instagram_usd: number;
+  tiktok_usd: number;
+  influencers: ChannelBuy[];
+  events: ChannelBuy[];
+};
+
+/** `launch.traction` (spec 003 design §2.5). Optional keys are missing on pre-engine rows. */
+export type Traction = {
+  reach: number;
+  buyers: number;
+  conversion: number;
+  cac: number;
+  revenue_usd: number;
+  clicks?: number;
+  /** False when nobody bought: `cac` is 0 then and means "undefined", not "free". */
+  cac_defined?: boolean;
+  ltv_usd?: number;
+  /** Null when CAC is 0 (no spend or no buyers). */
+  ltv_cac?: number | null;
+  /** Share of buyers with affinity ≥ 85 (Sean Ellis proxy), 0–100. */
+  pmf_pct?: number;
+  spend_usd?: number;
+  by_zone?: ZoneRow[];
+  /** Includes a "Boca a boca" row (spend 0) when there were referrals. */
+  by_channel?: ChannelRow[];
+  reasons?: Reason[];
+  /** Referral round: `referred` personas reached by word of mouth, `buyers` of them bought. */
+  referrals?: { buyers: number; referred: number };
+  engine_version?: string;
+  inputs_hash?: string;
+};
+
 export type Launch = {
   launch_no: number;
   form_version: number;
   budget_usd: number;
   ran_at: string;
-  traction: {
-    reach: number;
-    buyers: number;
-    conversion: number;
-    cac: number;
-    revenue_usd: number;
-    ltv_usd?: number;
-    pmf_pct?: number;
-    by_zone?: ZoneRow[];
-    by_channel?: ChannelRow[];
-    reasons?: Reason[];
-  };
+  traction: Traction;
+  /** Null on pre-engine rows. */
+  budget?: LaunchBudget | null;
+  /** Only on the `POST /launches` response: Spanish notes about buys that reached nobody. */
+  warnings?: string[];
 };
+
+/** `GET /launches/window` (spec 003 FR-17, design §2.8). */
+export type LaunchWindow = {
+  /** Null once every launch is done. */
+  next_launch_no: number | null;
+  /** Close of `cierre-l{n}`; null when done or not scheduled. */
+  closes_at: string | null;
+  open: boolean;
+  cash_usd: number;
+  launches_done: number;
+  max_launches: number;
+};
+
+/** `GET /channels` (spec 003 design §2.4, §4). */
+export type ChannelCatalogue = {
+  ads: { id: string; label_es: string; cpc_usd: number; ctr: number }[];
+  influencers: {
+    id: string;
+    name: string;
+    interest: string;
+    interest_label_es: string;
+    followers: number;
+    tier: "nano" | "micro";
+    /** Null: every zone. */
+    zones: string[] | null;
+    cost_usd: number;
+    est_reach: number;
+  }[];
+  events: { id: string; label_es: string; zone: string; cost_usd: number; reach: number }[];
+};
+
+/** `GET /alliance` (FR-16). 404 or `ally: null` means no alliance. */
+export type Alliance = { ally: { id: string; name: string } | null };
 
 export type CashEntry = {
   at: string;

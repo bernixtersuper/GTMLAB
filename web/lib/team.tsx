@@ -9,6 +9,7 @@ import type {
   Case,
   Cash,
   Checkpoint,
+  LaunchWindow,
   Schedule,
   ScheduleItem,
   StaffMessage,
@@ -29,6 +30,8 @@ type TeamShell = {
   vertical: Vertical | null;
   /** The team's achievements tree (004 FR-08), polled with the rest. */
   achievements: AchievementTree | null;
+  /** The next launch and whether its window is open (spec 003 FR-17), polled with the rest. */
+  launchWindow: LaunchWindow | null;
   /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
   skewMs: number;
   /** Call after any write that can move cash, cases or deadlines. */
@@ -55,11 +58,12 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<StaffMessage[] | null>(null);
   const [vertical, setVertical] = useState<Vertical | null>(null);
   const [achievements, setAchievements] = useState<AchievementTree | null>(null);
+  const [launchWindow, setLaunchWindow] = useState<LaunchWindow | null>(null);
   const [skewMs, setSkew] = useState(0);
 
   const refresh = useCallback(async () => {
     const sent = Date.now();
-    const [c, k, p, s, m, a, v] = await Promise.allSettled([
+    const [c, k, p, s, m, a, v, w] = await Promise.allSettled([
       api<Cash>("/cash"),
       api<Case[]>("/cases"),
       api<Checkpoint[]>("/checkpoints"),
@@ -67,6 +71,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       api<StaffMessage[]>("/messages"),
       api<AchievementTree>("/achievements"),
       api<VerticalChoice>("/vertical"),
+      api<LaunchWindow>("/launches/window"),
     ]);
     if (c.status === "fulfilled") setCash(c.value);
     if (k.status === "fulfilled") setCases(k.value);
@@ -77,6 +82,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     }
     if (m.status === "fulfilled") setMessages(m.value);
     if (a.status === "fulfilled") setAchievements(a.value);
+    if (w.status === "fulfilled") setLaunchWindow(w.value);
     // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
     if (v.status === "fulfilled") {
       if (v.value.vertical) setVertical(v.value.vertical);
@@ -100,7 +106,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, launchWindow, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

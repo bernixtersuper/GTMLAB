@@ -1,4 +1,5 @@
-"""Jury rubric and scoreboard (spec 003 FR-02, FR-04, FR-05, design §4–§5). Platform router: no LLM."""
+"""Jury rubric, evidence and scoreboard (spec 003 FR-02–FR-05, design §4–§5). Platform router: no
+LLM."""
 
 from typing import Annotated, Any
 
@@ -6,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import rubric
+from gtmlab_agent import evidence, rubric
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -64,6 +65,19 @@ async def my_scores(team_id: str, ctx: Juror, request: Request) -> dict[str, Any
         r["criterion"]: {"score": r["score"], "note": r["note"], "at": r["created_at"].isoformat()}
         for r in rows
     }
+
+
+@router.get("/jury/teams/{team_id}/evidence")
+async def criterion_evidence(
+    team_id: str, criterion: str, ctx: Staff, request: Request
+) -> list[evidence.Item]:
+    """Platform data a criterion is judged from, oldest first (FR-03, BR-04). Read-only."""
+    found = next((c for c in _rubric(request).criteria if c.id == criterion), None)
+    if found is None:
+        raise HTTPException(404, "Ese criterio no está en la rúbrica.")
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        await _team_exists(conn, team_id)
+        return await evidence.for_criterion(conn, team_id, found.evidence)
 
 
 @router.put("/jury/teams/{team_id}/scores/{criterion}", response_model=None)

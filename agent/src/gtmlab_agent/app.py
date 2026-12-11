@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from gtmlab_agent import rubric as rubric_config
-from gtmlab_agent import schedule, social
+from gtmlab_agent import consigna, schedule, social
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph
@@ -87,6 +87,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             app.state.market_version = await ensure_market(pool, cfg)
         app.state.rubric = await rubric_config.load(Path(settings.rubric_path))
         app.state.social = await asyncio.to_thread(social.load, Path(settings.social_path))
+        app.state.consigna = await consigna.load(Path(settings.consigna_path))
         app.state.pool = pool
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override

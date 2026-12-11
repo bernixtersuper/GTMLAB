@@ -27,7 +27,8 @@ from gtmlab_agent.engine.survey import (
     run_survey,
     validate,
 )
-from gtmlab_agent.routers.market import NO_MARKET_ES, _attribute, _cfg, _personas
+from gtmlab_agent.engine_store import attribute_from_row
+from gtmlab_agent.routers.market import NO_MARKET_ES, cached_personas, market_cfg
 
 router = APIRouter()
 
@@ -101,7 +102,7 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
     """Run an encuesta, or return the stored one when the team already asked this question."""
     app = request.app
     assert ctx.team_id
-    market = await asyncio.to_thread(_cfg, request)
+    market = await asyncio.to_thread(market_cfg, request)
     scfg = await asyncio.to_thread(_survey_cfg, request)
     kind, target = body.question_kind, (body.target or "").strip() or None
     key = normalize(body.wording)
@@ -115,7 +116,7 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
     now = app.state.clock()
     async with scoped_tx(app.state.pool, SYSTEM) as conn:
         rows = await (await conn.execute("select * from market_attribute order by id")).fetchall()
-    attrs = {a.key: a for a in active_at((_attribute(r) for r in rows), now)}
+    attrs = {a.key: a for a in active_at((attribute_from_row(r) for r in rows), now)}
     gap = kind == "attribute" and target not in attrs
 
     async with scoped_tx(app.state.pool, ctx) as conn:
@@ -146,7 +147,7 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
             if used and used["n"] >= scfg.cap_per_window:
                 raise HTTPException(409, _cap_es(scfg.cap_per_window, window, len(closes)))
 
-        personas = await _personas(request)
+        personas = await cached_personas(request)
         if not personas:
             raise HTTPException(503, NO_MARKET_ES)
         form = await company.current_form(conn, ctx.team_id)

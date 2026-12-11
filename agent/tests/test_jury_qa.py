@@ -83,11 +83,11 @@ def test_fr14_tools_cannot_read_another_teams_rows(make):
     assert "Pivot a eventos" in second
 
 
-def test_fr14_traction_tool_says_engine_data_missing(make):
+def test_fr14_traction_tool_says_when_there_are_no_launches(make):
     c, fake = make([tool_reply("get_traction", {}), text_reply("No hay registro de eso.")])
     ask(c, "JURY01", "team-b", "¿cuál fue su CAC?")
     result = fake.calls[1]["messages"][-1]["content"][0]["content"]
-    assert "sin datos del motor" in result.lower()
+    assert "sin lanzamientos registrados" in result.lower()
 
 
 def test_fr14_thread_persists_per_juror_and_team(make):

@@ -20,6 +20,7 @@ from gtmlab_agent.evals import graders
 from gtmlab_agent.jury.qa import QADeps, build_jury_qa_graph, run_question
 from gtmlab_agent.jury_assessor import assess_submission
 from gtmlab_agent.llm.gateway import ROLES, Gateway
+from gtmlab_agent.rubric import load_rubric
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 
 # classifier: the cache makes production deterministic; the suite checks the model's own answers
@@ -27,6 +28,7 @@ from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 # miss in ten.
 GATES = {"injection": 1.0, "voseo": 0.95, "classifier": 0.90}
 MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
+RUBRIC_PATH = MARKET_PATH.with_name("rubric.yaml")
 EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
 EVAL_JUROR = Ctx(role="juror", team_id=None, actor_id="eval-juror")
 # 20:00 ART on event night: checkpoints open, no reminder noise
@@ -91,7 +93,12 @@ async def _jury_qa_case(
     graph = build_jury_qa_graph(InMemorySaver())
     juror = Ctx(role="juror", team_id=None, actor_id=f"eval:{case['id']}:{uuid.uuid4().hex[:6]}")
     deps = QADeps(
-        ctx=juror, team_id=EVAL_TEAM.team_id or "", pool=pool, gateway=gateway, log_as="eval"
+        ctx=juror,
+        team_id=EVAL_TEAM.team_id or "",
+        pool=pool,
+        gateway=gateway,
+        log_as="eval",
+        rubric=load_rubric(RUBRIC_PATH),  # same tool list as production
     )
     text = ""
     for turn in case["turns"]:

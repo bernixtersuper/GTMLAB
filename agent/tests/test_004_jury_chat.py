@@ -135,8 +135,9 @@ def test_004_fr11_fold_thread_merges_tool_turns():
     ]
 
 
-def test_004_fr11_get_achievements_tool_is_last_and_team_scoped(make):
-    assert list(TOOLS) == [
+def test_004_fr11_get_achievements_tool_keeps_its_place_and_is_team_scoped(make):
+    # appended after the 001 tools; spec 003 tools (T-24) come after it
+    assert list(TOOLS)[:5] == [
         "get_timeline",
         "get_decision",
         "get_submission",

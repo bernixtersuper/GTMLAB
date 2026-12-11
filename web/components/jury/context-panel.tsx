@@ -10,6 +10,7 @@ import { dateTime, time } from "@/lib/format";
 import {
   describeRow,
   openDeck,
+  timelineKey,
   useResource,
   type AchievementBranch,
   type AchievementTree,
@@ -24,7 +25,7 @@ import { AchievementsView } from "./achievements";
 import { Markdown } from "./markdown";
 import { TeamPosts } from "./team-posts";
 
-export type PanelTab = "resumen" | "logros" | "equipo";
+export type PanelTab = "resumen" | "puntaje" | "logros" | "equipo";
 
 const path = (id: string, rest: string) => `/jury/teams/${encodeURIComponent(id)}/${rest}`;
 
@@ -90,7 +91,12 @@ function AchievementsTab({ teamId, onBranches }: { teamId: string; onBranches: (
   }, [branches, onBranches]);
   if (r.error) return <Failed message={r.error.message} retry={r.reload} />;
   if (!r.data) return <Skeleton rows={6} />;
-  return <AchievementsView tree={r.data} />;
+  return (
+    <>
+      <AchievementsView tree={r.data} />
+      <p className="mt-5 border-t pt-3 text-sm text-faint">Los logros son color, no puntaje: no entran en la rúbrica.</p>
+    </>
+  );
 }
 
 function TeamTab({
@@ -113,7 +119,8 @@ function TeamTab({
 
   useEffect(() => {
     if (!highlight || !timeline.data) return;
-    list.current?.querySelector<HTMLElement>(`[data-ref="${CSS.escape(highlight)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const sel = `[data-key="${CSS.escape(highlight)}"], [data-ref="${CSS.escape(highlight)}"]`;
+    list.current?.querySelector<HTMLElement>(sel)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [highlight, timeline.data]);
 
   return (
@@ -192,11 +199,14 @@ function TeamTab({
           <ol ref={list} className="relative space-y-0.5 border-l border-border pl-0">
             {timeline.data.map((row) => {
               const d = describeRow(row);
-              const on = highlight != null && row.ref === highlight;
+              // Brief citations highlight by ref; evidence links by kind:ref (spec 003 FR-03)
+              const key = timelineKey(row.kind, row.ref);
+              const on = highlight != null && (row.ref === highlight || key === highlight);
               return (
                 <li
-                  key={`${row.kind}:${row.ref}`}
+                  key={key}
                   data-ref={row.ref}
+                  data-key={key}
                   className={cn("relative -ml-px rounded-r-lg border-l py-1.5 pr-2 pl-3 transition-colors", on ? "border-foreground bg-surface-2" : "border-transparent")}
                 >
                   <div className="flex items-baseline gap-2">
@@ -223,6 +233,8 @@ export function ContextPanel({
   onCite,
   onBranches,
   onClose,
+  scoring,
+  overlay,
 }: {
   team: JuryTeam;
   vertical: Vertical | null;
@@ -232,12 +244,17 @@ export function ContextPanel({
   onCite: (ref: string) => void;
   onBranches: (b: AchievementBranch[]) => void;
   onClose: () => void;
+  /** The juror's rubric sheet for this team (spec 003 FR-02). */
+  scoring: React.ReactNode;
+  /** Rendered inside the panel's tree (not a tab), e.g. the evidence drawer, so it survives tab switches. */
+  overlay?: React.ReactNode;
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
         <TabsList className="h-9 flex-1">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
+          <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
           <TabsTrigger value="logros">Logros</TabsTrigger>
           <TabsTrigger value="equipo">Equipo</TabsTrigger>
         </TabsList>
@@ -250,6 +267,7 @@ export function ContextPanel({
         <TabsContent value="resumen">
           <BriefTab teamId={team.id} onCite={onCite} />
         </TabsContent>
+        <TabsContent value="puntaje">{scoring}</TabsContent>
         <TabsContent value="logros">
           <AchievementsTab teamId={team.id} onBranches={onBranches} />
         </TabsContent>
@@ -257,6 +275,7 @@ export function ContextPanel({
           <TeamTab team={team} vertical={vertical} highlight={highlight} />
         </TabsContent>
       </div>
+      {overlay}
     </Tabs>
   );
 }

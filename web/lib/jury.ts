@@ -61,6 +61,101 @@ export type TeamCompany = {
   form?: { version?: number; fields?: Record<string, unknown> } & Record<string, unknown>;
 } & Record<string, unknown>;
 
+/* ---- rubric (spec 003 FR-02, design §4 Jury) ---- */
+
+export type RubricCriterion = {
+  id: string;
+  title_es: string;
+  question_es: string;
+  /** Keys come as strings over JSON ("1".."5"). */
+  anchors: Record<string, string>;
+  /** Evidence sources (FR-03). Empty = judged on the pitch only. */
+  evidence: string[];
+};
+
+export type Rubric = {
+  criteria: RubricCriterion[];
+  weights: Record<string, number>;
+  tie_margin: number;
+  closed: boolean;
+};
+
+export type MyScore = { score: number; note: string | null; at: string };
+/** `GET /jury/teams/{id}/scores`: the calling juror's latest score per criterion. */
+export type MyScores = Record<string, MyScore>;
+
+export const SCORES = [1, 2, 3, 4, 5] as const;
+
+/** How many of the rubric's criteria this sheet has a score for. */
+export function scoredCount(rubric: Rubric | null | undefined, sheet: MyScores | null | undefined): number {
+  if (!rubric || !sheet) return 0;
+  return rubric.criteria.filter((c) => sheet[c.id] != null).length;
+}
+
+/** Σ weight × score over the scored criteria, and the maximum it can reach (FR-04). */
+export function weightedTotal(rubric: Rubric, sheet: MyScores | null | undefined): { total: number; max: number } {
+  let total = 0;
+  let max = 0;
+  for (const c of rubric.criteria) {
+    const w = rubric.weights[c.id] ?? 1;
+    max += w * 5;
+    const s = sheet?.[c.id]?.score;
+    if (s != null) total += w * s;
+  }
+  return { total, max };
+}
+
+/* ---- evidence (spec 003 FR-03, agent evidence.py) ---- */
+
+export type EvidenceRef = { type: string; id: string; title_es: string; link: string | null };
+
+export type EvidenceItem = {
+  type: string;
+  id: string;
+  at: string;
+  title_es: string;
+  summary_es: string;
+  link: string | null;
+  refs: EvidenceRef[];
+};
+
+/** Evidence fragment type → timeline row kind (agent migrations, `timeline` view). */
+const EVIDENCE_TO_TIMELINE: Record<string, string> = {
+  decision: "decision",
+  case_resolution: "case_resolved",
+  case: "case_fired",
+  launch: "launch",
+  form: "form_version",
+  submission: "submission",
+};
+
+/** A timeline row's key, as the side panel's timeline marks it. */
+export const timelineKey = (kind: string, ref: string) => `${kind}:${ref}`;
+
+/**
+ * Where an evidence link points inside the jury app. Links follow evidence.py:
+ * `/jurado?team=<id>&tab=<timeline|cash>#<type>-<id>`. Only items that are timeline rows can be
+ * shown (the jury app has no cash ledger view), so anything else returns null and is shown as text.
+ */
+export function evidenceTarget(link: string | null | undefined): { team: string; highlight: string } | null {
+  if (!link) return null;
+  let url: URL;
+  try {
+    url = new URL(link, "http://x");
+  } catch {
+    return null;
+  }
+  const team = url.searchParams.get("team");
+  if (url.pathname !== "/jurado" || !team || url.searchParams.get("tab") !== "timeline") return null;
+  const frag = decodeURIComponent(url.hash.slice(1));
+  const dash = frag.indexOf("-");
+  if (dash <= 0) return null;
+  const kind = EVIDENCE_TO_TIMELINE[frag.slice(0, dash)];
+  const id = frag.slice(dash + 1);
+  if (!kind || !id) return null;
+  return { team, highlight: timelineKey(kind, id) };
+}
+
 /* ---- copy ---- */
 
 export const TOOL_ES: Record<string, string> = {

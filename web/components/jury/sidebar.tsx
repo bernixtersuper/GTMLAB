@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, PanelLeftClose, Search } from "lucide-react";
+import { Award, Check, LogOut, PanelLeftClose, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { branchTitle, type AchievementBranch, type JuryTeam, type Vertical } from "@/lib/jury";
@@ -16,6 +16,25 @@ export function VerticalChip({ vertical, className }: { vertical: Vertical | nul
   );
 }
 
+function ScoreProgress({ done, total }: { done: number; total: number }) {
+  const label = done === total ? "Puntaje completo" : `Puntuaste ${done} de ${total} criterios`;
+  if (done === total)
+    return (
+      <span className="flex items-center gap-1 px-1.5 text-sm text-success" title={label}>
+        <Check className="size-3.5" aria-hidden />
+        <span className="sr-only">{label}</span>
+        <span className="num" aria-hidden>
+          {done}/{total}
+        </span>
+      </span>
+    );
+  return (
+    <span className={cn("num px-1.5 text-sm", done ? "text-warning" : "text-faint")} title={label} aria-label={label}>
+      {done}/{total}
+    </span>
+  );
+}
+
 export function JurySidebar({
   name,
   teams,
@@ -24,6 +43,8 @@ export function JurySidebar({
   branches,
   selected,
   streaming,
+  progress,
+  criteriaCount,
   onSelect,
   onCollapse,
   onLogout,
@@ -35,6 +56,9 @@ export function JurySidebar({
   branches: AchievementBranch[] | null;
   selected: string | null;
   streaming: Record<string, boolean>;
+  /** Criteria the juror scored per team (spec 003 FR-02); null when not scoring or not loaded. */
+  progress: Record<string, number> | null;
+  criteriaCount: number;
   onSelect: (id: string) => void;
   onCollapse?: () => void;
   onLogout: () => void;
@@ -80,7 +104,14 @@ export function JurySidebar({
         </label>
       </div>
 
-      <p className="eyebrow px-4 pt-2 pb-1.5">Equipos{teams ? ` · ${teams.length}` : ""}</p>
+      <div className="flex items-baseline justify-between gap-2 px-4 pt-2 pb-1.5">
+        <p className="eyebrow">Equipos{teams ? ` · ${teams.length}` : ""}</p>
+        {teams && progress && criteriaCount > 0 && (
+          <p className="text-sm text-muted-foreground" title="Equipos con los criterios completos en tu planilla">
+            Puntuaste <span className="num">{teams.filter((t) => progress[t.id] === criteriaCount).length}/{teams.length}</span>
+          </p>
+        )}
+      </div>
       <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Equipos">
         {teamsError && <p className="px-2 py-3 text-sm text-danger">{teamsError}</p>}
         {!teams && !teamsError && (
@@ -121,17 +152,21 @@ export function JurySidebar({
                       )}
                     </span>
                   </span>
-                  {t.unlocked_count != null && (
-                    <span
-                      className={cn(
-                        "num mt-0.5 shrink-0 rounded-md px-1.5 text-sm",
-                        on ? "bg-background/60 text-foreground" : "text-muted-foreground",
-                      )}
-                      title={`${t.unlocked_count} logros desbloqueados`}
-                    >
-                      {t.unlocked_count}
-                    </span>
-                  )}
+                  <span className="mt-0.5 flex shrink-0 flex-col items-end gap-0.5">
+                    {progress && criteriaCount > 0 && progress[t.id] != null && <ScoreProgress done={progress[t.id]} total={criteriaCount} />}
+                    {t.unlocked_count != null && (
+                      <span
+                        className={cn(
+                          "num flex items-center gap-1 rounded-md px-1.5 text-sm",
+                          on ? "bg-background/60 text-foreground" : "text-muted-foreground",
+                        )}
+                        title={`${t.unlocked_count} logros desbloqueados`}
+                      >
+                        <Award className="size-3.5" aria-hidden />
+                        {t.unlocked_count}
+                      </span>
+                    )}
+                  </span>
                 </button>
               </li>
             );

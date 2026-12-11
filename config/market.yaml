@@ -141,3 +141,51 @@ affinity:
   nse_mismatch: -8  # the product targets NSE levels and the persona is outside them
   buy_threshold: 70  # roadmap C3
   referral_threshold: 90
+# Spec 003 design §2.4 (FR-17): what a launch budget can buy. Parsed by engine/channels.py.
+# Rates follow the calibration table in docs/propuesta-gtm-lab.md (Meta CPC fixed in USD,
+# CTR 1.5–2.2 %, influencers USD 10–20 per 1,000 followers, HypeAuditor reach by tier).
+channel_buys:
+  # Ads: clicks = floor(budget / cpc_usd); impressions = clicks / ctr (reported only).
+  # uses_channel: the market channel (above) a persona must use to be reached.
+  ads:
+    - {id: instagram, label_es: "Anuncios en Instagram", cpc_usd: 0.40, ctr: 0.018, uses_channel: instagram}
+    - {id: tiktok, label_es: "Anuncios en TikTok", cpc_usd: 0.30, ctr: 0.015, uses_channel: tiktok}
+
+  # Influencer cost = followers / 1000 × cost_per_k_usd; reach = followers × reach_rate[tier].
+  # Tiers: nano 1,000–9,999 followers, micro 10,000–50,000.
+  influencer_rates:
+    cost_per_k_usd: 15
+    reach_rate: {nano: 0.018, micro: 0.005}
+
+  # Fictitious roster: invented names, never real accounts (propuesta §"Influencers ficticios").
+  # interest: an interest id from `verticals`; zones: list of zone ids or "all".
+  influencers:
+    - {id: inf-ingles-sin-vueltas, name: "Tincho Arregui · inglés sin vueltas", interest: idiomas, followers: 8200, tier: nano, zones: all}
+    - {id: inf-codea-con-mica, name: "Mica Lorenzatti · codeá con Mica", interest: programacion, followers: 24000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-cbc-sin-drama, name: "Facu Ibarlucía · CBC sin drama", interest: ingreso_universitario, followers: 6400, tier: nano, zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]}
+    - {id: inf-tareas-en-casa, name: "Caro Etchevers · tareas en casa", interest: apoyo_escolar, followers: 31000, tier: micro, zones: all}
+    - {id: inf-guita-clara, name: "Nico Barrenechea · guita clara", interest: educacion_financiera, followers: 42000, tier: micro, zones: all}
+    - {id: inf-cuotas-o-contado, name: "Sofi Larrañaga · ¿cuotas o contado?", interest: compras_cuotas, followers: 9100, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-cripto-de-barrio, name: "Rami Echagüe · cripto de barrio", interest: cripto, followers: 18500, tier: micro, zones: [CABA, Rosario, Córdoba]}
+    - {id: inf-invierto-tranqui, name: "Vale Olazábal · invierto tranqui", interest: inversiones, followers: 27000, tier: micro, zones: [CABA, GBA Norte]}
+    - {id: inf-ahorro-en-verde, name: "Gonza Pereyra Lucena · ahorro en verde", interest: ahorro_dolares, followers: 7300, tier: nano, zones: [Mendoza, Córdoba]}
+    - {id: inf-casa-conectada, name: "Juli Ruzzante · casa conectada", interest: domotica, followers: 15000, tier: micro, zones: [CABA, GBA Norte]}
+    - {id: inf-patitas-del-oeste, name: "Agus Moyano · patitas del oeste", interest: mascotas, followers: 5600, tier: nano, zones: [GBA Oeste]}
+    - {id: inf-huerta-en-el-balcon, name: "Mora Quiroga Paz · huerta en el balcón", interest: huerta_jardin, followers: 3900, tier: nano, zones: [La Plata, Mendoza]}
+    - {id: inf-pedaleando, name: "Bruno Sosa Carrizo · pedaleando", interest: movilidad_bici, followers: 4800, tier: nano, zones: [Rosario]}
+    - {id: inf-partida-larga, name: "Lauti Bustos · partida larga", interest: gaming, followers: 38000, tier: micro, zones: all}
+    - {id: inf-pulso-y-pasos, name: "Flor Cattáneo · pulso y pasos", interest: wearables_fitness, followers: 12500, tier: micro, zones: [CABA, GBA Sur, La Plata]}
+    - {id: inf-la-luz-que-no-pagas, name: "Ema Garrido · la luz que no pagás", interest: ahorro_energia, followers: 9800, tier: nano, zones: all}
+
+  # University events: fixed cost and reach, drawn from personas aged 18–25 who use
+  # university_events and live in the event's zone. Estimates: about 60 % of that audience
+  # in the 10,000-persona market.
+  events:
+    - {id: evt-feria-caba, label_es: "Feria de emprendedores universitaria en CABA", zone: CABA, cost_usd: 350, reach: 60}
+    - {id: evt-feria-gba-norte, label_es: "Charla en una universidad de GBA Norte", zone: GBA Norte, cost_usd: 300, reach: 65}
+    - {id: evt-feria-gba-sur, label_es: "Stand en una universidad de GBA Sur", zone: GBA Sur, cost_usd: 300, reach: 80}
+    - {id: evt-feria-gba-oeste, label_es: "Stand en una universidad de GBA Oeste", zone: GBA Oeste, cost_usd: 300, reach: 80}
+    - {id: evt-feria-la-plata, label_es: "Charla en una facultad de La Plata", zone: La Plata, cost_usd: 150, reach: 10}
+    - {id: evt-feria-cordoba, label_es: "Feria universitaria en Córdoba", zone: Córdoba, cost_usd: 250, reach: 35}
+    - {id: evt-feria-rosario, label_es: "Feria universitaria en Rosario", zone: Rosario, cost_usd: 200, reach: 25}
+    - {id: evt-feria-mendoza, label_es: "Charla en una universidad de Mendoza", zone: Mendoza, cost_usd: 150, reach: 18}

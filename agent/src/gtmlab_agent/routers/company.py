@@ -3,6 +3,7 @@ workspace. No LLM, never blocked by the kill switch (001 design §4.4)."""
 
 import asyncio
 import dataclasses
+import functools
 import json
 import uuid
 from pathlib import Path
@@ -17,6 +18,8 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.engine import channels
+from gtmlab_agent.engine import config as market_config
 
 router = APIRouter()
 
@@ -416,3 +419,53 @@ async def reload(ctx: Organizer, request: Request) -> dict[str, list[str]]:
     game, changed = await cases.load_library(app.state.pool, Path(app.state.settings.cases_path))
     app.state.game = dataclasses.replace(game, schedule_default=app.state.game.schedule_default)
     return {"changed": changed}
+
+
+# ---- channels catalogue (spec 003 FR-17, design §2.4, §4) ----
+
+TeamOrStaff = Annotated[Ctx, require("team", "juror", "mentor", "organizer")]
+
+
+@functools.lru_cache(maxsize=4)
+def _channel_catalogue(market_path: str) -> dict[str, Any]:
+    """`GET /channels` body from config/market.yaml. Pure config, so built once per path."""
+    path = Path(market_path)
+    market = market_config.load(path)
+    cfg = channels.load(path, market)
+    labels = {i.id: i.label_es for i in market.interests}
+    return {
+        "ads": [
+            {"id": a.id, "label_es": a.label_es, "cpc_usd": a.cpc_usd, "ctr": a.ctr}
+            for a in cfg.ads
+        ],
+        "influencers": [
+            {
+                "id": i.id,
+                "name": i.name,
+                "interest": i.interest,
+                "interest_label_es": labels[i.interest],
+                "followers": i.followers,
+                "tier": i.tier,
+                "zones": list(i.zones) if i.zones is not None else None,
+                "cost_usd": cfg.influencer_cost(i),
+                "est_reach": cfg.influencer_reach(i),
+            }
+            for i in cfg.influencers
+        ],
+        "events": [
+            {
+                "id": e.id,
+                "label_es": e.label_es,
+                "zone": e.zone,
+                "cost_usd": e.cost_usd,
+                "reach": e.reach,
+            }
+            for e in cfg.events
+        ],
+    }
+
+
+@router.get("/channels")
+async def list_channels(ctx: TeamOrStaff, request: Request) -> dict[str, Any]:
+    """What a launch budget can buy: ads, fictitious influencers, university events."""
+    return await asyncio.to_thread(_channel_catalogue, request.app.state.settings.market_path)

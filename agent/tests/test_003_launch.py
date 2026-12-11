@@ -141,7 +141,7 @@ def test_003_fr17_buyers_conversion_and_money(run, channel_cfg):
     assert t["revenue_usd"] == r.revenue_usd == round(t["buyers"] * 8.0, 2)
     assert t["ltv_usd"] == 96.0
     assert t["ltv_cac"] == round(96.0 / t["cac"], 2)
-    assert t["clicks"] == 1000 + 500  # floor(400 / 0.40) + floor(150 / 0.30)
+    assert t["clicks"] == len(r.reach.clicked)  # unique personas who clicked
     # buyers and reach add up across zones and channels
     assert sum(z["buyers"] for z in t["by_zone"]) == t["buyers"]
     assert sum(z["reached"] for z in t["by_zone"]) == t["reach"]
@@ -234,8 +234,87 @@ def test_003_fr17_reasons_count_reached_non_buyers(run, personas, affinity_cfg):
         if a.score < affinity_cfg.buy_threshold:
             for reason in a.reasons:
                 expected[reason.code] = expected.get(reason.code, 0) + 1
-    got = {x["code"]: x["count"] for x in r.traction["reasons"] if x["code"] != "not_reached"}
+    funnel = {"not_reached", "no_click"}
+    got = {x["code"]: x["count"] for x in r.traction["reasons"] if x["code"] not in funnel}
     assert got == expected
+
+
+def test_003_nfr04_no_click_counts_reached_who_would_have_bought(run, personas, affinity_cfg):
+    r = run()
+    cf = form()
+    by_id = {p.id: p for p in personas}
+    buyers = set(r.buyer_ids)
+    expected = sum(
+        pid not in buyers and affinity(by_id[pid], cf, cfg=affinity_cfg).score >= 70
+        for pid in r.reach.reached
+    )
+    counts = {x["code"]: x["count"] for x in r.traction["reasons"]}
+    assert counts["no_click"] == expected > 0
+    label = next(x["label_es"] for x in r.traction["reasons"] if x["code"] == "no_click")
+    assert label == "Lo vio pero no hizo clic"
+
+
+# ---- two-step funnel (NFR-04) ----
+
+
+def test_003_nfr04_funnel_invariants(run, personas, affinity_cfg):
+    r = run()
+    t = r.traction
+    paid = set(r.reach.reached)
+    clicked = set(r.reach.clicked)
+    assert clicked <= paid
+    assert t["clicks"] <= t["reach"]
+    assert t["buyers"] <= t["clicks"] + t["referrals"]["buyers"]
+    paid_buyers = [b for b in r.buyer_ids if b in paid]
+    assert set(paid_buyers) <= clicked  # nobody buys from an ad they didn't click
+    by_id = {p.id: p for p in personas}
+    cf = form()
+    assert all(affinity(by_id[b], cf, cfg=affinity_cfg).score >= 70 for b in r.buyer_ids)
+    # the purchase rule for those who clicked stays affinity >= 70 (roadmap C3)
+    for pid in clicked:
+        bought = pid in set(r.buyer_ids)
+        assert bought == (affinity(by_id[pid], cf, cfg=affinity_cfg).score >= 70)
+    for c in r.reach.channels:
+        assert set(c.clicked) <= set(c.reached)
+
+
+def test_003_nfr04_fixture_idea_converts_in_low_single_digits(run):
+    t = run().traction
+    assert 0.5 <= t["conversion"] <= 6.0  # buyers / reach, %
+    assert 5 <= t["cac"] <= 60  # USD, Argentine B2C
+    assert t["reach"] < 2_000  # USD 1,023 doesn't come near exhausting the 10,000 personas
+
+
+def test_003_nfr04_icp_matched_channels_beat_untargeted_spend(run):
+    zones = frozenset({"CABA", "GBA Norte", "GBA Sur", "GBA Oeste"})
+    matched = ch.Budget(
+        instagram_usd=400,
+        influencers=(ch.InfluencerBuy("inf-ingles-sin-vueltas"),),
+        events=(ch.EventBuy("evt-feria-caba"),),
+    )
+    off_target = ch.Budget(
+        instagram_usd=400,
+        influencers=(ch.InfluencerBuy("inf-partida-larga"),),  # gaming, not languages
+        events=(ch.EventBuy("evt-feria-cordoba"),),  # a zone the team doesn't sell in
+    )
+    good = run(form(zones=zones), matched).traction
+    bad = run(form(zones=zones), off_target).traction
+    assert good["buyers"] > bad["buyers"]
+    assert good["cac"] < bad["cac"]
+
+
+def test_003_nfr04_overpricing_for_the_nse_hurts(run):
+    cheap = run(form(price_usd=8.0)).traction
+    dear = run(form(price_usd=45.0)).traction
+    assert dear["buyers"] < cheap["buyers"] * 0.7
+    assert dear["cac"] > cheap["cac"]
+    assert dear["conversion"] < cheap["conversion"]
+
+
+def test_003_nfr04_b2b_canvas_sells_to_nobody(run):
+    t = run(form(market="b2b")).traction
+    assert t["reach"] > 0 and t["buyers"] == 0
+    assert t["reasons"][0]["code"] in {"low_affinity", "not_reached"}
 
 
 def test_003_fr17_pmf_is_share_of_buyers_from_85(run, personas, affinity_cfg):

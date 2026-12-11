@@ -139,19 +139,38 @@ affinity:
     mid: {innovator: 4, early_adopter: 3, early_majority: 0, late_majority: -3, laggard: -6}
     low: {}
   nse_mismatch: -8  # the product targets NSE levels and the persona is outside them
+  b2b: -45  # the classifier says the canvas sells to companies: consumers don't buy it
   buy_threshold: 70  # roadmap C3
   referral_threshold: 90
 # Spec 003 design §2.4 (FR-17): what a launch budget can buy. Parsed by engine/channels.py.
 # Rates follow the calibration table in docs/propuesta-gtm-lab.md (Meta CPC fixed in USD,
 # CTR 1.5–2.2 %, influencers USD 10–20 per 1,000 followers, HypeAuditor reach by tier).
 channel_buys:
-  # Ads: clicks = floor(budget / cpc_usd); impressions = clicks / ctr (reported only).
+  # Two-step funnel (propuesta § calibración, NFR-04): the channel decides who sees and who
+  # clicks; affinity decides who of the clickers buys (>= buy_threshold).
+  # Scale: one persona stands for K = people_per_persona real people. Census K would be ~1,300
+  # (≈13 M adults 18–70 in the eight zones / 10,000), but then USD 1,000 of ads buys ~2 persona
+  # clicks and the game has nothing to read. K = 40 is a game scale chosen so a buying persona
+  # ≈ one real buyer: clicks_real / K × (share of targeted clickers who pass affinity, ~0.65)
+  # ≈ clicks_real × 1.6 % (post-click conversion, propuesta). 10,000 personas ≈ 400,000
+  # in-market people, so a USD 10,000 night can't exhaust the market.
+  funnel:
+    people_per_persona: 40
+    ad_frequency: 2.5           # impressions per reached person (Meta campaigns: ~2–3)
+    influencer_click_rate: 0.06  # of an influencer's reach (already engaged followers), who click
+    event_engage_rate: 0.15     # of an event's reach, who stop at the stand and try it
+    interest_click_weight: 3    # someone with the product's interest is 3× as likely to click
+
+  # Ads: clicks_real = budget / cpc_usd; impressions = clicks_real / ctr (reported);
+  # reached = impressions / (ad_frequency × K) personas, targeted first (interest + age),
+  # capped by the channel's users in the served zones; clicked = reached × ctr × ad_frequency.
   # uses_channel: the market channel (above) a persona must use to be reached.
   ads:
     - {id: instagram, label_es: "Anuncios en Instagram", cpc_usd: 0.40, ctr: 0.018, uses_channel: instagram}
     - {id: tiktok, label_es: "Anuncios en TikTok", cpc_usd: 0.30, ctr: 0.015, uses_channel: tiktok}
 
-  # Influencer cost = followers / 1000 × cost_per_k_usd; reach = followers × reach_rate[tier].
+  # Influencer cost = followers / 1000 × cost_per_k_usd; reach = followers × reach_rate[tier]
+  # personas with the interest (engagement rate, HypeAuditor); clicked = reach × click rate.
   # Tiers: nano 1,000–9,999 followers, micro 10,000–50,000.
   influencer_rates:
     cost_per_k_usd: 15

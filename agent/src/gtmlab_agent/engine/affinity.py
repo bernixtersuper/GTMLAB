@@ -4,9 +4,12 @@ Pure and deterministic (NFR-02, ADR-0001): no I/O, no randomness, no LLM. The sc
 config points (`affinity:` in config/market.yaml) clamped to 0–100:
 
     base + interest + age fit + price vs effective budget + adopter × innovation + NSE targeting
+    + B2B
 
 Every component that pulls the score down adds a `Reason`, except NSE targeting, which is a small
-nudge with no reason code of its own. Zone is not part of the score: a persona outside the
+nudge with no reason code of its own. B2B (the classifier says the canvas sells to companies) is
+a large penalty with the `low_affinity` reason: a consumer doesn't buy a product made for a
+company (consigna, BR-07). Zone is not part of the score: a persona outside the
 canvas zones is never reached (`reachable`), whatever its affinity.
 """
 
@@ -98,6 +101,7 @@ class AffinityConfig:
     # innovation level -> adopter id -> points; an adopter not listed scores 0
     innovation: dict[str, dict[str, float]] = field(default_factory=_default_innovation)
     nse_mismatch: float = -8  # cf.nse non-empty and the persona's NSE not in it
+    b2b: float = -45  # cf.market == "b2b": personas are consumers (NFR-04 calibration)
     buy_threshold: float = BUY_THRESHOLD
     referral_threshold: float = REFERRAL_THRESHOLD
 
@@ -109,6 +113,7 @@ _KEYS = {
     "price_curve",
     "innovation",
     "nse_mismatch",
+    "b2b",
     "buy_threshold",
     "referral_threshold",
 }
@@ -187,6 +192,7 @@ def parse_affinity_config(doc: Mapping[str, Any]) -> AffinityConfig:
         price_curve=curve,
         innovation=innovation,
         nse_mismatch=pick(raw, "nse_mismatch", d.nse_mismatch, "nse_mismatch"),
+        b2b=pick(raw, "b2b", d.b2b, "b2b"),
         buy_threshold=pick(raw, "buy_threshold", d.buy_threshold, "buy_threshold"),
         referral_threshold=pick(
             raw, "referral_threshold", d.referral_threshold, "referral_threshold"
@@ -259,6 +265,11 @@ def affinity(
 
     if cf.nse and persona.nse not in cf.nse:
         score += cfg.nse_mismatch
+
+    if cf.market == "b2b" and cfg.b2b < 0:
+        score += cfg.b2b
+        if REASONS["low_affinity"] not in reasons:
+            reasons.append(REASONS["low_affinity"])
 
     return Affinity(score=round(min(100.0, max(0.0, score)), 2), reasons=tuple(reasons))
 

@@ -134,20 +134,31 @@ def test_003_fr17_different_launch_selects_differently(personas, cfg):
     one = by_id(run(personas, form(), budget, cfg, launch_no=1), "instagram").reached
     two = by_id(run(personas, form(), budget, cfg, launch_no=2), "instagram").reached
     other_team = by_id(run(personas, form(), budget, cfg, team_id="team-b"), "instagram").reached
-    assert len(one) == len(two) == 100
+    assert len(one) == len(two) == cfg.ad_reach(cfg.ads[0], 40) > 0
     assert set(one) != set(two)
     assert set(one) != set(other_team)
 
 
-def test_003_fr17_ads_clicks_math(personas, cfg):
-    r = run(personas, form(), ch.Budget(instagram_usd=1.2, tiktok_usd=10), cfg)
+def test_003_nfr04_config_funnel_scale(cfg):
+    f = cfg.funnel
+    assert f.people_per_persona == 40
+    assert f.ad_frequency == 2.5
+    assert (f.influencer_click_rate, f.event_engage_rate) == (0.06, 0.15)
+    assert f.interest_click_weight == 3
+
+
+def test_003_nfr04_ads_funnel_math(personas, cfg):
+    """Budget → real clicks and impressions → reached personas (÷ frequency × K) → clickers."""
+    r = run(personas, form(), ch.Budget(instagram_usd=1.2, tiktok_usd=300), cfg)
     ig, tt = by_id(r, "instagram"), by_id(r, "tiktok")
-    assert ig.clicks == 3  # 1.2 / 0.40, no float floor surprise
-    assert tt.clicks == 33  # floor(10 / 0.30)
-    assert ig.impressions == round(3 / 0.018)
-    assert tt.impressions == round(33 / 0.015)
-    assert (ig.spend_usd, tt.spend_usd) == (1.2, 10)
-    assert len(ig.reached) == 3 and len(tt.reached) == 33
+    k = cfg.funnel.people_per_persona * cfg.funnel.ad_frequency
+    assert ig.impressions == round(3 / 0.018)  # 1.2 / 0.40 = 3 real clicks, no float surprise
+    assert tt.impressions == round(1000 / 0.015)  # 300 / 0.30 = 1000 real clicks
+    assert len(ig.reached) == round(3 / 0.018 / k) == 2
+    assert len(tt.reached) == round(1000 / 0.015 / k) == 667
+    assert tt.clicks == round(667 * 0.015 * cfg.funnel.ad_frequency) == 25
+    assert set(tt.clicked) <= set(tt.reached)
+    assert (ig.spend_usd, tt.spend_usd) == (1.2, 300)
     assert ig.kind == tt.kind == "ads"
     assert ig.label_es == "Anuncios en Instagram"
 
@@ -177,7 +188,7 @@ def test_003_fr17_ads_fill_with_untargeted_when_targeted_run_out(cfg):
     ]
     cf = form(zones=frozenset({"CABA"}))
     ig = by_id(run(people, cf, ch.Budget(instagram_usd=4), cfg), "instagram")
-    assert ig.clicks == 10
+    assert cfg.ad_reach(cfg.ads[0], 4) > 3  # the budget could reach more than the pool
     assert ig.reached[0] == "p1"
     assert set(ig.reached) == {"p1", "p2", "p3"}
 
@@ -201,6 +212,61 @@ def test_003_fr17_ads_only_reach_served_zones(personas, cfg):
     assert {index[pid].zone for pid in by_id(r, "instagram").reached} == {"Rosario"}
 
 
+def test_003_nfr04_ad_reach_capped_by_eligible_pool_and_warns(personas, cfg):
+    cf = form(zones=frozenset({"Rosario"}))
+    pool = {x.id for x in personas if x.zone == "Rosario" and "instagram" in x.channels}
+    r = run(personas, cf, ch.Budget(instagram_usd=9_000), cfg)
+    ig = by_id(r, "instagram")
+    assert cfg.ad_reach(cfg.ads[0], 9_000) > len(pool)
+    assert set(ig.reached) == pool  # capped: everyone in the pool, nobody outside it
+    assert ig.clicks == round(len(pool) * 0.018 * cfg.funnel.ad_frequency)
+    assert any("alcanzaba" in w for w in r.warnings)
+
+
+def test_003_nfr04_clickers_are_reached_deterministic_and_lean_to_interest(personas, cfg):
+    cf = form(zones=frozenset({"CABA", "GBA Norte"}))
+    budget = ch.Budget(instagram_usd=3_000)  # more than the targeted pool: untargeted fill
+    a, b = run(personas, cf, budget, cfg), run(personas, cf, budget, cfg)
+    ig = by_id(a, "instagram")
+    assert ig.clicked == by_id(b, "instagram").clicked and ig.clicks > 0
+    assert set(ig.clicked) <= set(ig.reached)
+    index = {x.id: x for x in personas}
+
+    def share(ids):
+        return sum(bool(index[i].interests & cf.interests) for i in ids) / len(ids)
+
+    assert share(ig.reached) < 1  # the fill is there
+    assert share(ig.clicked) > share(ig.reached)  # interest_click_weight
+    assert a.clicked == tuple(a.first_click) and set(a.clicked) <= set(a.reached)
+
+
+def test_003_nfr04_event_engagement_share(personas, cfg):
+    c = by_id(
+        run(personas, form(), ch.Budget(events=[ch.EventBuy("evt-feria-caba")]), cfg),
+        "evt-feria-caba",
+    )
+    assert c.clicks == round(60 * cfg.funnel.event_engage_rate) == 9
+    assert set(c.clicked) <= set(c.reached)
+
+
+@pytest.mark.parametrize(
+    "funnel",
+    [
+        {"people_per_persona": 0},
+        {"ad_frequency": 0.5},
+        {"influencer_click_rate": 1.5},
+        {"interest_click_weight": 0.5},
+        {"nope": 1},
+    ],
+)
+def test_003_nfr04_config_rejects_bad_funnel(market, funnel):
+    import yaml
+
+    doc = yaml.safe_load(MARKET.read_text(encoding="utf-8"))["channel_buys"]
+    with pytest.raises(ch.ChannelConfigError):
+        ch.parse({**doc, "funnel": funnel}, market)
+
+
 # ---- influencers ----
 
 
@@ -212,8 +278,9 @@ def test_003_fr17_influencer_reach_from_interest_and_zones(personas, cfg):
     index = {x.id: x for x in personas}
     assert c.kind == "influencer" and c.shared_with == "team-b"
     assert c.spend_usd == pytest.approx(24_000 / 1000 * 15)
-    assert c.clicks is None
     assert len(c.reached) == round(24_000 * 0.005)
+    assert c.clicks == round(len(c.reached) * cfg.funnel.influencer_click_rate)
+    assert set(c.clicked) <= set(c.reached)
     for pid in c.reached:
         assert "programacion" in index[pid].interests
         assert index[pid].zone in {"CABA", "GBA Norte", "Córdoba"}  # her zones ∩ the team's

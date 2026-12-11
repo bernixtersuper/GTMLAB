@@ -3,9 +3,11 @@ FR-17, NFR-02, NFR-03; roadmap C3, C4).
 
 Pure and deterministic: no I/O, no randomness, no LLM (ADR-0001). The steps:
 
-1. `channels.reach` picks who each buy in the budget reaches (paid reach).
-2. A reached persona buys if `reachable` and `buys(affinity)`.
-3. Referral round: in first-touch order, every paid buyer that `refers` names up to 2 personas
+1. `channels.reach` picks who each buy in the budget reaches (sees it) and, of those, who
+   clicks (two-step funnel, NFR-04): the channel decides who sees and who clicks.
+2. A persona who clicked buys if `reachable` and `buys(affinity)`. Reached but not clicked
+   never buys; the traction sheet counts them under `no_click` when affinity would have said yes.
+3. Referral round: in first-click order, every paid buyer that `refers` names up to 2 personas
    in the same zone who share one of the referrer's interests and nobody reached yet, ranked by
    `hash01(team_id, launch_no, 'ref', referrer id, persona id)`. A referred persona buys if
    `buys(affinity)`. Referred personas don't refer again (one round).
@@ -36,6 +38,7 @@ __all__ = [
     "ENGINE_VERSION",
     "LTV_MONTHS",
     "NOT_REACHED",
+    "NO_CLICK",
     "PMF_THRESHOLD",
     "REFERRALS_PER_BUYER",
     "WORD_OF_MOUTH_LABEL",
@@ -46,13 +49,14 @@ __all__ = [
     "run_launch",
 ]
 
-ENGINE_VERSION = "003-launch-1"  # bump when a change to the engine can change a traction sheet
+ENGINE_VERSION = "003-launch-2"  # bump when a change to the engine can change a traction sheet
 LTV_MONTHS = 12  # propuesta: LTV = price × 12, no churn
 PMF_THRESHOLD = 85  # Sean Ellis proxy: share of buyers who'd be "very disappointed" without it
 REFERRALS_PER_BUYER = 2  # roadmap C3
 WORD_OF_MOUTH_LABEL = "Boca a boca"
 NOT_REACHED = Reason("not_reached", "No se enteró por ningún canal")
-_REASON_ORDER = {code: i for i, code in enumerate([*REASONS, NOT_REACHED.code])}
+NO_CLICK = Reason("no_click", "Lo vio pero no hizo clic")
+_REASON_ORDER = {code: i for i, code in enumerate([*REASONS, NO_CLICK.code, NOT_REACHED.code])}
 
 # cash_entry.category (migration 006) per channel kind
 SPEND_CATEGORY: dict[ChannelKind, str] = {
@@ -164,7 +168,7 @@ def run_launch(
     def bought(p: Persona) -> bool:
         return reachable(p, cf) and buys(score(p).score, affinity_cfg)
 
-    paid_buyers = [pid for pid in paid.reached if bought(by_id[pid])]
+    paid_buyers = [pid for pid in paid.clicked if bought(by_id[pid])]
 
     # ---- referral round ----
     reached: set[str] = set(paid.reached)
@@ -232,7 +236,7 @@ def run_launch(
 
     channel_buyers: dict[str, int] = defaultdict(int)
     for pid in paid_buyers:
-        channel_buyers[paid.first_touch[pid]] += 1
+        channel_buyers[paid.first_click[pid]] += 1
     by_channel: list[dict[str, Any]] = [
         {
             "channel": c.label_es,
@@ -256,8 +260,13 @@ def run_launch(
 
     counts: dict[str, int] = defaultdict(int)
     for pid in all_reached:
-        if pid not in buyer_set:
-            for r in score(by_id[pid]).reasons:
+        if pid in buyer_set:
+            continue
+        a = score(by_id[pid])
+        if buys(a.score, affinity_cfg):  # would have bought: the channel lost them
+            counts[NO_CLICK.code] += 1
+        else:
+            for r in a.reasons:
                 counts[r.code] += 1
     not_reached = sum(
         p.id not in reached
@@ -268,7 +277,11 @@ def run_launch(
     )
     if not_reached:
         counts[NOT_REACHED.code] = not_reached
-    labels = {**{c: r.label_es for c, r in REASONS.items()}, NOT_REACHED.code: NOT_REACHED.label_es}
+    labels = {
+        **{c: r.label_es for c, r in REASONS.items()},
+        NO_CLICK.code: NO_CLICK.label_es,
+        NOT_REACHED.code: NOT_REACHED.label_es,
+    }
     reasons = [
         {"code": code, "label_es": labels.get(code, code), "count": n}
         for code, n in sorted(counts.items(), key=lambda kv: (-kv[1], _REASON_ORDER.get(kv[0], 99)))
@@ -282,7 +295,7 @@ def run_launch(
 
     traction: dict[str, Any] = {
         "reach": n_reach,
-        "clicks": sum(c.clicks or 0 for c in paid.channels),
+        "clicks": len(paid.clicked),  # unique personas who clicked (any paid channel)
         "buyers": n_buyers,
         "conversion": _pct(n_buyers, n_reach),
         "cac": cac,

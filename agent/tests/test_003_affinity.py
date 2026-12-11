@@ -343,3 +343,13 @@ def test_003_fr17_reasons_counted(acfg):
     ]
     assert count_reasons(results) == {"low_affinity": 2, "late_adopter": 1, "price_vs_income": 1}
     assert list(count_reasons(results)) == ["low_affinity", "late_adopter", "price_vs_income"]
+
+
+def test_003_nfr04_b2b_canvas_scores_below_the_buy_threshold(acfg):
+    b2c = affinity(_persona(adopter="innovator"), _cf(), cfg=acfg)
+    b2b = affinity(_persona(adopter="innovator"), _cf(market="b2b"), cfg=acfg)
+    assert acfg.b2b == -45
+    assert buys(b2c.score) and not buys(b2b.score)
+    assert "low_affinity" in _codes(b2b)
+    unclear = affinity(_persona(adopter="innovator"), _cf(market="unclear"), cfg=acfg)
+    assert unclear.score == b2c.score  # only a clear B2B call is penalised

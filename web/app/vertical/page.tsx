@@ -10,9 +10,23 @@ import { NamedIcon, VerticalCard } from "@/components/vertical-card";
 import { ApiError, api, post, setSession } from "@/lib/api";
 import { useRequireRole } from "@/lib/session";
 import type { Vertical, VerticalChoice } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /** How long the chosen card shows before the Lab opens: the 300 ms pulse plus a short hold. */
 const UNLOCK_HOLD_MS = 450;
+
+/** Spec 003 BR-07, FR-01: the B2C rule, stated before the team commits to an idea. */
+function B2CNote({ className }: { className?: string }) {
+  return (
+    <p className={cn("flex items-start gap-3 rounded-xl border bg-surface-2 px-4 py-3", className)}>
+      <span className="num mt-px shrink-0 rounded-md border px-1.5 text-sm font-semibold text-foreground">B2C</span>
+      <span className="text-foreground/90">
+        <strong className="font-semibold text-foreground">Tu idea tiene que ser B2C:</strong> le vendés a personas, no a
+        empresas. El simulador solo mide consumidores finales, así que una idea B2B no va a tener con qué medirse.
+      </span>
+    </p>
+  );
+}
 
 /**
  * 004 FR-02: the first screen a team sees. Three cards, one choice, for the whole night.
@@ -108,6 +122,7 @@ export default function VerticalPicker() {
             Tu startup compite en una de estas tres verticales. Charlalo con tu equipo antes de tocar: la elección es para
             toda la noche.
           </p>
+          <B2CNote className="mt-5" />
         </div>
 
         {error && !pick && <p className="mt-6 text-danger" role="alert">{error}</p>}
@@ -168,6 +183,7 @@ export default function VerticalPicker() {
               Es para toda la noche, no se puede cambiar. Si después hace falta, solo la organización puede moverla.
             </DialogDescription>
           </DialogHeader>
+          <B2CNote />
           {error && <p className="text-danger">{error}</p>}
           <DialogFooter className="-mx-6 -mb-6 bg-transparent px-6 pb-6">
             <Button variant="outline" size="lg" onClick={() => setPick(null)} disabled={busy}>

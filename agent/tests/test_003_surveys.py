@@ -482,3 +482,30 @@ def test_003_fr13_http_cost_is_charged_to_cash_when_configured(c):
     assert free.status_code == 201
     entries = c.get("/cash", headers=h).json()["entries"]
     assert len([e for e in entries if e["category"] == "interviews"]) == 1
+
+
+def test_003_fr13_http_options_list_interests_and_cap_used_in_the_window(c, team_a, cfg):
+    c.app.state.clock = lambda: ba(19, "05:00")  # after the last close: a window of its own
+    try:
+        before = c.get("/surveys/options", headers=team_a)
+        assert before.status_code == 200, before.text
+        body = before.json()
+        assert body["kinds"] == ["interest", "behaviour", "hypothetical", "attribute"]
+        assert {i["id"] for i in body["interests"]} == {i.id for i in cfg.interests}
+        assert all(set(i) == {"id", "label_es", "vertical"} for i in body["interests"])
+        assert body["sample_size"] == 100 and body["cap_per_window"] == 3
+        assert body["used"] == 0 and body["launch_window"] == len(cfg_closes(c)) + 1
+        q = "¿Leíste un libro este mes?"
+        assert ask(c, team_a, "interest", "lectura", q).status_code == 201
+        assert ask(c, team_a, "interest", "lectura", q).status_code == 200
+        assert ask(c, team_a, "attribute", "zurdera", "¿Sos zurdo o zurda?").json()["gap"] is True
+        after = c.get("/surveys/options", headers=team_a).json()
+        assert after["used"] == 1  # repeats and gaps don't use up the window
+    finally:
+        c.app.state.clock = lambda: ba(18, "21:00")
+    assert c.get("/surveys/options", headers=auth(c, "JURY01")).status_code == 403
+
+
+def cfg_closes(c) -> list[str]:
+    items = c.get("/schedule", headers=auth(c, "AAA111")).json()["items"]
+    return [i["id"] for i in items if i["kind"] == "launch_close"]

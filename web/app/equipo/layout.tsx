@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, LogOut, Trophy, X } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,6 +19,9 @@ const TABS = [
   { href: "/equipo/lab", label: "Lab" },
   { href: "/equipo/casos", label: "Casos" },
   { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales"] },
+  // spec 003 team tabs
+  { href: "/equipo/encuestas", label: "Encuestas" },
+  { href: "/equipo/social", label: "Social" },
   { href: "/equipo/caja", label: "Caja" },
   { href: "/equipo/decisiones", label: "Decisiones" },
   { href: "/equipo/logros", label: "Logros" },
@@ -193,6 +196,12 @@ function EventBar() {
               {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "—"}
             </span>
           </Link>
+          {/* spec 003 FR-07: the consigna, one tap away from every tab */}
+          <Button variant="ghost" size="icon" className="shrink-0" asChild>
+            <Link href="/equipo/consigna" aria-label="Cómo se juega" title="Cómo se juega">
+              <CircleHelp />
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"

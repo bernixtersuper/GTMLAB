@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AchievementsView } from "./achievements";
 import { Markdown } from "./markdown";
+import { TeamPosts } from "./team-posts";
 
 export type PanelTab = "resumen" | "logros" | "equipo";
 
@@ -173,6 +174,8 @@ function TeamTab({
           </div>
         )}
       </section>
+
+      <TeamPosts teamId={team.id} vertical={vertical} />
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">

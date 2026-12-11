@@ -242,3 +242,69 @@ export type AchievementTree = {
   specialization: string | null;
   unlocked_count: number;
 };
+
+
+
+// ---- spec 003 (design §4) ----
+
+/** `GET /consigna` (FR-07): the apertura script, requirements §6. `text_md` is light markdown. */
+export type Consigna = { title_es: string; items: { n: number; text_md: string }[] };
+
+
+export type SurveyKind = "interest" | "behaviour" | "hypothetical" | "attribute";
+
+/** One segment of a survey breakdown: sampled personas in it and how many said yes. */
+export type SurveyBucket = { id: string; n: number; yes: number };
+
+/** `GET /surveys` item and `POST /surveys` response (FR-13, design §2.7). */
+export type Survey = {
+  id: number;
+  team_id: string;
+  launch_window: number;
+  question_kind: SurveyKind;
+  target: string | null;
+  wording: string;
+  created_at: string;
+  sample_size: number;
+  yes: number;
+  share: number;
+  by_zone: SurveyBucket[];
+  by_age: SurveyBucket[];
+  by_nse: SurveyBucket[];
+  /** The market doesn't have the data point yet (BR-09): nobody says yes, staff research it. */
+  gap: boolean;
+  /** Only on `POST`: the team already asked this, so it got the stored answer. */
+  repeated?: boolean;
+};
+
+/** `GET /surveys/options`: what the composer needs (OQ-08). */
+export type SurveyOptions = {
+  kinds: SurveyKind[];
+  interests: { id: string; label_es: string; vertical: string }[];
+  sample_size: number;
+  cost_usd: number;
+  cap_per_window: number;
+  launch_window: number;
+  used: number;
+};
+
+
+export type PostKind = "reel" | "video" | "post";
+
+/** `GET /stickers` (FR-09): fixed set from config/social.yaml. */
+export type Sticker = { id: string; label_es: string; emoji: string };
+
+/** `GET /feed` and `GET /jury/teams/{id}/posts` item (FR-08, FR-09, BR-10: public on purpose). */
+export type FeedPost = {
+  id: string;
+  /** `vertical` may come as the vertical object, its id, or null until the backend fills it. */
+  team: { id: string; name: string; vertical: Vertical | string | null };
+  kind: PostKind;
+  url: string;
+  caption: string;
+  created_at: string;
+  /** Count per sticker id, every configured sticker present. */
+  reactions: Record<string, number>;
+  /** Stickers the viewer's team dropped on this post. */
+  mine: string[];
+};

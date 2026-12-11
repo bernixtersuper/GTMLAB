@@ -19,6 +19,7 @@ from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.engine.affinity import AffinityConfig, load_affinity_config
 from gtmlab_agent.engine.attributes import active_at
 from gtmlab_agent.engine.survey import (
+    KINDS,
     AnswerCtx,
     SurveyConfig,
     SurveyError,
@@ -206,6 +207,38 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
                     f" USD {e.needed:,.0f}.",
                 ) from e
     return _public(row) | {"repeated": False}
+
+
+@router.get("/surveys/options")
+async def options(ctx: TeamCtx, request: Request) -> dict[str, Any]:
+    """What the composer needs: the closed interest list (targets for interest, behaviour and
+    hypothetical questions), sample size, cost, and the cap used in the current window (OQ-08)."""
+    app = request.app
+    assert ctx.team_id
+    market = await asyncio.to_thread(market_cfg, request)
+    scfg = await asyncio.to_thread(_survey_cfg, request)
+    async with scoped_tx(app.state.pool, ctx) as conn:
+        _, items = await schedule.current(conn, app.state.game.schedule_default)
+        closes = schedule.launch_closes(items) or sorted(app.state.game.launch_closes)
+        window = schedule.launch_window(closes, app.state.clock())
+        used = await (
+            await conn.execute(
+                "select count(*) as n from survey where team_id = %s and launch_window = %s"
+                " and not gap",
+                (ctx.team_id, window),
+            )
+        ).fetchone()
+    return {
+        "kinds": list(KINDS),
+        "interests": [
+            {"id": i.id, "label_es": i.label_es, "vertical": i.vertical} for i in market.interests
+        ],
+        "sample_size": scfg.sample_size,
+        "cost_usd": scfg.cost_usd,
+        "cap_per_window": scfg.cap_per_window,
+        "launch_window": window,
+        "used": used["n"] if used else 0,
+    }
 
 
 @router.get("/surveys")

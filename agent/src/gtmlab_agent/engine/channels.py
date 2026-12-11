@@ -1,15 +1,30 @@
-"""Channels: what a launch budget buys and who it reaches (spec 003 design §2.4, FR-17).
+"""Channels: what a launch budget buys, who it reaches and who clicks (spec 003 design §2.4,
+FR-17, NFR-04).
+
+Two-step funnel (propuesta § "Calibración con datos reales"): a channel decides who **sees** the
+product (`reached`) and, among them, who **clicks** (`clicked`); affinity then decides who of the
+clickers buys (`launch.py`). Every number is in `channel_buys` of config/market.yaml.
+
+- Ads buy real-world media: `clicks_real = budget / cpc`, `impressions_real = clicks_real / ctr`.
+  The market is a panel where one persona stands for `people_per_persona` (K) real people, and
+  each reached person sees the ad `ad_frequency` times, so
+  `reached = impressions_real / (ad_frequency × K)` personas (capped by the channel's users in
+  the served zones) and `clicked = reached × ctr × ad_frequency` (= `clicks_real / K`).
+- Influencers: `reached = followers × reach_rate[tier]` personas with the influencer's interest,
+  `clicked = reached × influencer_click_rate`.
+- University events: fixed `reach` personas aged 18–25 in the event zone,
+  `clicked = reached × event_engage_rate` (people who stop at the stand).
 
 Pure and deterministic. Every pick is a sort by `hash01(team_id, launch_no, channel id,
-persona id)`, so the same personas, form and budget always reach the same ids, in the same order.
-Spend is the list price of each buy; the 50 % alliance split (FR-16) is applied by the launch
-service, which gets `shared_with` passed through untouched.
+persona id)` (clickers: channel id + "/click"), so the same personas, form and budget always
+reach and click the same ids, in the same order. Spend is the list price of each buy; the 50 %
+alliance split (FR-16) is applied by the launch service, which gets `shared_with` passed through
+untouched.
 """
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from math import floor
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -27,6 +42,7 @@ __all__ = [
     "ChannelReach",
     "Event",
     "EventBuy",
+    "Funnel",
     "Influencer",
     "InfluencerBuy",
     "ReachResult",
@@ -79,12 +95,24 @@ class Event:
 
 
 @dataclass(frozen=True)
+class Funnel:
+    """Scale and click rates of the two-step funnel (module docstring)."""
+
+    people_per_persona: float = 40  # K: real people one persona stands for (ads only)
+    ad_frequency: float = 2.5  # impressions per reached person
+    influencer_click_rate: float = 0.06  # share of an influencer's reach that clicks
+    event_engage_rate: float = 0.15  # share of an event's reach that stops at the stand
+    interest_click_weight: float = 3  # odds of clicking, product interest vs none
+
+
+@dataclass(frozen=True)
 class ChannelConfig:
     ads: tuple[AdChannel, ...]
     influencers: tuple[Influencer, ...]
     events: tuple[Event, ...]
     cost_per_k_usd: float
     reach_rate: dict[str, float]  # tier -> share of followers reached
+    funnel: Funnel = field(default_factory=Funnel)
 
     def influencer_cost(self, i: Influencer) -> float:
         return round(i.followers / 1000 * self.cost_per_k_usd, 2)
@@ -92,6 +120,15 @@ class ChannelConfig:
     def influencer_reach(self, i: Influencer) -> int:
         """Reach before capping by the available audience."""
         return round(i.followers * self.reach_rate[i.tier])
+
+    def ad_reach(self, ad: AdChannel, usd: float) -> int:
+        """Personas an ad budget reaches before capping by the channel's users."""
+        impressions = _exact_div(usd, ad.cpc_usd) / ad.ctr
+        return round(impressions / (self.funnel.ad_frequency * self.funnel.people_per_persona))
+
+    def ad_impressions(self, ad: AdChannel, usd: float) -> int:
+        """Real-world impressions the budget buys (reported, not used to pick personas)."""
+        return round(_exact_div(usd, ad.cpc_usd) / ad.ctr)
 
 
 def parse(section: dict[str, Any], market: MarketConfig) -> ChannelConfig:
@@ -176,7 +213,33 @@ def _parse(doc: dict[str, Any], market: MarketConfig) -> ChannelConfig:
             raise ChannelConfigError(f"event {ev.id}: cost and reach must be >= 0")
         events.append(ev)
 
-    return ChannelConfig(tuple(ads), tuple(influencers), tuple(events), cost_per_k, reach_rate)
+    funnel = Funnel()
+    if "funnel" in doc:
+        raw = doc["funnel"]
+        if not isinstance(raw, dict) or set(raw) - set(Funnel.__dataclass_fields__):
+            raise ChannelConfigError(
+                f"{SECTION}.funnel: expected {sorted(Funnel.__dataclass_fields__)}"
+            )
+        funnel = Funnel(**{k: float(v) for k, v in raw.items()})
+        rates_ok = all(
+            0 < getattr(funnel, k) <= 1 for k in ("influencer_click_rate", "event_engage_rate")
+        )
+        if (
+            funnel.people_per_persona <= 0
+            or funnel.ad_frequency < 1
+            or funnel.interest_click_weight < 1
+            or not rates_ok
+        ):
+            raise ChannelConfigError(
+                f"{SECTION}.funnel: people_per_persona > 0, ad_frequency >= 1,"
+                " interest_click_weight >= 1, rates in (0, 1]"
+            )
+    if any(a.ctr * funnel.ad_frequency > 1 for a in ads):
+        raise ChannelConfigError(f"{SECTION}: ctr × ad_frequency must be <= 1")
+
+    return ChannelConfig(
+        tuple(ads), tuple(influencers), tuple(events), cost_per_k, reach_rate, funnel
+    )
 
 
 def load(path: Path, market: MarketConfig) -> ChannelConfig:
@@ -218,10 +281,14 @@ class ChannelReach:
     kind: ChannelKind
     label_es: str
     spend_usd: float  # list price, before any alliance split
-    reached: tuple[str, ...]  # persona ids, in pick order
-    clicks: int | None = None  # ads only
-    impressions: int | None = None  # ads only, reported
+    reached: tuple[str, ...]  # persona ids who saw it, in pick order
+    clicked: tuple[str, ...] = ()  # subset of `reached` who clicked / engaged, in click order
+    impressions: int | None = None  # ads only: real-world impressions bought, reported
     shared_with: str | None = None
+
+    @property
+    def clicks(self) -> int:
+        return len(self.clicked)
 
 
 @dataclass(frozen=True)
@@ -230,6 +297,8 @@ class ReachResult:
     reached: tuple[str, ...]  # union, in first-touch order
     first_touch: dict[str, str]  # persona id -> first channel id that reached them
     warnings: tuple[str, ...] = ()
+    clicked: tuple[str, ...] = ()  # union of every channel's clickers, in first-click order
+    first_click: dict[str, str] = field(default_factory=dict)  # persona id -> channel id
 
     @property
     def spend_usd(self) -> float:
@@ -245,9 +314,36 @@ def _ranked(
     return sorted(people, key=lambda p: (hash01(team_id, launch_no, channel_id, p.id), p.id))
 
 
-def _floor_div(amount: float, price: float) -> int:
-    """floor(amount / price) on the decimal values as written (1.2 / 0.4 is 3, not 2)."""
-    return floor(Decimal(str(amount)) / Decimal(str(price)))
+def _exact_div(amount: float, price: float) -> float:
+    """amount / price on the decimal values as written (1.2 / 0.4 is 3, not 2.9999…)."""
+    return float(Decimal(str(amount)) / Decimal(str(price)))
+
+
+def _clickers(
+    reached: Sequence[Persona],
+    rate: float,
+    cf: ClassifiedForm,
+    weight: float,
+    team_id: str,
+    launch_no: int,
+    channel_id: str,
+) -> tuple[str, ...]:
+    """`round(len(reached) × rate)` of the reached: who clicks.
+
+    Weighted sampling without replacement (Efraimidis–Spirakis, key `u ** (1 / w)`, largest
+    first) on `u = hash01(team, launch, channel/click, persona)`: a persona with one of the
+    product's interests is `weight` times as likely to click as one without. Deterministic.
+    """
+    n = round(len(reached) * rate)
+    if n <= 0:
+        return ()
+    key = f"{channel_id}/click"
+
+    def order(p: Persona) -> tuple[float, str]:
+        w = weight if p.interests & cf.interests else 1.0
+        return (-(hash01(team_id, launch_no, key, p.id) ** (1 / w)), p.id)
+
+    return tuple(p.id for p in sorted(reached, key=order)[:n])
 
 
 def reach(
@@ -284,24 +380,29 @@ def reach(
     def rank(people: Iterable[Persona], channel_id: str) -> list[Persona]:
         return _ranked(people, team_id, launch_no, channel_id)
 
+    def click(picked: Sequence[Persona], rate: float, channel_id: str) -> tuple[str, ...]:
+        w = cfg.funnel.interest_click_weight
+        return _clickers(picked, rate, cf, w, team_id, launch_no, channel_id)
+
     out: list[ChannelReach] = []
     warnings: list[str] = []
     if not cf.zones:
         warnings.append("No elegiste zonas de venta: ningún canal llega a nadie.")
 
+    fn = cfg.funnel
     for ad in cfg.ads:
         usd = budget.ad_usd(ad.id)
         if usd <= 0:
             continue
-        clicks = _floor_div(usd, ad.cpc_usd)
+        want = cfg.ad_reach(ad, usd)
         users = [p for p in served if ad.uses_channel in p.channels]
         targeted = [p for p in users if _targeted(p, cf)]
         rest = [p for p in users if not _targeted(p, cf)]
-        picked = (rank(targeted, ad.id) + rank(rest, ad.id))[:clicks]
-        if cf.zones and len(picked) < clicks:
+        picked = (rank(targeted, ad.id) + rank(rest, ad.id))[:want]
+        if cf.zones and len(picked) < want:
             warnings.append(
-                f"{ad.label_es}: pagaste {clicks} clics pero en tus zonas hay {len(picked)}"
-                " personas que usan el canal."
+                f"{ad.label_es}: tu presupuesto alcanzaba para {want} personas pero en tus zonas"
+                f" hay {len(picked)} que usan el canal."
             )
         out.append(
             ChannelReach(
@@ -310,8 +411,8 @@ def reach(
                 ad.label_es,
                 round(usd, 2),
                 tuple(p.id for p in picked),
-                clicks=clicks,
-                impressions=round(clicks / ad.ctr),
+                clicked=click(picked, ad.ctr * fn.ad_frequency, ad.id),
+                impressions=cfg.ad_impressions(ad, usd),
             )
         )
 
@@ -332,6 +433,7 @@ def reach(
                 inf.name,
                 cfg.influencer_cost(inf),
                 tuple(p.id for p in picked),
+                clicked=click(picked, fn.influencer_click_rate, inf.id),
                 shared_with=ib.shared_with,
             )
         )
@@ -357,15 +459,26 @@ def reach(
                 ev.label_es,
                 ev.cost_usd,
                 tuple(p.id for p in picked),
+                clicked=click(picked, fn.event_engage_rate, ev.id),
                 shared_with=eb.shared_with,
             )
         )
 
     first_touch: dict[str, str] = {}
+    first_click: dict[str, str] = {}
     for c in out:
         for pid in c.reached:
             first_touch.setdefault(pid, c.id)
-    return ReachResult(tuple(out), tuple(first_touch), first_touch, tuple(warnings))
+        for pid in c.clicked:
+            first_click.setdefault(pid, c.id)
+    return ReachResult(
+        tuple(out),
+        tuple(first_touch),
+        first_touch,
+        tuple(warnings),
+        clicked=tuple(first_click),
+        first_click=first_click,
+    )
 
 
 def _targeted(p: Persona, cf: ClassifiedForm) -> bool:

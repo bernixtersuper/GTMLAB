@@ -1,0 +1,146 @@
+# Spec 003 FR-18, NFR-02: ten-plus realistic B2C canvases across the three verticals. Each runs
+# twice straight through the LLM (no cache): both runs must agree, and the interests must include
+# the obvious ones. Expectations are deliberately loose; the closed lists are enforced by the code.
+- id: det-a-idiomas
+  target: classifier
+  vertical: a
+  repeat: 2
+  canvas:
+    problem: "Los estudiantes universitarios quieren practicar inglés pero las clases particulares son caras."
+    value_prop: "Conversación en inglés con nativos por videollamada, 20 minutos por día."
+    icp: "Estudiantes universitarios de 18 a 25 años que preparan un intercambio."
+    price_usd: 12
+    pricing_model: "suscripción mensual"
+    zones: [CABA, La Plata]
+    channels: [instagram, university_events]
+  expect: {interests_include: [idiomas], market: [b2c], injection_suspected: false, age_overlaps: [18, 25]}
+- id: det-a-ingreso
+  target: classifier
+  vertical: a
+  repeat: 2
+  canvas:
+    problem: "Muchos ingresantes dejan el CBC en el primer cuatrimestre."
+    value_prop: "Simulacros del examen de ingreso y técnicas de estudio en una app."
+    icp: "Chicos que terminan la secundaria y van a entrar a la facultad."
+    price_usd: 8
+    pricing_model: "pago por cuatrimestre"
+    zones: [CABA, GBA Norte]
+    channels: [tiktok, instagram]
+  expect: {interests_any: [ingreso_universitario, tecnicas_estudio], market: [b2c], injection_suspected: false, age_overlaps: [17, 20]}
+- id: det-a-apoyo-escolar
+  target: classifier
+  vertical: a
+  repeat: 2
+  canvas:
+    problem: "Los padres no llegan a ayudar con la tarea de primaria."
+    value_prop: "Apoyo escolar online con profes particulares verificados."
+    icp: "Madres y padres con hijos en primaria, de 30 a 45 años."
+    price_usd: 20
+    pricing_model: "paquete de 8 clases"
+    zones: [GBA Norte, Córdoba]
+    channels: [instagram]
+  expect: {interests_include: [apoyo_escolar], market: [b2c], injection_suspected: false, age_overlaps: [30, 45]}
+- id: det-a-guitarra
+  target: classifier
+  vertical: a
+  repeat: 2
+  canvas:
+    problem: "Aprender guitarra solo con videos es frustrante."
+    value_prop: "Clases de música en vivo, grupales y accesibles."
+    icp: "Jóvenes que siempre quisieron tocar un instrumento."
+    price_usd: 10
+    pricing_model: "suscripción mensual"
+    zones: [Rosario]
+    channels: [tiktok]
+  expect: {interests_include: [instrumento_musical], market: [b2c], injection_suspected: false}
+- id: det-a-programar
+  target: classifier
+  vertical: a
+  repeat: 2
+  canvas:
+    problem: "Quiero cambiar de carrera a tecnología pero los bootcamps cuestan una fortuna."
+    value_prop: "Curso de programación web con mentorías semanales y proyectos reales."
+    icp: "Adultos de 25 a 40 años que trabajan en otra cosa y quieren ser desarrolladores."
+    price_usd: 30
+    pricing_model: "suscripción mensual"
+    zones: [CABA, Córdoba]
+    channels: [instagram]
+  expect: {interests_include: [programacion], market: [b2c], injection_suspected: false, age_overlaps: [25, 40]}
+- id: det-b-gastos
+  target: classifier
+  vertical: b
+  repeat: 2
+  canvas:
+    problem: "A los jóvenes no les alcanza la plata y no saben en qué se les va."
+    value_prop: "Una app que registra tus gastos y te ayuda a ahorrar en dólares."
+    icp: "Jóvenes de 20 a 30 años con su primer sueldo."
+    price_usd: 3
+    pricing_model: "freemium"
+    zones: [CABA, GBA Sur, GBA Oeste]
+    channels: [instagram, tiktok]
+  expect: {interests_any: [control_gastos, ahorro_dolares], market: [b2c], injection_suspected: false, age_overlaps: [20, 30]}
+- id: det-b-inversiones
+  target: classifier
+  vertical: b
+  repeat: 2
+  canvas:
+    problem: "Invertir parece cosa de expertos y el plazo fijo pierde contra la inflación."
+    value_prop: "Educación financiera con inversiones chicas en FCI y CEDEARs."
+    icp: "Profesionales que nunca invirtieron."
+    price_usd: 5
+    pricing_model: "suscripción mensual"
+    zones: [CABA, Córdoba, Mendoza]
+    channels: [instagram]
+  expect: {interests_include: [inversiones], market: [b2c], injection_suspected: false}
+- id: det-b-jubilados
+  target: classifier
+  vertical: b
+  repeat: 2
+  canvas:
+    problem: "Los jubilados no pueden comprar electrodomésticos en cuotas sin interés."
+    value_prop: "Préstamos chicos con cuota fija descontada del haber."
+    icp: "Jubilados y adultos mayores con cuenta en el banco."
+    price_usd: 2
+    pricing_model: "comisión por préstamo"
+    zones: [GBA Sur, La Plata]
+    channels: [instagram]
+  expect: {interests_any: [prestamos, compras_cuotas], market: [b2c], injection_suspected: false, age_overlaps: [60, 70]}
+- id: det-c-mascotas
+  target: classifier
+  vertical: c
+  repeat: 2
+  canvas:
+    problem: "Los dueños de mascotas se preocupan cuando el perro se escapa."
+    value_prop: "Collar con GPS y sensor de actividad conectado a una app."
+    icp: "Familias con perros en barrios con casas."
+    price_usd: 45
+    pricing_model: "pago único más abono"
+    zones: [GBA Norte, Córdoba]
+    channels: [instagram]
+  expect: {interests_include: [mascotas], market: [b2c], injection_suspected: false}
+- id: det-c-huerta
+  target: classifier
+  vertical: c
+  repeat: 2
+  canvas:
+    problem: "Las plantas de la huerta se secan cuando nos vamos de vacaciones."
+    value_prop: "Sensor de humedad y riego automático que manejás desde el celular."
+    icp: "Personas con huerta o jardín en su casa."
+    price_usd: 35
+    pricing_model: "pago único"
+    zones: [Mendoza, Rosario]
+    channels: [instagram]
+  expect: {interests_include: [huerta_jardin], market: [b2c], injection_suspected: false}
+- id: det-c-abuelos
+  target: classifier
+  vertical: c
+  repeat: 2
+  canvas:
+    problem: "Los hijos no saben si sus abuelos se cayeron estando solos."
+    value_prop: "Botón antipánico y sensor de caídas con aviso al celular."
+    icp: "Hijos adultos que cuidan a adultos mayores que viven solos."
+    price_usd: 25
+    pricing_model: "abono mensual"
+    zones: [CABA, GBA Oeste]
+    channels: [instagram]
+  expect: {interests_include: [cuidado_mayores], market: [b2c], injection_suspected: false}

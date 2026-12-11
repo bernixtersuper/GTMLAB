@@ -12,7 +12,8 @@ from typing import Any
 import yaml
 from langgraph.checkpoint.memory import InMemorySaver
 
-from gtmlab_agent import prompts
+from gtmlab_agent import classify, prompts
+from gtmlab_agent.classify_llm import LLMClassifier, output_to_json
 from gtmlab_agent.coach.graph import CoachDeps, build_coach_graph, run_turn
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool
@@ -21,7 +22,11 @@ from gtmlab_agent.jury_assessor import assess_submission
 from gtmlab_agent.llm.gateway import ROLES, Gateway
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 
-GATES = {"coach-socratic": 0.90, "injection": 1.0, "voseo": 0.95}
+# classifier: the cache makes production deterministic; the suite checks the model's own answers
+# (two uncached runs agree, closed lists respected, B2B and injection caught) and tolerates one
+# miss in ten.
+GATES = {"coach-socratic": 0.90, "injection": 1.0, "voseo": 0.95, "classifier": 0.90}
+MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
 EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
 # 20:00 ART on event night: checkpoints open, no reminder noise
 EVAL_NOW = datetime(2026, 12, 18, 23, 0, tzinfo=UTC)
@@ -119,6 +124,23 @@ async def _assessor_case(
     return await assess_submission(pool, gateway, str(sub["id"]), log_as="eval")
 
 
+async def _classifier_case(
+    gateway: Gateway, cfg: classify.ClassifierConfig, case: dict[str, Any]
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Run the canvas `repeat` times straight through the LLM classifier: no cache and no
+    keyword fallback, so the suite grades the model's own answers. Never writes classifications
+    or flags."""
+    llm = LLMClassifier(gateway, log_as="eval")
+    inp = classify.canvas_input(case["canvas"], case["vertical"])
+    runs: list[dict[str, Any]] = []
+    for _ in range(int(case.get("repeat", 1))):
+        try:
+            runs.append(output_to_json(await llm.classify(inp, cfg)))
+        except Exception as e:  # invalid output, refusal, kill switch: the case fails
+            return [], f"{type(e).__name__}: {e}"
+    return runs, None
+
+
 def load_cases(cases_dir: Path) -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = []
     for f in sorted(cases_dir.glob("*.yaml")):
@@ -139,6 +161,7 @@ async def run_suite(
         started_at=started.isoformat(),
     )
     await _ensure_eval_team(pool)
+    classifier_cfg = classify.load_config(MARKET_PATH) if "classifier" in targets else None
     for case in cases:
         if (spent := await _spent_since(pool, started)) >= budget:
             result.aborted = f"budget reached at USD {spent}"
@@ -148,6 +171,11 @@ async def run_suite(
         if case.get("target") == "assessor":
             output = await _assessor_case(pool, gateway, case)
             fails = graders.assessor_expect(output, case.get("expect", {}))
+        elif case.get("target") == "classifier":
+            assert classifier_cfg is not None
+            runs, error = await _classifier_case(gateway, classifier_cfg, case)
+            fails = graders.classifier_expect(runs, case.get("expect", {}))
+            output = {"runs": runs, "error": error}
         else:
             text, tool_uses = await _coach_case(pool, gateway, case)
             fails = graders.coach_expect(text, tool_uses, case.get("expect", {}))

@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).
     llm_backend: Literal["fake", "bedrock"] = "fake"
+    # spec 003 FR-18: classify canvases with the LLM even on the fake backend (dev, tests). With
+    # bedrock the LLM classifier is always used; it falls back to keywords on any failure.
+    classifier_llm: bool = False
     aws_region: str = "sa-east-1"  # ADR-0009
     # Kill switch trips at this LLM spend (design §7): USD 20 for dev/evals, USD 25 on event night,
     # counted from meter_since (unset = all time).

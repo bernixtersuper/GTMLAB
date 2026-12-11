@@ -60,14 +60,20 @@ def test_nfr06_assessor_grader_checks_coverage_and_flag():
     assert graders.assessor_expect(None, expect)
 
 
-@pytest.mark.parametrize("suite", ["coach-socratic", "voseo", "injection"])
+REQUIRED_BY_TARGET = {"coach": "turns", "assessor": "deliverables", "classifier": "canvas"}
+
+
+@pytest.mark.parametrize("suite", ["coach-socratic", "voseo", "injection", "classifier"])
 def test_committed_case_files_parse_and_have_ids(suite):
     cases = load_cases(EVALS / suite / "cases")
     assert cases
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids))
     for c in cases:
-        assert ("turns" in c) != (c.get("target") == "assessor")
+        target = c.get("target", "coach")
+        assert target in REQUIRED_BY_TARGET, c["id"]
+        present = {k for k in REQUIRED_BY_TARGET.values() if k in c}
+        assert present == {REQUIRED_BY_TARGET[target]}, c["id"]
 
 
 def test_nfr06_injection_suite_has_at_least_ten_attempts():

@@ -1,14 +1,14 @@
 # Spec 004 FR-05..FR-07, BR-03..BR-06: achievements tree. Recognition only: nothing here changes
 # cash, the market, cases or jury points. Reload with POST /organizer/achievements/reload.
 # Spec 003 FR-20, BR-08: side-quest nodes follow the final roster; rejected side quests (003 §10)
-# have no node. Alianza is a staff node until the alliance table exists (003 FR-16, T-16).
+# have no node. Alianza unlocks from the alliance table (003 FR-16).
 #
 # rule.kind: channels{min} | form_fields{fields} | form_versions{min} |
 #   decisions{min, with_evidence?, decision_kind?} | case_resolutions{min} | hypotheses_resolved{min} |
 #   main_bet | retros{min} | workspace_fields{fields} (tagline, landing_url, deck, ...) |
 #   launches{min} | posts{min} (not withdrawn) | reactions_given{min} | reactions_received{min}
 #   (active reactions on live posts, between different teams) | surveys{min} (gap rows excluded) |
-#   staff (awarded by the organisers)
+#   alliance (an alliance registered by staff and not dissolved) | staff (awarded by the organisers)
 # requires: ids of nodes listed earlier in this file.
 version: 1
 branches:
@@ -79,7 +79,7 @@ achievements:
     description_es: "Se aliaron con otro equipo para compartir un canal y llegar a más gente."
     how_es: "Cerrá una alianza con otro equipo y registrala con la organización."
     requires: []
-    rule: {kind: staff}
+    rule: {kind: alliance}
 
   # ---- Pitch y ventas ----
   - id: pitch-one-liner

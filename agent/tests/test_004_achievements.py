@@ -226,31 +226,33 @@ def test_004_fr06_three_decisions_with_evidence_unlock_over_http(c):
 
 def test_004_fr07_award_staff_only(c, pool):
     org = auth(c, "ORG001")
-    url = "/organizer/teams/team-c/achievements/mkt-alliance/award"
+    url = "/organizer/teams/team-c/achievements/pitch-surprise-slide/award"
     for code in ("JURY01", "MENT01", "CCC333"):
         assert c.post(url, headers=auth(c, code), json={}).status_code == 403
     auto = "/organizer/teams/team-c/achievements/num-data-decisions/award"
     assert c.post(auto, headers=org, json={}).status_code == 400
     ghost = "/organizer/teams/team-c/achievements/nope/award"
     assert c.post(ghost, headers=org, json={}).status_code == 404
-    no_team = "/organizer/teams/team-zz/achievements/mkt-alliance/award"
+    no_team = "/organizer/teams/team-zz/achievements/pitch-surprise-slide/award"
     assert c.post(no_team, headers=org, json={}).status_code == 404
 
-    r = c.post(url, headers=org, json={"note": "Alianza con el equipo B"})
+    r = c.post(url, headers=org, json={"note": "Armaron la slide sorpresa"})
     assert r.status_code == 201
-    n = node(r.json(), "mkt-alliance")
+    n = node(r.json(), "pitch-surprise-slide")
     assert (
         n["state"] == "unlocked"
         and n["awarded_by"] == "org-1"
-        and n["note"] == "Alianza con el equipo B"
+        and n["note"] == "Armaron la slide sorpresa"
     )
     again = c.post(url, headers=org)  # no body: note is optional; a repeat is a no-op
     assert (
         again.status_code == 201
-        and node(again.json(), "mkt-alliance")["note"] == "Alianza con el equipo B"
+        and node(again.json(), "pitch-surprise-slide")["note"] == "Armaron la slide sorpresa"
     )
     assert (
-        node(c.get("/achievements", headers=auth(c, "CCC333")).json(), "mkt-alliance")["state"]
+        node(c.get("/achievements", headers=auth(c, "CCC333")).json(), "pitch-surprise-slide")[
+            "state"
+        ]
         == "unlocked"
     )
 
@@ -310,7 +312,7 @@ def test_004_br09_team_sees_only_its_own_tree(c):
     assert c.get("/jury/teams/team-c/achievements", headers=h).status_code == 403
     assert c.get("/organizer/achievements", headers=h).status_code == 403
     mine = c.get("/achievements", headers=h).json()
-    assert node(mine, "mkt-alliance")["state"] != "unlocked"  # awarded to team-c only
+    assert node(mine, "pitch-surprise-slide")["state"] != "unlocked"  # awarded to team-c only
     assert c.get("/achievements", headers=auth(c, "JURY01")).status_code == 403
 
 

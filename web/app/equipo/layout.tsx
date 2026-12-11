@@ -19,6 +19,8 @@ const TABS = [
   { href: "/equipo/lab", label: "Lab" },
   { href: "/equipo/casos", label: "Casos" },
   { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales"] },
+  // spec 003 team tabs
+  { href: "/equipo/encuestas", label: "Encuestas" },
   { href: "/equipo/caja", label: "Caja" },
   { href: "/equipo/decisiones", label: "Decisiones" },
   { href: "/equipo/logros", label: "Logros" },

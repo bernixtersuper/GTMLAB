@@ -17,15 +17,21 @@ Pure and deterministic: no I/O, no randomness, no LLM (ADR-0001). The steps:
 
 Referred personas count as reached: they show up in `reach`, in `by_zone` and in the
 "Boca a boca" row of `by_channel` (spend 0), so `buyers <= reach` and conversion stays
-`buyers / reach`. Spend lines carry list prices; the launch service applies the alliance split
-(FR-16) and books them as negative cash entries.
+`buyers / reach`.
+
+Money is what the team pays (FR-16, #45): `cost_factors` maps a channel id to the share of its
+list price this team pays (0.5 for a buy shared with its ally; missing means 1.0). `spend_usd`,
+`by_channel[].spend_usd`, `cac` and `ltv_cac` use the paid amounts. Each `SpendLine` keeps the
+list price and the paid amount; the launch service books the paid amount as a negative cash
+entry.
 """
 
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from decimal import Decimal
 from typing import Any, NamedTuple
 
 from gtmlab_agent.engine.affinity import REASONS, AffinityConfig, affinity, buys, reachable, refers
@@ -70,6 +76,7 @@ class SpendLine(NamedTuple):
     category: str  # cash_entry category: launch (ads, events) | influencer
     amount_usd: float  # list price, positive; before the alliance split
     ref: str  # channel id (ad id, influencer id or event id)
+    paid_usd: float  # what this team pays: list price × cost factor, to the cent
 
 
 @dataclass(frozen=True)
@@ -93,6 +100,21 @@ def budget_record(b: Budget) -> dict[str, Any]:
     }
 
 
+_CENT = Decimal("0.01")
+
+
+def _cost_record(cost_factors: Mapping[str, float]) -> dict[str, float]:
+    """The factors that change a price (≠ 1.0), as JSON. Empty for a non-allied launch."""
+    return {k: float(v) for k, v in sorted(cost_factors.items()) if float(v) != 1.0}
+
+
+def _paid(list_usd: float, factor: float) -> float:
+    """List price × factor, to the cent (Decimal, so the ledger and the sheet agree)."""
+    if factor == 1.0:
+        return round(list_usd, 2)
+    return float((Decimal(str(round(list_usd, 2))) * Decimal(str(factor))).quantize(_CENT))
+
+
 def _form_record(cf: ClassifiedForm) -> dict[str, Any]:
     d = asdict(cf)
     for k in ("interests", "nse", "zones"):
@@ -108,12 +130,14 @@ def inputs_hash(
     launch_no: int,
     budget_factor: float,
     market_cfg: MarketConfig,
+    cost_factors: Mapping[str, float] | None = None,
 ) -> str:
     """SHA-256 over everything that decides a traction sheet besides the personas.
 
     Covers the whole classified form (so two classifications of one canvas don't collide), the
-    budget, team, launch number, event factor, engine version and the market config hash (which
-    also covers the `affinity` and `channel_buys` sections of market.yaml).
+    budget, team, launch number, event factor, cost factors (alliances, only those ≠ 1.0 and only
+    when there are any, so a non-allied launch hashes as before), engine version and the market
+    config hash (which also covers the `affinity` and `channel_buys` sections of market.yaml).
     """
     doc = {
         "engine_version": ENGINE_VERSION,
@@ -124,6 +148,8 @@ def inputs_hash(
         "launch_no": launch_no,
         "budget_factor": float(budget_factor),
     }
+    if costs := _cost_record(cost_factors or {}):
+        doc["cost_factors"] = costs
     canonical = json.dumps(doc, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
 
@@ -147,15 +173,24 @@ def run_launch(
     affinity_cfg: AffinityConfig,
     channel_cfg: ChannelConfig,
     budget_factor: float = 1.0,
+    cost_factors: Mapping[str, float] | None = None,
 ) -> LaunchResult:
     """Run one launch over `personas`. Same arguments, same result, byte for byte.
 
     `budget_factor` is the product of the broadcast market events in force (design §2.6).
+    `cost_factors` maps a channel id in the budget to the share of its list price this team
+    pays (FR-16 alliances); empty means every buy at list price.
     Raises `ValueError` from `channels.reach` for an unknown or repeated buy or a negative ad
-    budget.
+    budget, and for a cost factor outside [0, 1] or naming a channel not in the budget.
     """
     by_id = {p.id: p for p in personas}
     paid = reach(personas, cf, budget, team_id=team_id, launch_no=launch_no, cfg=channel_cfg)
+    factors = dict(cost_factors or {})
+    if unknown := sorted(set(factors) - {c.id for c in paid.channels}):
+        raise ValueError(f"cost factor for a channel not in the budget: {', '.join(unknown)}")
+    if bad := sorted(k for k, v in factors.items() if not 0.0 <= float(v) <= 1.0):
+        raise ValueError(f"cost factor outside [0, 1]: {', '.join(bad)}")
+    paid_usd = {c.id: _paid(c.spend_usd, float(factors.get(c.id, 1.0))) for c in paid.channels}
 
     scores: dict[str, Affinity] = {}
 
@@ -206,11 +241,11 @@ def run_launch(
 
     # ---- money ----
     spend = [
-        SpendLine(SPEND_CATEGORY[c.kind], round(c.spend_usd, 2), c.id)
+        SpendLine(SPEND_CATEGORY[c.kind], round(c.spend_usd, 2), c.id, paid_usd[c.id])
         for c in paid.channels
         if c.spend_usd > 0
     ]
-    spend_usd = round(sum(s.amount_usd for s in spend), 2)
+    spend_usd = round(sum(s.paid_usd for s in spend), 2)
     price = float(cf.price_usd)
     revenue = round(n_buyers * price, 2)
     ltv = round(price * LTV_MONTHS, 2)
@@ -240,10 +275,10 @@ def run_launch(
     by_channel: list[dict[str, Any]] = [
         {
             "channel": c.label_es,
-            "spend_usd": round(c.spend_usd, 2),
+            "spend_usd": paid_usd[c.id],
             "reached": len(c.reached),
             "buyers": channel_buyers[c.id],
-            "cac": _cac(c.spend_usd, channel_buyers[c.id]),
+            "cac": _cac(paid_usd[c.id], channel_buyers[c.id]),
         }
         for c in paid.channels
     ]
@@ -317,6 +352,7 @@ def run_launch(
             launch_no=launch_no,
             budget_factor=budget_factor,
             market_cfg=market_cfg,
+            cost_factors=factors,
         ),
     }
     return LaunchResult(

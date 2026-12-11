@@ -39,6 +39,7 @@ AD_SHARE_ES = (
 )
 UNKNOWN_VERTICAL_ES = "Tu vertical no está en el mercado simulado. Avisale a la organización."
 RACE_ES = "Se registró otro lanzamiento tuyo recién. Mirá el resultado antes de volver a lanzar."
+ALLIANCE_MOVED_ES = "Tu alianza cambió mientras se lanzaba. Volvé a lanzar."
 FORM_MOVED_ES = "Cambiaste el canvas mientras se lanzaba. Volvé a lanzar con la versión nueva."
 
 
@@ -144,7 +145,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
         chosen = (await verticals.current(conn, [team])).get(team)
         if chosen is None:
             raise HTTPException(409, NO_VERTICAL_ES)
-        await _cost_factors(conn, team, budget)  # refuse before running the engine
+        cost_factors = await _cost_factors(conn, team, budget)  # refuse before the engine runs
         budget_factor = await launches.budget_factor(conn, now)
 
     vertical = chosen["vertical_id"]
@@ -173,6 +174,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
                 affinity_cfg=affinity_cfg,
                 channel_cfg=channel_cfg,
                 budget_factor=budget_factor,
+                cost_factors=cost_factors,
             )
         )
     except ValueError as e:
@@ -185,7 +187,9 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
                 raise HTTPException(409, RACE_ES)
             if (await company.current_form(conn, team))["version"] != form["version"]:
                 raise HTTPException(409, FORM_MOVED_ES)
-            cost_factor = await _cost_factors(conn, team, budget)  # an alliance may be gone
+            # an alliance may be gone (409 inside) or changed since the engine priced the buys
+            if await _cost_factors(conn, team, budget) != cost_factors:
+                raise HTTPException(409, ALLIANCE_MOVED_ES)
             row = await launches.book(
                 conn,
                 team,
@@ -195,7 +199,6 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
                 form_version=form["version"],
                 classification_hash=cls.form.input_hash,
                 ran_at=now,
-                cost_factor=cost_factor,
             )
             await cases.sync(conn, team, now, app.state.game)  # launch-triggered cases fire now
     except company.InsufficientCash as e:

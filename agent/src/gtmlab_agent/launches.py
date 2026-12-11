@@ -134,9 +134,9 @@ def shared_allies(budget: Budget) -> dict[str, str]:
 # ---- booking ----
 
 
-async def _ally_names(conn: Conn, budget: Budget, factors: dict[str, float]) -> dict[str, str]:
-    """channel id -> ally team name, for the shared buys that got a cost factor."""
-    by_channel = {c: t for c, t in shared_allies(budget).items() if c in factors}
+async def _ally_names(conn: Conn, budget: Budget, discounted: set[str]) -> dict[str, str]:
+    """channel id -> ally team name, for the shared buys the team paid less than list for."""
+    by_channel = {c: t for c, t in shared_allies(budget).items() if c in discounted}
     if not by_channel:
         return {}
     rows = await (
@@ -158,28 +158,25 @@ async def book(
     form_version: int,
     classification_hash: str | None,
     ran_at: datetime,
-    cost_factor: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Charge the spend, insert the launch and book the revenue, in the caller's transaction.
 
-    `cost_factor` maps a channel id to the share of its list price this team pays (alliances);
-    those lines name the ally in the ledger reason.
+    Each spend line is charged at what the team pays (`paid_usd`, already split by the engine
+    for alliances, FR-16), so the ledger and the traction sheet agree; shared lines name the
+    ally in the ledger reason.
     Raises `company.InsufficientCash` before writing anything when the cash can't cover the
     whole launch, so a refused launch leaves the ledger untouched.
     """
     await company.lock_team(conn, team_id)
-    factors = cost_factor or {}
     labels = {c.id: c.label_es for c in result.reach.channels}
     cent = Decimal("0.01")
-    lines = [
-        (s, (Decimal(str(s.amount_usd)) * Decimal(str(factors.get(s.ref, 1.0)))).quantize(cent))
-        for s in result.spend
-    ]
+    lines = [(s, Decimal(str(s.paid_usd)).quantize(cent)) for s in result.spend]
     total = sum((amount for _, amount in lines), Decimal(0))
     bal = await company.balance(conn, team_id)
     if total > bal:
         raise company.InsufficientCash(bal, total)
-    allies = await _ally_names(conn, budget, factors)
+    discounted = {s.ref for s in result.spend if s.paid_usd != s.amount_usd}
+    allies = await _ally_names(conn, budget, discounted)
     ref = f"launch:{launch_no}"
     for s, amount in lines:
         if amount > 0:

@@ -1,13 +1,16 @@
 """Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM."""
 
+import asyncio
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from gtmlab_agent import classify
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
-from gtmlab_agent.company import launches
+from gtmlab_agent.company import current_form, launches
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
@@ -91,6 +94,40 @@ async def surprise_slide(team_id: str, ctx: Staff, request: Request) -> Slide:
     if slide is None:
         raise HTTPException(404, "Este equipo todavía no registró decisiones.")
     return slide
+
+
+@router.get("/teams/{team_id}/classification")
+async def team_classification(
+    team_id: str, ctx: Staff, request: Request, vertical: str | None = None
+) -> dict[str, Any]:
+    """The team's current canvas in closed categories, with method and cache key (spec 003
+    FR-18, BR-07, design §3). A B2B or injection reading raises a staff flag once.
+
+    TODO(004): `vertical` is a query parameter until `team_vertical` (spec 004, PR #6) lands;
+    then it comes from the team and the parameter goes away.
+    """
+    app = request.app
+    cfg = getattr(app.state, "classifier", None)
+    if cfg is None:
+        path = Path(app.state.settings.market_path)
+        cfg = app.state.classifier = await asyncio.to_thread(classify.load_config, path)
+    if vertical is not None and vertical not in cfg.market.verticals:
+        raise HTTPException(422, "Esa vertical no existe.")
+    async with scoped_tx(app.state.pool, ctx) as conn:
+        team = await (await conn.execute("select 1 from team where id = %s", (team_id,))).fetchone()
+        if team is None:
+            raise HTTPException(404, "No encontramos ese equipo.")
+        form = await current_form(conn, team_id)
+    if not form["version"]:
+        raise HTTPException(404, "Este equipo todavía no completó el canvas.")
+    inp = classify.canvas_input(form["fields"], vertical)
+    out = await classify.classify_with_meta(app.state.pool, inp, cfg, team_id=team_id)
+    return {
+        **classify.form_to_json(out.form),
+        "method": out.method,
+        "model": out.model,
+        "created_at": out.created_at.isoformat(),
+    }
 
 
 @router.get("/flags")

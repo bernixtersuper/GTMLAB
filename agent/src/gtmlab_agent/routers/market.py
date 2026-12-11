@@ -164,8 +164,24 @@ async def add_attribute(body: AttributeIn, ctx: Organizer, request: Request) -> 
 @router.get("/organizer/market/gaps")
 async def gaps(ctx: Consultor, request: Request) -> list[dict[str, Any]]:
     """Encuesta questions the market can't answer, for organizers to research and append
-    (FR-12, BR-09, design §2.7). Shape: `[{team_id, question, asked_at}]`, newest first.
-
-    Always empty for now: the encuestas ticket (T-09) flags `gap` questions and feeds this list.
-    """
-    return []
+    (FR-12, BR-09, design §2.7). Shape: `[{team_id, question, asked_at, target, filled}]`,
+    newest first. `target` is the attribute key the team asked about; `filled` turns true once an
+    attribute with that key exists (the row stays: surveys are append-only)."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        rows = await (
+            await conn.execute(
+                "select s.team_id, s.wording, s.target, s.created_at,"
+                " exists (select 1 from market_attribute a where a.key = s.target) as filled"
+                " from survey s where s.gap order by s.id desc"
+            )
+        ).fetchall()
+    return [
+        {
+            "team_id": r["team_id"],
+            "question": r["wording"],
+            "asked_at": r["created_at"].isoformat(),
+            "target": r["target"],
+            "filled": r["filled"],
+        }
+        for r in rows
+    ]

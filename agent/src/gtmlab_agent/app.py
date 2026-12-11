@@ -34,6 +34,7 @@ from gtmlab_agent.routers import (
     market,
     organizer,
     rubric,
+    surveys,
 )
 from gtmlab_agent.routers import social as social_routes
 from gtmlab_agent.settings import Settings
@@ -121,6 +122,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(rubric.router)
     app.include_router(social_routes.router)
     app.include_router(market.router)
+    app.include_router(surveys.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
         app.include_router(jury_llm.router)

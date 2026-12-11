@@ -1,0 +1,8 @@
+# Example launch budget for the plan B CLI (spec 003 design §2.4, §2.9). Ids come from
+# `channel_buys` in config/market.yaml. An influencer or event is an id or {id, shared_with}.
+instagram_usd: 400
+tiktok_usd: 150
+influencers:
+  - inf-ingles-sin-vueltas
+events:
+  - evt-feria-caba

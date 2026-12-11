@@ -1,0 +1,17 @@
+# Example Lab canvas for the plan B CLI (spec 003 design §2.9, NFR-05). Same fields as the Lab
+# form; `vertical` is a | b | c (overridden by --vertical).
+#   uv run python -m gtmlab_agent.engine run scripts/examples/canvas.yaml \
+#     --budget scripts/examples/budget.yaml
+vertical: a
+problem: >-
+  Muchos estudiantes universitarios necesitan inglés para rendir finales o conseguir su primer
+  laburo, pero las clases particulares son caras y los horarios no les cierran.
+value_prop: >-
+  Una app de conversación en inglés con práctica diaria de 15 minutos y clases online en grupos
+  chicos. Arrancás cuando querés y pagás por mes.
+icp: >-
+  Estudiantes de 18 a 25 años del AMBA que cursan en la facultad y quieren mejorar su inglés.
+price_usd: 8
+pricing_model: suscripción mensual
+zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]
+channels: [instagram, tiktok, university_events]

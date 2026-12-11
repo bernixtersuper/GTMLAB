@@ -1,0 +1,33 @@
+# Spec 004 FR-01, BR-01: exactly 3 verticals. Reload with POST /organizer/verticals/reload.
+# Names are placeholders until the organisers pick them (OQ-01). max_teams: null = no cap (OQ-02).
+# icon: lucide icon name. accent: glow colour on the picker card, chosen to read on near-black.
+version: 1
+verticals:
+  - id: a
+    name_es: "Vertical A"
+    tagline_es: "Aprender cambia todo"
+    description_es: >-
+      Productos para que la gente aprenda más y mejor: cursos, tutorías, apps de estudio o
+      herramientas para docentes. Pensá en quién paga, quién usa y cómo llegás a ellos antes de
+      que empiece el cuatrimestre.
+    icon: graduation-cap
+    accent: "#7c9cff"
+    max_teams: null
+  - id: b
+    name_es: "Vertical B"
+    tagline_es: "La plata, más simple"
+    description_es: >-
+      Servicios para cobrar, pagar, ahorrar o invertir sin vueltas. Acá la confianza se gana
+      despacio y se pierde rápido: cuidá el precio, las comisiones y cada promesa que hacés.
+    icon: wallet
+    accent: "#34d399"
+    max_teams: null
+  - id: c
+    name_es: "Vertical C"
+    tagline_es: "Cosas que se conectan"
+    description_es: >-
+      Dispositivos y sensores conectados para la casa, el campo o la ciudad. Tenés hardware,
+      logística y costo por unidad: hacé bien las cuentas antes de salir a vender.
+    icon: cpu
+    accent: "#f472b6"
+    max_teams: null

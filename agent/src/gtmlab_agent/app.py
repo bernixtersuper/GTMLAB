@@ -9,11 +9,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import consigna, schedule, social
+from gtmlab_agent import achievements, consigna, schedule, social, verticals
 from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
-from gtmlab_agent.coach.graph import build_coach_graph
 from gtmlab_agent.company import Game
 from gtmlab_agent.db import make_pool
 from gtmlab_agent.engine import config as market_config
@@ -26,7 +25,6 @@ from gtmlab_agent.migrate import migrate
 from gtmlab_agent.routers import (
     auth,
     checkpoints,
-    coach,
     company,
     decisions,
     event,
@@ -36,6 +34,7 @@ from gtmlab_agent.routers import (
     market_chat,
     organizer,
     rubric,
+    strategy,
     surveys,
 )
 from gtmlab_agent.routers import social as social_routes
@@ -71,7 +70,6 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         if settings.auto_migrate:
             await migrate(pool)
             await checkpointer.setup()
-        app.state.coach_graph = build_coach_graph(checkpointer)
         app.state.jury_qa_graph = build_jury_qa_graph(checkpointer)
         app.state.market_chat_graph = build_market_chat_graph(checkpointer)
         cp_path = Path(settings.checkpoints_path)
@@ -93,6 +91,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.rubric = await rubric_config.load(Path(settings.rubric_path))
         app.state.social = await asyncio.to_thread(social.load, Path(settings.social_path))
         app.state.consigna = await consigna.load(Path(settings.consigna_path))
+        app.state.verticals = await verticals.load_config(Path(settings.verticals_path))
+        app.state.achievements = await achievements.load_config(Path(settings.achievements_path))
         app.state.pool = pool
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override
@@ -126,8 +126,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(social_routes.router)
     app.include_router(market.router)
     app.include_router(surveys.router)
+    app.include_router(strategy.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
-        app.include_router(coach.router)
         app.include_router(jury_llm.router)
         app.include_router(market_chat.router)
 

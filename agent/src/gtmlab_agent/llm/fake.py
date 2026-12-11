@@ -1,5 +1,7 @@
 """Scripted model for tests and offline dev (CLAUDE.md: `make test` never reaches Bedrock)."""
 
+import inspect
+import json
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -37,12 +39,15 @@ class FakeLLM:
 
     def __init__(self, script: Sequence[Reply] | Callable[[list[Message]], Reply]):
         self._script = list(script) if not callable(script) else script
+        # A script function that declares a `tools` parameter also gets the request's tools.
+        self._pass_tools = callable(script) and "tools" in inspect.signature(script).parameters
         self.calls: list[dict[str, Any]] = []
 
     async def create(self, **kw: Any) -> LLMResult:
         self.calls.append(kw)
         if callable(self._script):
-            reply = self._script(kw["messages"])
+            extra = {"tools": kw.get("tools")} if self._pass_tools else {}
+            reply = self._script(kw["messages"], **extra)
         else:
             if not self._script:
                 raise AssertionError("FakeLLM script exhausted")
@@ -62,9 +67,37 @@ class FakeLLM:
         )
 
 
-def dev_fake(messages: list[Message]) -> Reply:
-    """Default for `make up` without Bedrock: answers in Spanish so the UI is testable end to end."""
+DEV_PREFIX = "Estoy en modo de prueba, sin modelo de lenguaje."
+
+
+def dev_fake(messages: list[Message], tools: list[dict[str, Any]] | None = None) -> Reply:
+    """Default for `make up` without Bedrock: answers in Spanish so the UI is testable end to end.
+
+    With the jury Q&A tools it reads the team's timeline first and then answers from it, so the
+    jury chat shows tool activity and a reply built from real rows.
+    """
+    names = {t.get("name") for t in tools or []}
+    last = messages[-1] if messages else {}
+    blocks = last.get("content") if isinstance(last.get("content"), list) else []
+    results = [b for b in blocks or [] if b.get("type") == "tool_result"]
+    if "get_timeline" in names and not results:
+        return tool_reply("get_timeline", {}, id=f"toolu_dev_{len(messages)}")
+    if results:
+        try:
+            rows = json.loads(results[0].get("content") or "null")
+        except (TypeError, ValueError):
+            rows = None
+        if isinstance(rows, list) and rows:
+            kinds: dict[str, int] = {}
+            for r in rows:
+                k = str(r.get("kind", "otro")) if isinstance(r, dict) else "otro"
+                kinds[k] = kinds.get(k, 0) + 1
+            detail = ", ".join(f"{n} de tipo {k}" for k, n in sorted(kinds.items()))
+            return text_reply(
+                f"{DEV_PREFIX} La línea de tiempo del equipo tiene {len(rows)} registros "
+                f"({detail}). Con el modelo real te respondo la pregunta con citas a cada registro."
+            )
+        return text_reply(f"{DEV_PREFIX} No hay registro de eso: el equipo todavía no cargó nada.")
     return text_reply(
-        "Estoy en modo de prueba, sin modelo de lenguaje. Recibí tu mensaje; contame qué "
-        "evidencia tenés y lo vemos juntos."
+        f"{DEV_PREFIX} Recibí tu mensaje; contame qué evidencia tenés y lo vemos juntos."
     )

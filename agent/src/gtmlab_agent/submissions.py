@@ -101,39 +101,3 @@ async def insert_submission(
     out["id"] = str(out["id"])
     out["submitted_at"] = out["submitted_at"].isoformat()
     return out
-
-
-SUBMISSION_TOOL_SCHEMA: dict[str, Any] = {
-    "name": "draft_submission",
-    "description": (
-        "Prepara la entrega de un checkpoint con los entregables que el equipo escribió. No "
-        "entrega nada: el equipo ve una tarjeta y confirma, corrige o descarta. Usá los textos "
-        "del equipo tal cual; no los escribas vos. Llamá antes a list_checkpoints para ver las "
-        "claves de los entregables."
-    ),
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "checkpoint_id": {"type": "string"},
-            "deliverables": {
-                "type": "object",
-                "description": "clave del entregable → texto del equipo",
-                "additionalProperties": {"type": "string"},
-            },
-            "evidence": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "type": {"type": "string", "enum": ["launch", "survey", "traction"]},
-                        "id": {"type": "string"},
-                    },
-                    "required": ["type", "id"],
-                    "additionalProperties": False,
-                },
-            },
-        },
-        "required": ["checkpoint_id", "deliverables"],
-        "additionalProperties": False,
-    },
-}

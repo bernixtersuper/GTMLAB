@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     market_autoload: bool = True
     social_path: str = "../config/social.yaml"  # spec 003 FR-08, FR-09: post kinds and stickers
     consigna_path: str = "../config/consigna.yaml"  # spec 003 FR-07: "Cómo se juega"
+    verticals_path: str = "../config/verticals.yaml"  # spec 004 FR-01
+    achievements_path: str = "../config/achievements.yaml"  # spec 004 FR-05
     # Dev and dry run only: start the server clock at this time (e.g. 2026-12-18T22:05:00-03:00)
     # so the event timeline can be reviewed before the night. Unset in the cloud.
     clock_start: datetime | None = None

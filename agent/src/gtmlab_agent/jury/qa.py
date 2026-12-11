@@ -15,10 +15,11 @@ from langgraph.graph import START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Checkpointer
 
+from gtmlab_agent import achievements as ach
 from gtmlab_agent import prompts
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
-from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
+from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, LLMRole
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.timeline import team_timeline
 
@@ -32,6 +33,8 @@ class QADeps:
     team_id: str  # the one team every tool is scoped to
     pool: Pool
     gateway: Gateway
+    achievements: ach.AchievementConfig | None = None  # spec 004: get_achievements
+    log_as: LLMRole | None = None  # 'eval' when an eval drives the graph
 
 
 class QAState(TypedDict, total=False):
@@ -84,6 +87,26 @@ async def _get_traction(deps: QADeps, args: dict[str, Any]) -> Any:
     return "Sin datos del motor todavía: no hay lanzamientos ni hoja de tracción registrados."
 
 
+async def _get_achievements(deps: QADeps, args: dict[str, Any]) -> Any:
+    """Recognition only (spec 004 BR-03): never a score."""
+    cfg = deps.achievements
+    if cfg is None or not cfg.achievements:
+        return "No hay árbol de logros configurado."
+    async with scoped_tx(deps.pool, deps.ctx) as conn:
+        snap = await ach.fetch_snapshot(conn, deps.team_id)
+    tree = ach.evaluate(cfg, snap)
+    return {
+        "nota": "Reconocimiento, no puntaje.",
+        "specialization": tree["specialization"],
+        "unlocked_count": tree["unlocked_count"],
+        "branches": {b["id"]: b["title_es"] for b in tree["branches"]},
+        "nodes": [
+            {k: n[k] for k in ("id", "branch", "title_es", "kind", "state", "progress")}
+            for n in tree["nodes"]
+        ],
+    }
+
+
 ToolFn = Callable[[QADeps, dict[str, Any]], Awaitable[Any]]
 
 _ID = {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}
@@ -126,6 +149,18 @@ TOOLS: dict[str, tuple[dict[str, Any], ToolFn]] = {
         },
         _get_traction,
     ),
+    # Appended last so the earlier tools keep their place in the cached prefix (design §7).
+    "get_achievements": (
+        {
+            "name": "get_achievements",
+            "description": (
+                "Logros del equipo por rama (marketing, pitch y ventas, números, research), "
+                "su especialización y el progreso. Son reconocimiento, no puntaje."
+            ),
+            "input_schema": _NONE,
+        },
+        _get_achievements,
+    ),
 }
 TOOL_SCHEMAS = [schema for schema, _ in TOOLS.values()]
 
@@ -141,6 +176,7 @@ async def agent(state: QAState, runtime: Runtime[QADeps]) -> dict[str, Any]:
         messages=state["messages"],
         tools=TOOL_SCHEMAS,
         on_delta=lambda t: writer({"type": "token", "text": t}),
+        log_as=deps.log_as,
     )
     content = [b for b in result.content if not (b.get("type") == "text" and not b.get("text"))]
     return {"messages": [{"role": "assistant", "content": content}]}

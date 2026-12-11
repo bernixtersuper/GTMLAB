@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import classify, company, schedule, verticals
+from gtmlab_agent import classify, company, launches, schedule, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -167,6 +167,7 @@ async def ask(body: SurveyIn, ctx: TeamCtx, request: Request) -> dict[str, Any] 
             form=classify.classify_keywords(inp, ccfg),
             price_usd=float(inp["price_usd"] or 0.0),
             attributes=attrs,
+            budget_factor=await launches.budget_factor(conn, now),  # the diario (FR-14)
         )
         result = await asyncio.to_thread(
             run_survey, personas, ctx.team_id, kind, target, key, actx, market

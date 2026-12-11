@@ -16,8 +16,9 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
-from gtmlab_agent import company, schedule
+from gtmlab_agent import company, engine_store, schedule
 from gtmlab_agent.company import Conn, Game
+from gtmlab_agent.engine import events
 from gtmlab_agent.engine.channels import Budget, ChannelConfig
 from gtmlab_agent.engine.launch import ENGINE_VERSION, LaunchResult, budget_record
 
@@ -83,10 +84,19 @@ async def team_window(conn: Conn, team_id: str, game: Game, now: datetime) -> Wi
 
 
 async def budget_factor(conn: Conn, at: datetime) -> float:
-    """Product of the broadcast market events published at or before `at` (design §2.6).
+    """Product of the broadcast market events in force at `at` (design §2.6, FR-14, BR-11).
 
-    1.0 until the diario lands (T-11)."""
-    return 1.0
+    `market_event` is staff-only under RLS and the caller's transaction is usually a team's, so
+    the read runs as `system` and the caller's role is put back before returning. Only the
+    factor leaves this function."""
+    prev = await (await conn.execute("select current_setting('app.role', true) as r")).fetchone()
+    await conn.execute("select set_config('app.role', 'system', true)")
+    rows = await (
+        await conn.execute("select * from market_event where published_at <= %s", (at,))
+    ).fetchall()
+    # a failed read aborts the whole transaction, so the role only needs restoring on success
+    await conn.execute("select set_config('app.role', %s, true)", (prev["r"] if prev else "",))
+    return events.budget_factor_at((engine_store.event_from_row(r) for r in rows), at)
 
 
 async def shared_cost_factor(conn: Conn, team_id: str, ally: str) -> float | None:

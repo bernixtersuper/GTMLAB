@@ -171,6 +171,19 @@ export type MarketGap = { team_id: string; question: string; asked_at: string; t
 
 export const SEGMENT_ES: Record<SegmentDim, string> = { zone: "Zona", age_band: "Franja de edad", nse: "NSE" };
 
+/* ---- slide sorpresa (spec 003 FR-10, design §7; surprise.py) ---- */
+
+export type SlideLaunch = { launch_no: number; conversion: number | null; buyers: number | null };
+
+/** `GET /organizer/teams/{id}/surprise-slide`; 404 when the team has no decisions. `conversion` is a percentage. */
+export type SurpriseSlide = {
+  decision: { id: string; kind: string; summary: string; alternatives: string[]; rationale: string; at: string };
+  evidence: { type?: string; id?: string; [k: string]: unknown }[];
+  before: SlideLaunch | null;
+  after: SlideLaunch | null;
+  reason_es: string;
+};
+
 export const ROLE_ES: Record<string, string> = {
   organizer: "Organización",
   mentor: "Mentor",

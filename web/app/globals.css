@@ -308,3 +308,35 @@
     background: color-mix(in srgb, var(--vc) 70%, transparent);
   }
 }
+
+
+/* Slide sorpresa (spec 003 FR-10, design §7): plain black on white, one card per page. */
+@media print {
+  @page {
+    margin: 18mm;
+  }
+  html:has(.slide-print),
+  html:has(.slide-print) body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .slide-print,
+  .slide-print * {
+    color: #000 !important;
+    background: transparent !important;
+    border-color: #999 !important;
+    box-shadow: none !important;
+  }
+  .slide-print {
+    max-width: none;
+    padding: 0;
+    font-size: 12pt;
+  }
+  .slide-card {
+    break-after: page;
+    break-inside: avoid;
+  }
+  .slide-card:last-child {
+    break-after: auto;
+  }
+}

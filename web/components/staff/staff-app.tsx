@@ -1,6 +1,7 @@
 "use client";
 
-import { LogOut, RefreshCw } from "lucide-react";
+import { LogOut, Printer, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Failed, Pill } from "@/components/kit";
@@ -131,9 +132,16 @@ export function StaffApp() {
                   Tocá un equipo para ver sus logros{canWrite ? " y otorgar los de staff" : ""}. Se actualiza solo cada 15 s.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={refreshAll}>
-                <RefreshCw /> Actualizar
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/staff/slide">
+                    <Printer /> Slides sorpresa
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" onClick={refreshAll}>
+                  <RefreshCw /> Actualizar
+                </Button>
+              </div>
             </div>
             {error && !teams ? (
               <Failed message={error} retry={reload} />

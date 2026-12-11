@@ -1,5 +1,7 @@
 "use client";
 
+import { Presentation } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AchievementsView } from "@/components/jury/achievements";
 import { Failed } from "@/components/kit";
@@ -73,6 +75,15 @@ export function TeamSheet({
               </Button>
             )}
           </SheetDescription>
+          {id && (
+            <div>
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/staff/slide?team=${encodeURIComponent(id)}`}>
+                  <Presentation /> Slide sorpresa
+                </Link>
+              </Button>
+            </div>
+          )}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {err ? (

@@ -11,6 +11,8 @@ import { api, ApiError, getSession, setSession } from "@/lib/api";
 import { useResource, type JuryTeam, type Vertical } from "@/lib/jury";
 import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff";
 import { AgentPanel } from "./agent";
+import { AlliancesPanel } from "./alliances";
+import { DiarioPanel } from "./diario";
 import { VerticalDialog } from "./dialogs";
 import { MessagesPanel } from "./messages";
 import { MarketPanel } from "./market";
@@ -73,6 +75,7 @@ export function StaffApp() {
   const verticals = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v])), [verticalList]);
   const branches = overview.data?.branches ?? null;
   const verticalNames = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v.name_es])), [verticalList]);
+  const teamList = useMemo(() => (teams ?? []).map((t) => ({ id: t.id, name: t.name })), [teams]);
   const teamNames = useMemo(() => Object.fromEntries((teams ?? []).map((t) => [t.id, t.name])), [teams]);
 
   const [tab, setTab] = useState("equipos");
@@ -115,6 +118,8 @@ export function StaffApp() {
               <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
               <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
               <TabsTrigger value="mercado" className="px-3">Mercado (consultor)</TabsTrigger>
+              <TabsTrigger value="diario" className="px-3">Diario</TabsTrigger>
+              <TabsTrigger value="alianzas" className="px-3">Alianzas</TabsTrigger>
               <TabsTrigger value="logros" className="px-3">Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
               {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
@@ -166,6 +171,14 @@ export function StaffApp() {
 
           <TabsContent value="mercado">
             <MarketPanel canWrite={canWrite} teamNames={teamNames} verticalNames={verticalNames} />
+          </TabsContent>
+
+          <TabsContent value="diario">
+            <DiarioPanel canWrite={canWrite} teamCount={teams?.length ?? 0} />
+          </TabsContent>
+
+          <TabsContent value="alianzas">
+            <AlliancesPanel canWrite={canWrite} teams={teamList} />
           </TabsContent>
 
           <TabsContent value="logros" className="space-y-4">

@@ -184,6 +184,60 @@ export type SurpriseSlide = {
   reason_es: string;
 };
 
+/* ---- diario de la noche (spec 003 FR-14, BR-11; routers/market_events.py) ---- */
+
+/** Factor bounds accepted by `POST /organizer/market/events` (engine/events.py FACTOR_MIN/MAX). */
+export const FACTOR_MIN = 0.5;
+export const FACTOR_MAX = 1.5;
+
+/**
+ * `GET /organizer/market/events` item, newest first. Withdrawals are rows too: `withdraws` is the
+ * id they cancel (and `params.factor` the inverse, for the log). `withdrawn_by` is the id of the
+ * withdrawal that cancelled this event, or null.
+ */
+export type MarketEvent = {
+  id: number;
+  kind: "budget_shift";
+  params: { factor: number };
+  headline_es: string;
+  body_es: string;
+  published_by: string;
+  published_at: string;
+  withdraws: number | null;
+  case_id: string | null;
+  withdrawn_by: number | null;
+};
+
+export type MarketEventIn = { kind: "budget_shift"; params: { factor: number }; headline_es: string; body_es: string };
+
+/** Product of the factors in force now: events that aren't withdrawals and weren't withdrawn (engine/events.py). */
+export const factorInForce = (events: MarketEvent[]) =>
+  events.filter((e) => e.withdraws == null && e.withdrawn_by == null).reduce((f, e) => f * e.params.factor, 1);
+
+/** Same wording as the backend's `pct_change_es`: 'bajó un 15 %', 'subió un 12,5 %', 'no cambió'. */
+export function pctChangeEs(factor: number): string {
+  const p = Math.round(Math.abs(factor - 1) * 1000) / 10;
+  if (p === 0) return "no cambió";
+  const n = p.toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  return `${factor < 1 ? "bajó" : "subió"} un ${n} %`;
+}
+
+/** The case text teams get (routers/market_events.py `_narrative`). */
+export function diarioNarrative(body_es: string, factor: number): string {
+  const impact = `El presupuesto de los consumidores ${pctChangeEs(factor)}. Impacta en tus próximos lanzamientos y encuestas, no en los que ya corriste.`;
+  return body_es.trim() ? `${body_es.trim()}\n\n${impact}` : impact;
+}
+
+/* ---- alliances (spec 003 FR-16, BR-12, OQ-09; routers/alliances.py) ---- */
+
+/** `GET /organizer/alliances` item, oldest first, dissolved ones included. */
+export type Alliance = {
+  id: number;
+  teams: [{ id: string; name: string }, { id: string; name: string }];
+  created_at: string;
+  active: boolean;
+};
+
 export const ROLE_ES: Record<string, string> = {
   organizer: "Organización",
   mentor: "Mentor",

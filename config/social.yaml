@@ -1,0 +1,10 @@
+# Social tab (spec 003 FR-08, FR-09, design §6). Stickers are a social signal, never a score
+# (BR-10). Changing an id orphans the reactions already given with it; add new ones instead.
+
+kinds: [reel, video, post]
+
+stickers:
+  - {id: me-encanta, label_es: "Me encanta", emoji: "😍"}
+  - {id: lo-usaria, label_es: "Lo usaría", emoji: "🙋"}
+  - {id: quiero-saber-mas, label_es: "Quiero saber más", emoji: "🤔"}
+  - {id: me-hizo-reir, label_es: "Me hizo reír", emoji: "😂"}

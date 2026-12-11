@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import schedule
+from gtmlab_agent import schedule, social
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph
@@ -30,6 +30,7 @@ from gtmlab_agent.routers import (
     jury_llm,
     organizer,
 )
+from gtmlab_agent.routers import social as social_routes
 from gtmlab_agent.settings import Settings
 
 
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             app.state.game,
             schedule_default=await schedule.load_default(Path(settings.schedule_path)),
         )
+        app.state.social = await asyncio.to_thread(social.load, Path(settings.social_path))
         app.state.pool = pool
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override
@@ -93,7 +95,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -104,6 +106,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(checkpoints.router)
     app.include_router(company.router)
     app.include_router(event.router)
+    app.include_router(social_routes.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
         app.include_router(jury_llm.router)

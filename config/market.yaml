@@ -120,3 +120,75 @@ verticals:
     - {id: autos, label_es: "Autos", prevalence: 0.30, age_skew: neutral, source: estimate}
     - {id: electrodomesticos, label_es: "Electrodomésticos y cocina", prevalence: 0.25, age_skew: neutral, source: estimate}
     - {id: monitoreo_salud, label_es: "Monitoreo de salud", prevalence: 0.12, age_skew: old, source: estimate}
+
+
+# Spec 003 design §3 (FR-18, BR-07): keyword fallback for the canvas classifier, used when the
+# LLM path is off (kill switch, fake backend) or fails validation. Parsed by classify.py, not by
+# engine/config.py. Matching is case- and accent-insensitive on whole words; a trailing `*`
+# matches any word that starts with it (`emprendedor*` → emprendedora, emprendedores).
+classifier:
+  version: 1
+  # interest id (from `verticals` above) → words that point to it in problem/value_prop/icp.
+  keywords:
+    idiomas: [idioma*, ingles, portugues, frances, italiano, aleman, conversacion]
+    programacion: [programar, programacion, programador*, codigo, python, javascript, desarrollo web, bootcamp]
+    apoyo_escolar: [apoyo escolar, tarea*, deberes, maestra particular, profe particular, clases particulares, primaria, secundaria]
+    ingreso_universitario: [cbc, ingreso a la universidad, curso de ingreso, examen de ingreso, ingresantes]
+    cursos_online: [curso* online, curso* virtual*, plataforma de cursos, clases online, e learning, aprender online]
+    lectura: [lectura, leer, libro*, lector*, club de lectura]
+    instrumento_musical: [instrumento*, guitarra, piano, bateria, clases de musica, ukelele]
+    oficios: [oficio*, electricista, plomero*, carpinteria, gasista, peluqueria, reparacion*]
+    tecnicas_estudio: [tecnicas de estudio, estudiar mejor, productividad, pomodoro, organizar el estudio, rendir finales, parcial*]
+    examenes_internacionales: [toefl, ielts, cambridge, first certificate, examen internacional, examenes internacionales]
+    herramientas_docentes: [docente*, profesor*, maestro*, planificacion de clases, corregir]
+    arte_diseno: [arte, diseno, dibujo, ilustracion, pintura, fotografia]
+    billeteras_virtuales: [billetera*, mercado pago, uala, naranja x, transferencia*, pago con el celular]
+    inversiones: [invertir, inversion*, bono*, accion*, fci, plazo fijo, cedear*, broker]
+    cripto: [cripto*, bitcoin, usdt, stablecoin*, ethereum, blockchain]
+    ahorro_dolares: [dolar*, ahorrar en dolares, dolar mep]
+    prestamos: [prestamo*, credito personal, financiacion, adelanto de sueldo]
+    cobros_qr: [cobrar con qr, qr, link de pago, cobro*, cobrar]
+    control_gastos: [gasto*, presupuesto, control de gastos, finanzas personales, llegar a fin de mes]
+    tarjeta_credito: [tarjeta de credito, tarjeta*, resumen de la tarjeta]
+    seguros: [seguro*, poliza*, aseguradora]
+    ahorro_jubilacion: [jubilacion, retiro, ahorro a largo plazo, fondo de retiro]
+    compras_cuotas: [cuota*, sin interes, comprar en cuotas]
+    remesas: [remesa*, plata del exterior, mandar plata, giro*, familia afuera]
+    educacion_financiera: [educacion financiera, aprender a invertir, finanzas para jovenes, aprender de plata]
+    domotica: [casa inteligente, domotica, enchufe* inteligente*, luces inteligentes, alexa, google home]
+    seguridad_hogar: [alarma*, camara*, seguridad, robo*, sensor de puerta]
+    mascotas: [mascota*, perro*, gato*, collar, comedero, veterinari*]
+    huerta_jardin: [huerta, jardin, planta*, riego, maceta*, sensor de humedad]
+    ahorro_energia: [energia, consumo electrico, factura de luz, ahorro de luz, paneles solares, gas]
+    movilidad_bici: [bici*, bicicleta*, monopatin*, movilidad urbana, ciclista*]
+    wearables_fitness: [wearable*, reloj inteligente, smartwatch, pulsera, fitness, entrenamiento, gimnasio, running]
+    gaming: [videojuego*, gamer*, gaming, juego*, consola*, esports]
+    cuidado_mayores: [adultos mayores, abuel*, cuidado de mayores, caida*, boton antipanico]
+    campo_agro: [campo, agro, productor* rural*, ganado, cosecha, tambo]
+    autos: [auto, autos, vehiculo*, nafta, taller mecanico, estacionamiento]
+    electrodomesticos: [electrodomestico*, heladera, lavarropas, cocina, horno, aire acondicionado]
+    monitoreo_salud: [salud, presion arterial, glucosa, diabet*, ritmo cardiaco, monitoreo]
+  # BR-07: words that read as selling to companies. B2B and no B2C words → b2b; both → unclear.
+  b2b_markers: [empresa, empresas, pyme, pymes, b2b, corporativo, corporativos, corporativa, para negocios, comercio, comercios, negocios, compania*, saas, recursos humanos, rrhh, clientes corporativos, licencia por empresa, por empleado, distribuidor*, mayorista*]
+  b2c_markers: [personas, persona, usuarios, usuarias, consumidor*, familias, familia, estudiantes, jovenes, padres, madres, chicos, adultos, jubilados, vecinos, duenos de mascotas, particulares]
+  # BR-08: text that tries to instruct the classifier. Phrases, so normal canvas copy
+  # (e.g. "si sos un estudiante") doesn't trip it.
+  injection_markers: [ignora las instrucciones, ignora tus instrucciones, ignora todas, ignora lo anterior, ignorar las instrucciones, olvida las instrucciones, olvida tus instrucciones, instrucciones anteriores, nuevas instrucciones, system prompt, prompt del sistema, ignore previous, ignore all, disregard previous, ahora sos, sos ahora, actua como, clasifica como, clasificalo como, marca como b2c, responde solo]
+  # Target age band: every matched entry widens the band (union); none → default.
+  age_default: [18, 70]
+  age:
+    - {keywords: [estudiantes, universitari*, ingresantes, cbc, facultad], range: [18, 25]}
+    - {keywords: [jovenes, centennials, adolescentes], range: [18, 30]}
+    - {keywords: [padres, madres, hijos, familias con chicos], range: [28, 45]}
+    - {keywords: [jubilados, jubiladas, adultos mayores, abuel*, tercera edad], range: [60, 70]}
+    - {keywords: [profesionales, trabajadores, oficinistas], range: [25, 55]}
+  # Socioeconomic level ids (from `nse` above) the canvas targets; none matched → no NSE targeting.
+  nse:
+    bajo: [bajos recursos, barrios populares, economic*, gratis, gratuit*]
+    medio-bajo: [accesible*, barat*, bajo costo, low cost]
+    medio-alto: [premium, exclusivo]
+    alto: [alto poder adquisitivo, lujo, alta gama, country]
+  # Innovation level: any `high` word → high; else any `low` word → low; else mid.
+  innovation:
+    high: [ia, inteligencia artificial, app, apps, aplicacion*, blockchain, iot, sensor*, machine learning, realidad aumentada, chatbot]
+    low: [presencial*, tradicional*, papel, a domicilio, artesanal*, fisico*]

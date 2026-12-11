@@ -2,6 +2,11 @@
 
 The team_id comes from the URL and lives in the runtime context, never in model-visible state, so
 every tool reads only that team. Thread: `jury:<juror_id>:<team_id>`.
+
+Spec 003 tools (FR-03, T-24) add a `cite` key to every row they return, so the model cites what it
+was given: `d:` decision, `c:` submission, `l:` launch, `s:` encuesta (001 design §5.2), plus `r:`
+case resolution, `m:` cash entry, `f:` form version and `p:` post for rubric evidence and posts.
+None of them scores: the jury decides (ADR-0004, BR-03).
 """
 
 import json
@@ -16,15 +21,33 @@ from langgraph.runtime import Runtime
 from langgraph.types import Checkpointer
 
 from gtmlab_agent import achievements as ach
-from gtmlab_agent import prompts
+from gtmlab_agent import company, evidence, prompts, social
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, LLMRole
 from gtmlab_agent.llm.types import Message
+from gtmlab_agent.rubric import Rubric
 from gtmlab_agent.timeline import team_timeline
 
 MAX_STEPS = 16
 NOT_FOUND = "No hay registro de eso para este equipo."
+NO_LAUNCHES = "Sin lanzamientos registrados para este equipo todavía."
+COLOUR_NOTE = "Color, no puntaje: muestran cómo comunica el equipo, no cuentan para la rúbrica."
+PITCH_ONLY = "Sin evidencia en la plataforma: este criterio se juzga en el pitch y las preguntas."
+
+# evidence item type -> citation prefix (see the module docstring)
+CITE_PREFIX = {
+    "decision": "d",
+    "submission": "c",
+    "launch": "l",
+    "survey": "s",
+    "case_resolution": "r",
+    "cash": "m",
+    "form": "f",
+    "post": "p",
+}
+# Engine bookkeeping a juror never needs (it only identifies the inputs).
+TRACTION_HIDDEN = ("inputs_hash", "engine_version")
 
 
 @dataclass(frozen=True)
@@ -35,6 +58,8 @@ class QADeps:
     gateway: Gateway
     achievements: ach.AchievementConfig | None = None  # spec 004: get_achievements
     log_as: LLMRole | None = None  # 'eval' when an eval drives the graph
+    rubric: Rubric | None = None  # spec 003 FR-03: get_rubric_evidence criteria
+    social_cfg: social.SocialConfig | None = None  # spec 003 FR-09: sticker ids for get_posts
 
 
 class QAState(TypedDict, total=False):
@@ -83,8 +108,113 @@ async def _get_submission(deps: QADeps, args: dict[str, Any]) -> Any:
 
 
 async def _get_traction(deps: QADeps, args: dict[str, Any]) -> Any:
-    # The engine tables (roadmap A2/C4) don't exist yet.
-    return "Sin datos del motor todavía: no hay lanzamientos ni hoja de tracción registrados."
+    """The engine's traction sheet per launch (spec 003 FR-17), with the budget that bought it."""
+    async with scoped_tx(deps.pool, deps.ctx) as conn:
+        rows = await company.launches(conn, deps.team_id)
+    if not rows:
+        return NO_LAUNCHES
+    wanted = args.get("launch_no")
+    if wanted is not None:
+        rows = [r for r in rows if str(r["launch_no"]) == str(wanted)]
+        if not rows:
+            return NOT_FOUND
+    out = []
+    for r in rows:
+        sheet = {k: v for k, v in (r["traction"] or {}).items() if k not in TRACTION_HIDDEN}
+        out.append(
+            {
+                "cite": f"l:{r['launch_no']}",
+                "launch_no": r["launch_no"],
+                "ran_at": r["ran_at"],
+                "form_version": r["form_version"],
+                "budget_usd": r["budget_usd"],
+                "budget": r["budget"],
+                **sheet,
+            }
+        )
+    return out
+
+
+async def team_surveys(conn: evidence.Conn, team_id: str) -> list[dict[str, Any]]:
+    """A team's encuestas with their results, oldest first (spec 003 FR-13). Also the brief's."""
+    rows = await (
+        await conn.execute(
+            "select id, created_at, launch_window, question_kind, target, wording, result, gap"
+            " from survey where team_id = %s order by created_at, id",
+            (team_id,),
+        )
+    ).fetchall()
+    return [
+        {
+            "cite": f"s:{r['id']}",
+            "id": r["id"],
+            "created_at": r["created_at"].isoformat(),
+            "launch_window": r["launch_window"],
+            "question_kind": r["question_kind"],
+            "target": r["target"],
+            "wording": r["wording"],
+            **(r["result"] or {}),
+            "gap": r["gap"],
+        }
+        for r in rows
+    ]
+
+
+async def _get_surveys(deps: QADeps, args: dict[str, Any]) -> Any:
+    async with scoped_tx(deps.pool, deps.ctx) as conn:
+        rows = await team_surveys(conn, deps.team_id)
+    return rows or NOT_FOUND
+
+
+def _cited(item: dict[str, Any]) -> dict[str, Any]:
+    prefix = CITE_PREFIX.get(item["type"])
+    return {"cite": f"{prefix}:{item['id']}" if prefix else None, **item}
+
+
+async def _get_rubric_evidence(deps: QADeps, args: dict[str, Any]) -> Any:
+    """Platform data a rubric criterion is judged from (FR-03, BR-04): evidence, never a score."""
+    rubric = deps.rubric or Rubric()
+    crit = next((c for c in rubric.criteria if c.id == args.get("criterion")), None)
+    if crit is None:
+        return "Ese criterio no está en la rúbrica."
+    async with scoped_tx(deps.pool, deps.ctx) as conn:
+        items = await evidence.for_criterion(conn, deps.team_id, crit.evidence)
+    out: dict[str, Any] = {
+        "criterion": crit.id,
+        "title_es": crit.title_es,
+        "question_es": crit.question_es,
+        "items": [{**_cited(dict(i)), "refs": [_cited(dict(r)) for r in i["refs"]]} for i in items],
+    }
+    if not crit.evidence:
+        out["nota"] = PITCH_ONLY
+    elif not items:
+        out["nota"] = NOT_FOUND
+    return out
+
+
+async def _get_posts(deps: QADeps, args: dict[str, Any]) -> Any:
+    """The team's live posts and sticker counts (FR-08, FR-09). Colour for the jury, not score."""
+    async with scoped_tx(deps.pool, deps.ctx) as conn:
+        posts = await social.feed(
+            conn, deps.social_cfg or social.DEFAULT, viewer_team=None, team_id=deps.team_id
+        )
+    if not posts:
+        return NOT_FOUND
+    return {
+        "nota": COLOUR_NOTE,
+        "posts": [
+            {
+                "cite": f"p:{p['id']}",
+                "id": p["id"],
+                "kind": p["kind"],
+                "url": p["url"],
+                "caption": p["caption"],
+                "created_at": p["created_at"],
+                "reactions": p["reactions"],
+            }
+            for p in posts
+        ],
+    }
 
 
 async def _get_achievements(deps: QADeps, args: dict[str, Any]) -> Any:
@@ -141,7 +271,12 @@ TOOLS: dict[str, tuple[dict[str, Any], ToolFn]] = {
     "get_traction": (
         {
             "name": "get_traction",
-            "description": "Hoja de tracción de los lanzamientos del equipo.",
+            "description": (
+                "Hoja de tracción de los lanzamientos del equipo, del motor de mercado: alcance,"
+                " compradores, conversión, CAC, LTV/CAC, PMF, ingresos, resultados por canal y"
+                " por zona, motivos de no compra, y el presupuesto de cada lanzamiento. Sin"
+                " launch_no devuelve todos."
+            ),
             "input_schema": {
                 "type": "object",
                 "properties": {"launch_no": {"type": "integer"}},
@@ -161,8 +296,60 @@ TOOLS: dict[str, tuple[dict[str, Any], ToolFn]] = {
         },
         _get_achievements,
     ),
+    # Spec 003 (T-24), appended after get_achievements for the same reason.
+    "get_rubric_evidence": (
+        {
+            "name": "get_rubric_evidence",
+            "description": (
+                "Los registros de la plataforma con los que el jurado juzga un criterio de la"
+                " rúbrica (decisiones, casos, lanzamientos, caja, formulario, entregas,"
+                " encuestas), en orden, cada uno con lo que cita. Es evidencia, no puntaje."
+            ),
+            "input_schema": {
+                "type": "object",
+                "properties": {"criterion": {"type": "string"}},  # enum: tool_schemas()
+                "required": ["criterion"],
+                "additionalProperties": False,
+            },
+        },
+        _get_rubric_evidence,
+    ),
+    "get_surveys": (
+        {
+            "name": "get_surveys",
+            "description": (
+                "Encuestas al mercado del equipo: pregunta, tipo, cuántos dijeron que sí sobre la"
+                " muestra, cortes por zona, edad y NSE, o si el mercado no tenía el dato."
+            ),
+            "input_schema": _NONE,
+        },
+        _get_surveys,
+    ),
+    "get_posts": (
+        {
+            "name": "get_posts",
+            "description": (
+                "Posts del equipo en la pestaña social, con sus stickers. Son color para el"
+                " jurado, no puntaje."
+            ),
+            "input_schema": _NONE,
+        },
+        _get_posts,
+    ),
 }
-TOOL_SCHEMAS = [schema for schema, _ in TOOLS.values()]
+
+
+def tool_schemas(rubric: Rubric | None) -> list[dict[str, Any]]:
+    """The tool list sent to the model. `get_rubric_evidence` takes one of the rubric's criterion
+    ids; the rubric is loaded once at boot, so the list stays fixed for the cached prefix."""
+    ids = [c.id for c in rubric.criteria] if rubric else []
+    out = []
+    for name, (schema, _) in TOOLS.items():
+        if name == "get_rubric_evidence" and ids:
+            props = {"criterion": {"type": "string", "enum": ids}}
+            schema = {**schema, "input_schema": {**schema["input_schema"], "properties": props}}
+        out.append(schema)
+    return out
 
 
 async def agent(state: QAState, runtime: Runtime[QADeps]) -> dict[str, Any]:
@@ -174,7 +361,7 @@ async def agent(state: QAState, runtime: Runtime[QADeps]) -> dict[str, Any]:
         ctx=Ctx(role=deps.ctx.role, team_id=deps.team_id, actor_id=deps.ctx.actor_id),
         system=system,
         messages=state["messages"],
-        tools=TOOL_SCHEMAS,
+        tools=tool_schemas(deps.rubric),
         on_delta=lambda t: writer({"type": "token", "text": t}),
         log_as=deps.log_as,
     )

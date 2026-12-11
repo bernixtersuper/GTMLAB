@@ -64,6 +64,8 @@ async def ask(
         pool=app.state.pool,
         gateway=app.state.gateway,
         achievements=app.state.achievements,
+        rubric=app.state.rubric,
+        social_cfg=app.state.social,
     )
     async for e in run_question(app.state.jury_qa_graph, deps, body.question):
         yield ServerSentEvent(event=e["event"], data=e["data"])

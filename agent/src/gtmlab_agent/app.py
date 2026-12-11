@@ -15,6 +15,8 @@ from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.coach.graph import build_coach_graph
 from gtmlab_agent.company import Game
 from gtmlab_agent.db import make_pool
+from gtmlab_agent.engine import config as market_config
+from gtmlab_agent.engine_store import ensure_market
 from gtmlab_agent.jury.qa import build_jury_qa_graph
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
@@ -75,6 +77,11 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             app.state.game,
             schedule_default=await schedule.load_default(Path(settings.schedule_path)),
         )
+        market_path = Path(settings.market_path)
+        app.state.market_version = None
+        if settings.market_autoload and await asyncio.to_thread(market_path.exists):
+            cfg = await asyncio.to_thread(market_config.load, market_path)
+            app.state.market_version = await ensure_market(pool, cfg)
         app.state.pool = pool
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override

@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web eval infra-init infra-plan infra-first-deploy deploy cloud-seed
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market eval infra-init infra-plan infra-first-deploy deploy cloud-seed
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -19,6 +19,9 @@ dev: db        ## agent service with reload, against the compose Postgres
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest
+
+market:        ## generate the synthetic market (spec 003 §2.1) and print its distributions; no DB
+	cd agent && uv run python -m gtmlab_agent.engine market --summary
 
 # On-demand LLM evals (CONTRIBUTING §6). BACKEND=bedrock spends real money: quote the cost first.
 # make eval SUITE=voseo BUDGET_USD=0.10 [BACKEND=fake]

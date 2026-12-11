@@ -21,6 +21,7 @@ from gtmlab_agent.engine_store import ensure_market
 from gtmlab_agent.jury.qa import build_jury_qa_graph
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Backend
+from gtmlab_agent.market_chat import build_market_chat_graph
 from gtmlab_agent.migrate import migrate
 from gtmlab_agent.routers import (
     auth,
@@ -32,6 +33,7 @@ from gtmlab_agent.routers import (
     jury,
     jury_llm,
     market,
+    market_chat,
     organizer,
     rubric,
 )
@@ -70,6 +72,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             await checkpointer.setup()
         app.state.coach_graph = build_coach_graph(checkpointer)
         app.state.jury_qa_graph = build_jury_qa_graph(checkpointer)
+        app.state.market_chat_graph = build_market_chat_graph(checkpointer)
         cp_path = Path(settings.checkpoints_path)
         if await asyncio.to_thread(cp_path.exists):
             await load_checkpoints(pool, cp_path)
@@ -124,6 +127,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(coach.router)
         app.include_router(jury_llm.router)
+        app.include_router(market_chat.router)
 
     @app.get("/health")
     async def health(request: Request) -> dict[str, str]:

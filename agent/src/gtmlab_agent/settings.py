@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     chat_rate_per_min: int = 6  # per team (NFR-07)
     checkpoints_path: str = "../config/checkpoints.yaml"
     cases_path: str = "../config/cases.yaml"  # spec 002 case library and game settings
+    rubric_path: str = "../config/rubric.yaml"  # spec 003 FR-02: jury rubric, weights, tie margin
     schedule_path: str = "../config/schedule.yaml"  # spec 002 FR-30: default until staff save one
     # spec 003 FR-17: synthetic market, loaded into `persona` at boot when the table is empty
     market_path: str = "../config/market.yaml"

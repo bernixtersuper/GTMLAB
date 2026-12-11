@@ -1,0 +1,92 @@
+# Jury rubric (spec 003 FR-02, FR-04, OQ-01, OQ-02, design §5). Mirrors
+# docs/specs/003-event-dynamic-v2/rubrica-jurado.md, which stays canonical for content: change the
+# markdown first, then this file (a test checks both list the same six criteria).
+# Weights are equal by default (OQ-01); the jury can change one here before the pitch.
+# evidence: sources the jury view offers per criterion (FR-03). Empty = judged on the pitch only.
+tie_margin: 2  # OQ-02: totals within 2 points are flagged as a tie
+criteria:
+  - id: problema
+    title_es: "Problema real"
+    question_es: >-
+      ¿El problema que dicen resolver existe y le duele a quien dicen que le vendés, o es una
+      excusa para el producto que ya querían hacer desde antes?
+    weight: 1
+    evidence: [form]
+    anchors:
+      1: "No se entiende a quién le duele ni por qué"
+      2: "Un dolor genérico, sin decir a quién afecta en concreto"
+      3: "Un dolor plausible para el ICP declarado, sin evidencia propia que lo sostenga"
+      4: "Plausible y con alguna referencia (una encuesta, una interview) que lo respalda"
+      5: "El equipo trae datos o entrevistas propias del Lab que lo sostienen directamente"
+  - id: icp
+    title_es: "ICP (perfil de cliente ideal)"
+    question_es: >-
+      ¿Está definido con precisión observable (no "jóvenes de 18 a 35") y con un tamaño de
+      mercado propio, no inventado?
+    weight: 1
+    evidence: [form, survey, "submission:cp1"]
+    anchors:
+      1: "Genérico, no accionable (\"jóvenes\", \"emprendedores\")"
+      2: "Algo más específico, pero sin tamaño de mercado"
+      3: "Específico y con un tamaño estimado, sin decir de dónde sale el número"
+      4: "Específico, con tamaño estimado y su fuente"
+      5: >-
+        Específico, con beachhead, tamaño estimado y fuente, comparado explícitamente contra el
+        número real que devolvió el simulador
+  - id: precio_canales
+    title_es: "Precio y canales"
+    question_es: >-
+      ¿Las decisiones de precio y de canal de venta están justificadas con datos propios del Lab
+      (CAC, LTV, conversión por canal), o son arbitrarias?
+    weight: 1
+    evidence: [launch, cash, form]
+    anchors:
+      1: "Sin relación visible con ningún dato del Lab"
+      2: "Coherente con la intuición, pero sin ningún número que lo respalde"
+      3: "Coherente con los datos, aunque no lo explicitan"
+      4: "Cita algún dato del Lab al justificar precio o canal"
+      5: "Cada cambio de precio o de canal cita el lanzamiento, encuesta o caso que lo motivó"
+  - id: adaptabilidad
+    title_es: "Adaptabilidad"
+    question_es: >-
+      ¿Pivotearon cuando la evidencia lo pedía, y perseveraron cuando la evidencia sostenía el
+      rumbo? Un pivot que no está en el log de decisiones no cuenta como tal acá.
+    weight: 1
+    evidence: [decision, case_resolution, launch]
+    anchors:
+      1: >-
+        Ningún cambio pese a señales claras del mercado, o cambios sin ningún fundamento visible
+      2: "Algún cambio, pero sin conexión clara con un lanzamiento o caso"
+      3: "Al menos un cambio citando alguna evidencia"
+      4: >-
+        La mayoría de los cambios (o la decisión de no cambiar) citan el lanzamiento/caso que los
+        motivó
+      5: >-
+        Cada pivot (o cada "seguimos así") cita explícitamente el lanzamiento o caso que lo
+        motivó, a lo largo de toda la noche
+  - id: pitch
+    title_es: "Pitch y ejecución"
+    question_es: >-
+      Claridad de la presentación, calidad de las respuestas en vivo. Se juzga casi enteramente en
+      el momento, no desde la plataforma.
+    weight: 1
+    evidence: []
+    anchors:
+      1: "Confuso, no responde las preguntas"
+      2: "Se entiende la idea, pero las respuestas son evasivas"
+      3: "Claro, responde con generalidades"
+      4: "Claro, la mayoría de las respuestas citan un dato propio"
+      5: "Claro, cada respuesta cita un dato propio del Lab"
+  - id: competencia
+    title_es: "Competencia y alternativas"
+    question_es: >-
+      ¿Entienden contra qué compiten? El simulador lo deja afuera a propósito, así que esto se
+      juzga solo en el pitch.
+    weight: 1
+    evidence: []
+    anchors:
+      1: "No lo mencionan"
+      2: "Lo mencionan sin nombrar a nadie concreto"
+      3: "Nombran una alternativa, sin comparar"
+      4: "Comparan contra una alternativa concreta"
+      5: "Comparan contra varias alternativas y explican su diferencial con claridad"

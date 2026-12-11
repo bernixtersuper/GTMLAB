@@ -1,6 +1,6 @@
-# Event dynamic v2 — final side-quest roster (pending Uriel's sign-off)
+# Event dynamic v2 — final side-quest roster
 
-Status: **decided by Bernardo (2026-12-08), pending Uriel's confirmation.** This supersedes the
+Status: **decided by Bernardo (2026-12-08), signed off by Uriel (2026-12-11), folded into [`requirements.md`](requirements.md).** This supersedes the
 earlier checkbox version of this file — every item below got an explicit call, not a tentative
 tier. Once Uriel confirms, fold this into `requirements.md`: extend BR-08's roster with each
 confirmed side quest (own FR, the way FR-06 covers content already), resolve OQ-06, and move the

@@ -1,6 +1,6 @@
 # Rúbrica del jurado — Tech Trek Picanthon
 
-Primer borrador. Contenido canónico de la rúbrica: cualquier cambio acá se refleja en
+Aprobada 2026-12-11. Contenido canónico de la rúbrica: cualquier cambio acá se refleja en
 [`requirements.md`](requirements.md) §4 (FR-02), no al revés.
 
 ## Cómo usarla
@@ -100,8 +100,10 @@ compitiendo por el mismo consumidor dentro del Lab), así que esto se juzga solo
 | Competencia y alternativas | | |
 | **Total** | **/30** | |
 
-## Pendiente de confirmar (no inventado, marcado a propósito)
+## Decidido (2026-12-11)
 
-- Si el peso parejo entre los seis criterios queda así o se ajusta (ver `requirements.md` OQ-01).
-- Si cada jurado puntúa los 10 equipos o se reparten (OQ-05) — afecta cuánto tiempo necesita cada
-  jurado con esta planilla antes del pitch.
+- Los seis criterios pesan igual (`requirements.md` OQ-01). El peso vive en la configuración, así
+  que el jurado lo puede cambiar antes del pitch.
+- Cada jurado puntúa los 10 equipos (OQ-05). El total de un equipo es el promedio de los jurados
+  que completaron su planilla, así que si el jurado decide repartirse esa noche, funciona igual.
+- La planilla se completa en la plataforma (`/jurado`); esta tabla queda como respaldo en papel.

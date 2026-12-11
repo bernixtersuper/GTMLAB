@@ -22,4 +22,4 @@ Each feature lives in `docs/specs/NNN-short-name/` and moves through three files
 | --- | --- | --- |
 | 001 | [GTM Lab agent](001-gtm-lab-agent/requirements.md) | requirements: approved · [design](001-gtm-lab-agent/design.md): approved (T-01 facts folded in) · [plan](001-gtm-lab-agent/plan.md): approved |
 | 002 | [Startup cases and team workspace](002-startup-cases-and-workspace/requirements.md) | requirements: approved, rev 2 (redesign, schedule, staff messages) under review · [design](002-startup-cases-and-workspace/design.md): draft with rev 2 §9 |
-| 003 | [Event dynamic v2](003-event-dynamic-v2/requirements.md) | requirements: draft, grilling (OQ-04/OQ-05 open) |
+| 003 | [Event dynamic v2](003-event-dynamic-v2/requirements.md) | requirements: approved 2026-12-11 · [design](003-event-dynamic-v2/design.md): approved to build · [plan](003-event-dynamic-v2/plan.md): approved |

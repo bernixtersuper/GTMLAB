@@ -1,0 +1,193 @@
+# 003 — Event dynamic v2: design
+
+Status: **draft 2026-12-11, approved to build** · Requirements: [requirements.md](requirements.md) (approved) · Plan: [plan.md](plan.md)
+
+Same service, database, auth and web app as [002 design](../002-startup-cases-and-workspace/design.md), plus the roles, `/jurado` and `/staff` areas from [004 design](../004-strategic-layer/design.md) (PR #6). Everything new is a **platform router** (no LLM, works with the kill switch on) except the classifier (FR-18) and the optional staff market chat (FR-11 S part), which go through the existing LLM gateway.
+
+## 1. Architecture and seams (C-02)
+
+```
+web/ ── team tabs (Lab, Mercado, Encuestas, Social, Cómo se juega)
+     ── /jurado (rubric, evidence, posts)      ── /staff (scores, market, diario, alianzas, slide)
+          │ fetch + Bearer (contract §4, fixed first)
+agent service (FastAPI)
+  ├─ engine/          pure, deterministic, no DB: market gen, affinity, channels, purchase, traction, survey
+  ├─ engine_store.py  DB adapter: load personas, persist launches/surveys/attributes/events
+  ├─ classify.py      LLM classifier behind the gateway + hash cache + keyword fallback
+  ├─ rubric.py · social.py · alliances.py · surprise.py
+  └─ routers/ launch.py · market.py · rubric.py · social.py
+       │
+   Postgres (RLS per team; posts/reactions public by BR-10)
+```
+
+**Seams that let two people work in parallel:**
+
+1. `engine/` is a pure Python package: `run_launch(market, classified_form, budget, events, seed) -> Traction`. Unit-tested without a database. Whoever owns the engine never touches routers until the launch ticket.
+2. The HTTP contract in §4 is fixed by this document. Frontend tickets build against it with fixtures or the dev seed before the backend lands; the backend is done when the contract tests pass.
+3. The classifier is an interface `classify(form, vertical) -> Classification`. The engine tickets use the keyword fallback; the agentic ticket swaps in the LLM path behind the same interface.
+
+**Migrations** start at `012_` because PR #6 uses `010_` and `011_`. The runner applies by file name, so order across branches is safe.
+
+## 2. Market engine (FR-17, NFR-02–05, ADR-0001)
+
+All numbers below are config defaults in `config/market.yaml`, calibrated in the calibration ticket (NFR-04). Currency is USD throughout (propuesta § calibración).
+
+### 2.1 Market generation (roadmap B1–B3)
+
+- `config/market.yaml` holds: zones (from `cases.yaml` `game.zones`) with population weights; age bands; socioeconomic levels (NSE) with monthly disposable budget ranges in USD; Rogers adopter shares (2.5/13.5/34/34/16); channel usage rates by age band (Instagram, TikTok, university events); the **interest list per vertical** (id, label_es, prevalence, age skew, source or `estimate`).
+- `engine/market.py::generate(cfg, seed=20261218, n=10_000) -> list[Persona]` is deterministic (`random.Random(seed)`). `Persona = {id, zone, age, nse, budget_usd, adopter, interests: set[str], channels: set[str]}`.
+- Loaded into table `persona` at boot if empty (or by `make market`), with a `market_version` row recording seed and config hash. Personas are immutable.
+
+### 2.2 Appended attributes (FR-12, BR-09)
+
+Table `market_attribute` *append-only*: `key`, `label_es`, `prevalence` (0–1), `by_segment jsonb` (optional overrides per zone / age band / NSE), `source`, `added_by`, `added_at`. **Values are not stored**: `has_attr(persona, attr) = hash01(persona.id, attr.key) < prevalence_for(persona)`, where `hash01` is a stable SHA-256 → [0,1). Same persona, same value, forever; no rewrite of the persona table. A launch only reads attributes with `added_at <= ran_at` (it never changes a past launch).
+
+### 2.3 Affinity (roadmap C1)
+
+`affinity(persona, cf: ClassifiedForm, events) -> (score 0–100, reasons[])`, pure. Components, weights in config:
+
+| Component | Signal |
+| --- | --- |
+| interest | persona has any of `cf.interests` (main driver) |
+| age fit | persona age inside `cf.target_age` |
+| price vs budget | `price_usd / effective_budget` (events scale the budget, §2.6) |
+| adopter × innovation | high innovation favours innovators/early adopters |
+| zone served | persona zone in the canvas `zones` (else not reachable at all) |
+
+Each component that pulls the score down adds a reason code (`low_affinity`, `price_vs_income`, `age_mismatch`, `late_adopter`), counted in the traction sheet.
+
+### 2.4 Channels (roadmap C2) and alliances (FR-16)
+
+A launch budget is `{instagram_usd, tiktok_usd, influencers: [{id, shared_with?}], events: [{id, shared_with?}]}`.
+
+- **Ads (Instagram/TikTok):** clicks = `budget / cpc`; impressions = clicks / ctr. The engine picks the reached set deterministically: personas who use the channel, live in served zones and match the targeting derived from `cf` (interests, age), ranked by `hash01(team_id, launch_no, channel, persona.id)`; untargeted fill comes from the rest of the channel's users. Defaults: CPC USD 0.40, CTR 1.8 %.
+- **Influencers:** fictitious roster in config (name, interest, followers, zone mix). Cost = followers / 1000 × USD 15; reach = followers × reach rate (nano 1.8 %, micro 0.5 %), drawn from personas with that interest.
+- **University events:** fixed cost and reach, personas 18–25 in the event's zone.
+- **Shared buy:** if `shared_with` names the team's registered ally (`alliance` table), the cash charge is 50 %; reach is computed independently for each team's product. Not allied → 409.
+
+### 2.5 Purchase, referrals and traction (roadmap C3, C4)
+
+- A reached persona buys if `affinity >= 70`. Buyers with `affinity >= 90` refer 2 personas (deterministic pick: same zone, shared interest, not yet reached), who buy if `>= 70`. One referral round.
+- `Traction` keeps the existing `launch.traction` JSON shape (web `Launch` type) and fills every field: `reach, clicks, buyers, conversion, cac, revenue_usd, ltv_usd (price × 12), ltv_cac, pmf_pct (share of buyers with affinity ≥ 85, Sean Ellis proxy), by_zone[], by_channel[], reasons[]`. Plus `engine_version` and `inputs_hash`.
+- Spend is charged to cash (`category: launch` / `influencer`) and revenue booked (`category: revenue`) in the same transaction as the `launch` row. Insufficient cash refuses the launch (002/BR-11).
+
+### 2.6 Broadcast market events (FR-14, BR-11)
+
+Table `market_event` *append-only*: `id, kind ('budget_shift'), params jsonb ({factor: 0.85}), headline_es, published_by, published_at`. A launch applies every event with `published_at <= ran_at`, in order: `budget_shift` multiplies `budget_usd`. Publishing also creates a live case (002 `case_def` source `live`, `targets null`) from the headline, so every team gets the diario as a case. Withdrawal is a new event with the inverse factor (no deletes).
+
+### 2.7 Encuestas (FR-13)
+
+`POST /surveys {question_kind, target, wording}`, kinds:
+
+| Kind | Example | Answer from |
+| --- | --- | --- |
+| `interest` | "¿Te interesa el pilates?" | interest membership |
+| `behaviour` | "¿Pagaste por clases en el último mes?" | interest ∧ budget fit (faithful) |
+| `hypothetical` | "¿Comprarías X a USD 12?" | affinity ≥ 50 (inflated on purpose: lower bar than purchase) |
+| `attribute` | "¿Tenés ceguera?" | appended attribute (§2.2) |
+
+Sample: 100 personas from the whole market, chosen by `hash01(team_id, normalized(question))`, so the same question from the same team returns the same sample and answer. Result: counts, share, breakdown by zone/age/NSE. Stored in `survey` *append-only*. Cap per launch window and cost from config (OQ-08). If the question needs a data point no attribute covers, the response says `gap: true` and the staff view lists it (input for the data-gap rule).
+
+### 2.8 Launch windows (FR-17)
+
+Launch `n` is accepted while `now < close(cierre-l{n})` from the saved schedule (002 `schedule.py`) and the team has done `n-1` launches. Launch 4 → 409. The provisional `launch` table becomes the engine's table (same columns plus `budget jsonb`, `classification_hash`, `engine_version`); `seed_demo_team.py` switches to calling the engine.
+
+### 2.9 Plan B (NFR-05)
+
+`python -m gtmlab_agent.engine run canvas.yaml --budget budget.yaml` prints the traction sheet using the same market and keyword classifier, no database.
+
+## 3. Classifier (FR-18, roadmap D1) — agentic
+
+- Input: canvas fields (`problem, value_prop, icp, price_usd, pricing_model, zones, channels`) and the team's vertical. Output (structured, closed enums): `interests[]` (only ids inside the vertical's list), `target_age {min,max}`, `nse[]`, `innovation (low|mid|high)`, `market (b2c|b2b|unclear)`, `injection_suspected bool`.
+- Haiku through the existing gateway (`role: classifier`), canvas wrapped as untrusted text (001 `<team_message>` pattern). Cached in table `classification (input_hash pk, output jsonb, model, created_at)`: the same canvas never calls the LLM twice (propuesta § temperatura 0).
+- Keyword fallback (`classify_keywords`) when the kill switch is on, the backend is `fake`, or the LLM fails validation. Tests use it.
+- `market != b2c` or `injection_suspected` → row in 001 `flag` (staff see it in `/staff`); the launch still runs (BR-07: staff decide).
+- Evals: `evals/classifier/` (determinism, injection, B2B detection), run only with a quoted budget (CLAUDE.md).
+
+## 4. HTTP contract (fixed first; C-02)
+
+All JSON. Errors: 403 role/team, 404, 409 rule conflict (`{detail_es}`), 422 validation. Times ISO-8601 with offset.
+
+### Team
+
+| Route | Body / response | FR |
+| --- | --- | --- |
+| `GET /launches` | `[Launch]` (existing shape, §2.5) | FR-17 |
+| `GET /launches/window` | `{next_launch_no, closes_at, open: bool, cash_usd}` | FR-17 |
+| `GET /channels` | `{ads: [{id, label_es, cpc_usd, ctr}], influencers: [{id, name, interest, followers, cost_usd}], events: [{id, label_es, zone, cost_usd, reach}]}` | FR-17 |
+| `POST /launches` | `{instagram_usd, tiktok_usd, influencers:[{id, shared_with?}], events:[{id, shared_with?}]}` → `Launch` · 409 window closed / no cash / not allied | FR-17, FR-16 |
+| `GET /surveys` · `POST /surveys` | `{question_kind, target, wording}` → `{id, sample_size, yes, share, by_zone[], by_age[], by_nse[], gap}` | FR-13 |
+| `GET /feed` | `[{id, team: {id, name, vertical}, kind, url, caption, created_at, reactions: {sticker: count}, mine: [sticker]}]` (all teams) | FR-08, FR-09 |
+| `POST /posts` · `POST /posts/{id}/withdraw` | `{kind: reel|video|post, url, caption}` | FR-08 |
+| `POST /posts/{id}/reactions` · `DELETE /posts/{id}/reactions/{sticker}` | `{sticker}` · own post → 403 | FR-09 |
+| `GET /stickers` | `[{id, label_es, emoji}]` | FR-09 |
+| `GET /alliance` | `{ally: {id, name} | null}` | FR-16 |
+
+### Jury (juror; mentor and organizer read)
+
+| Route | Body / response | FR |
+| --- | --- | --- |
+| `GET /jury/rubric` | `{criteria: [{id, title_es, question_es, anchors: {1..5}, evidence: [source]}], weights, tie_margin, closed: bool}` | FR-02 |
+| `GET /jury/teams/{id}/scores` | my latest score per criterion `{criterion: {score, note, at}}` | FR-02 |
+| `PUT /jury/teams/{id}/scores/{criterion}` | `{score 1–5, note}` → appends a row; 409 when scoring is closed | FR-02, FR-04 |
+| `GET /jury/teams/{id}/evidence?criterion=` | `[{type: decision|case_resolution|launch|cash|form|survey, id, at, title_es, summary_es, link}]` | FR-03 |
+| `GET /jury/teams/{id}/posts` | same items as `/feed`, one team | FR-06 |
+
+### Staff (organizer writes; mentor reads)
+
+| Route | Body / response | FR |
+| --- | --- | --- |
+| `GET /organizer/scores` | `{teams: [{id, name, total, by_criterion, jurors_scored}], ties: [[a, b, diff]], closed}` | FR-04, FR-05 |
+| `POST /organizer/scores/close` · `/reopen` | — | FR-02 |
+| `POST /organizer/tiebreaks` | `{teams: [a, b], winner, reason}` | FR-05 |
+| `POST /organizer/market/query` | `{zone?, age_min?, age_max?, nse?, interests?, attributes?}` → `{count, total, by_zone, by_age, by_nse}` | FR-11 |
+| `GET/POST /organizer/market/attributes` | `{key, label_es, prevalence, by_segment?, source}` | FR-12 |
+| `GET /organizer/market/gaps` | survey questions flagged `gap` | FR-12 |
+| `POST /organizer/market/chat` (SSE) | natural-language question → answer citing the query it ran (S, LLM) | FR-11 |
+| `GET/POST /organizer/market/events` | `{kind, params, headline_es}` | FR-14 |
+| `GET/POST /organizer/alliances` | `{team_a, team_b}`; 409 if either already allied | FR-16 |
+| `GET /organizer/teams/{id}/surprise-slide` | `{decision, evidence[], before: {launch_no, conversion, buyers}, after: {...}}` | FR-10 |
+
+## 5. Rubric and scoring (FR-02–FR-05)
+
+- `config/rubric.yaml` mirrors [`rubrica-jurado.md`](rubrica-jurado.md) (ids `problema, icp, precio_canales, adaptabilidad, pitch, competencia`; anchors; `evidence` sources per criterion: `adaptabilidad → [decision, case_resolution, launch]`, `precio_canales → [launch, cash, form]`, `icp → [form, survey, submission:cp1]`, `problema → [form]`, `pitch` and `competencia → []` = pitch only). The markdown file stays canonical for content; a test checks both list the same six criteria.
+- Table `rubric_score` *append-only*: `juror_id, team_id, criterion, score smallint check 1–5, note, created_at`. The latest row per `(juror, team, criterion)` counts.
+- Aggregation: juror total = Σ weight × score over the six (only complete sheets count); team total = mean of complete juror totals; `jurors_scored` shown. Ties: any pair with `|diff| <= tie_margin`.
+- `rubric_tiebreak` *append-only* and `app_flag` key `scoring_closed`.
+- Evidence (FR-03) is a read-only query per source type over existing tables; adaptabilidad returns `kind in (pivot, persevere, case, product)` decisions with their cited launch/case.
+
+## 6. Social tab (FR-06, FR-08, FR-09, BR-10)
+
+- Tables `post` and `post_withdrawal` (*append-only*), `reaction (post_id, team_id, sticker, created_at)` plus `reaction_removal`; effective reaction = latest event per `(post, team, sticker)`. Stickers in `config/social.yaml`.
+- RLS: `post` and `reaction` readable by any authenticated role (explicit BR-10 exception, with a test), writable only by the owning team. URLs validated (`https://` only, rendered as links, never embedded or fetched server-side).
+
+## 7. Slide sorpresa (FR-10)
+
+Pure function over the decision log and launches: candidate decisions `kind in (pivot, persevere)`; pick the first whose next launch moved conversion against the decision's direction; else the latest pivot; else the latest decision. Output is plain content; the staff page prints it with CSS print styles (one card per page).
+
+## 8. Schedule (FR-15, FR-19)
+
+`config/schedule.yaml` gains `kind: event` items: `fuck-up-night` 23:15–23:45 (inside `cena`), `consultor` 00:00–04:30, `diario` 03:30 (before `cierre-l3` 04:30), `slide-sorpresa` 06:00. Social tab is always open, no item.
+
+## 9. Web (frontend tickets)
+
+| Area | Route / component | FR |
+| --- | --- | --- |
+| Team | `/equipo/lanzar` launch builder (channel budget, influencers, events, shared toggle, cost preview vs cash, confirm) → result in Mercado/Métricas | FR-17, FR-16 |
+| Team | `/equipo/encuestas` question composer (kind picker, wording), results with breakdown, history | FR-13 |
+| Team | `/equipo/social` feed, post form, sticker bar | FR-08, FR-09 |
+| Team | `/equipo/consigna` "Cómo se juega" (§6 text); B2C note on the 004 picker | FR-07, FR-01 |
+| Team | Replace `NotYet` placeholders in Mercado/Canales/Métricas with engine data | FR-17 |
+| Jury | Rubric sheet in the 004 jury side panel (six criteria, 1–5 chips, anchors on hover/tap, note, autosave), evidence drawer per criterion, team posts | FR-02, FR-03, FR-06 |
+| Staff | Scores board (totals, ties, close/reopen, tie-break dialog) | FR-04, FR-05 |
+| Staff | Market: query form, attribute append, gaps list, optional chat | FR-11, FR-12 |
+| Staff | Diario publisher, alliances table, surprise slide print view | FR-14, FR-16, FR-10 |
+
+Follows 002/NFR-01 and 004/NFR-02/03: dark theme, Rioplatense copy, team screens usable at 375 px, jury and staff laptop-first.
+
+## 10. Test seams
+
+- `engine/` unit tests: generation determinism (same seed → same hash), affinity edge cases 69/70/89/90 (roadmap C3), channel reach counts, referral round, attribute prevalence ± tolerance, event factor applied only after publish. Names `test_003_fr17_*`.
+- HTTP tests against Postgres: launch window and 4th launch 409, cash charge and revenue, shared channel 50 %, survey same-question-same-answer, posts visible across teams but not other team data, reaction on own post 403, rubric append-only and aggregation, scoring closed 409, role guards.
+- Classifier: cache hit on same canvas (no second LLM call on the fake gateway), fallback with kill switch, flags raised.
+- Calibration script (`make calibrate`) runs 10–15 known ideas and prints a ranking (NFR-04); not part of `make test`.

@@ -41,6 +41,7 @@ __all__ = [
     "WORD_OF_MOUTH_LABEL",
     "LaunchResult",
     "SpendLine",
+    "budget_record",
     "inputs_hash",
     "run_launch",
 ]
@@ -78,7 +79,8 @@ class LaunchResult:
     warnings: tuple[str, ...]  # Spanish copy for the team (from channels.reach)
 
 
-def _budget_record(b: Budget) -> dict[str, Any]:
+def budget_record(b: Budget) -> dict[str, Any]:
+    """The budget as JSON (hashed into `inputs_hash`, stored in `launch.budget`)."""
     return {
         "instagram_usd": float(b.instagram_usd),
         "tiktok_usd": float(b.tiktok_usd),
@@ -113,7 +115,7 @@ def inputs_hash(
         "engine_version": ENGINE_VERSION,
         "market_config_hash": market_cfg.config_hash,
         "form": _form_record(cf),
-        "budget": _budget_record(budget),
+        "budget": budget_record(budget),
         "team_id": team_id,
         "launch_no": launch_no,
         "budget_factor": float(budget_factor),

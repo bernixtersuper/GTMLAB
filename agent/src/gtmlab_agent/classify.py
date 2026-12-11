@@ -159,8 +159,8 @@ def _price(v: Any) -> float | None:
 def canvas_input(form_fields: dict[str, Any], vertical: str | None) -> dict[str, Any]:
     """The canvas fields the classifier reads, in a canonical shape (lists sorted, text trimmed).
 
-    TODO(004): `vertical` comes from the caller until the `team_vertical` table (spec 004, PR #6)
-    lands on main; then resolve it from the team instead.
+    `vertical` is the team's current one (spec 004 `verticals.current`), resolved by the caller;
+    None classifies across every interest.
     """
     out: dict[str, Any] = {k: str(form_fields.get(k) or "").strip() for k in TEXT_FIELDS}
     for k in LIST_FIELDS:

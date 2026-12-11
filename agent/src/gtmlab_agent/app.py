@@ -30,6 +30,7 @@ from gtmlab_agent.routers import (
     event,
     jury,
     jury_llm,
+    launches,
     market,
     market_chat,
     organizer,
@@ -121,6 +122,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(decisions.router)
     app.include_router(checkpoints.router)
     app.include_router(company.router)
+    app.include_router(launches.router)
     app.include_router(event.router)
     app.include_router(rubric.router)
     app.include_router(social_routes.router)

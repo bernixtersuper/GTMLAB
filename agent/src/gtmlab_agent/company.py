@@ -108,12 +108,18 @@ async def cash_report(conn: Conn, team_id: str) -> dict[str, Any]:
     for r in rows:
         if r["amount_usd"] < 0:
             spend[r["category"]] = spend.get(r["category"], Decimal(0)) - Decimal(r["amount_usd"])
-    launches = [r for r in rows if r["category"] == "launch"]
-    avg = (
-        sum((-Decimal(r["amount_usd"]) for r in launches), Decimal(0)) / len(launches)
-        if launches
-        else None
-    )
+    # One launch is every spend line booked under its `launch:<n>` ref (spec 003: ads, events
+    # and influencers are separate lines). A launch entry without that ref counts on its own.
+    per_launch: dict[str, Decimal] = {}
+    for i, r in enumerate(rows):
+        ref = r["ref"] or ""
+        is_launch = r["category"] == "launch" or (
+            r["category"] == "influencer" and ref.startswith("launch:")
+        )
+        if is_launch and r["amount_usd"] < 0:
+            key = ref if ref.startswith("launch:") else f"#{i}"
+            per_launch[key] = per_launch.get(key, Decimal(0)) - Decimal(r["amount_usd"])
+    avg = sum(per_launch.values(), Decimal(0)) / len(per_launch) if per_launch else None
     return {
         "balance_usd": float(bal),
         "entries": [
@@ -200,20 +206,23 @@ async def new_form_version(
     return version
 
 
-# ---- launches (provisional engine table, design §1) ----
+# ---- launches (spec 003 FR-17: written by launches.book) ----
+
+
+def launch_view(row: dict[str, Any]) -> dict[str, Any]:
+    """The `Launch` shape (web/lib/types.ts). `budget` is null on pre-engine rows."""
+    return {**row, "ran_at": row["ran_at"].isoformat(), "budget_usd": float(row["budget_usd"])}
 
 
 async def launches(conn: Conn, team_id: str) -> list[dict[str, Any]]:
     rows = await (
         await conn.execute(
-            "select launch_no, form_version, budget_usd, ran_at, traction from launch"
+            "select launch_no, form_version, budget_usd, ran_at, traction, budget from launch"
             " where team_id = %s order by launch_no",
             (team_id,),
         )
     ).fetchall()
-    return [
-        {**r, "ran_at": r["ran_at"].isoformat(), "budget_usd": float(r["budget_usd"])} for r in rows
-    ]
+    return [launch_view(r) for r in rows]
 
 
 # ---- hypotheses (FR-22) ----

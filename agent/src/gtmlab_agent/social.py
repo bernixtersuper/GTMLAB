@@ -5,6 +5,7 @@ role read them. Nothing else of a team goes into a feed item. URLs are stored an
 text, never fetched or embedded server-side.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -126,8 +127,12 @@ async def feed(
     viewer_team: str | None,
     team_id: str | None = None,
     post_id: str | None = None,
+    vertical_ids: Mapping[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Live posts, newest first, with sticker counts and the viewer team's own stickers."""
+    """Live posts, newest first, with sticker counts and the viewer team's own stickers.
+
+    `vertical_ids` is {team_id: vertical_id} (spec 004 `verticals.vertical_ids`); a team that
+    hasn't picked one shows `vertical: null`."""
     posts = await (
         await conn.execute(
             "select p.id::text, p.team_id, t.name as team_name, p.kind, p.url, p.caption,"
@@ -162,8 +167,11 @@ async def feed(
     return [
         {
             "id": p["id"],
-            # TODO(004): vertical comes from 004's `team_vertical` table (PR #6); null until then.
-            "team": {"id": p["team_id"], "name": p["team_name"], "vertical": None},
+            "team": {
+                "id": p["team_id"],
+                "name": p["team_name"],
+                "vertical": (vertical_ids or {}).get(p["team_id"]),
+            },
             "kind": p["kind"],
             "url": p["url"],
             "caption": p["caption"],

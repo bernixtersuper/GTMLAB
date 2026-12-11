@@ -20,6 +20,8 @@ T-00 (merge PR #6) gates every task that touches `/jurado`, `/staff`, the vertic
 
 ## Tasks
 
+Issues: epics #7 (backend) and #8 (frontend). T-00 #9 · T-01 #10 · T-02 #11 · T-03 #12 · T-04 #13 · T-05 #15 · T-06 #16 · T-07 #14 · T-08 #17 · T-09 #19 · T-10 #18 · T-11 #20 · T-12 #21 · T-13 #22 · T-14 #23 · T-15 #24 · T-16 #25 · T-17 #26 · T-18 #27 · T-19 #28 · T-24 #29 · T-25 #30 · T-30 #31 · T-31 #32 · T-32 #33 · T-33 #34 · T-34 #35 · T-35 #36 · T-36 #37 · T-37 #38 · T-38 #39 · T-39 #40 · T-40 #41 · T-41 #42 · T-50 #43
+
 | ID | Task | Layer · areas | Satisfies | Blocked by | Done when | Target |
 | --- | --- | --- | --- | --- | --- | --- |
 | T-00 | **Merge 004 strategic layer (PR #6)** | backend+frontend · ui-ux | 004 all | — | PR #6 merged to main | 11 Dec |

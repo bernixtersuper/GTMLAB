@@ -15,6 +15,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from gtmlab_agent import prompts
 from gtmlab_agent.app import create_app
 from gtmlab_agent.jury.qa import TOOLS, tool_schemas
 from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
@@ -360,3 +361,24 @@ def test_003_fr13_brief_rejects_an_unknown_launch_key(make):
     c, fake = make(lambda m: text_reply("## Tracción\nConvirtió 3% [l:9]."))
     r = c.get(f"/jury/teams/{OTHER}/brief", headers=auth(c, "JURY01"))
     assert r.status_code == 502 and len(fake.calls) == 2
+
+
+# ---- prompts ----
+
+
+def test_003_br03_jury_qa_prompt_has_the_no_score_rule():
+    version, text = prompts.load("jury_qa")
+    assert version == "jury-qa-v3"
+    for tool in ("get_rubric_evidence", "get_surveys", "get_posts", "get_traction"):
+        assert tool in text
+    assert "Nunca des un puntaje, una nota ni un ranking" in text
+    assert "color, no puntaje" in text
+    for key in ("[l:", "[s:", "[p:"):
+        assert key in text
+
+
+def test_003_br03_brief_prompt_cites_launches_and_surveys_without_scoring():
+    version, text = prompts.load("brief")
+    assert version == "brief-v2"
+    assert "[l:" in text and "[s:" in text
+    assert "Nunca des un puntaje, una nota ni un ranking" in text

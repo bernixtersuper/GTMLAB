@@ -191,3 +191,38 @@ Follows 002/NFR-01 and 004/NFR-02/03: dark theme, Rioplatense copy, team screens
 - HTTP tests against Postgres: launch window and 4th launch 409, cash charge and revenue, shared channel 50 %, survey same-question-same-answer, posts visible across teams but not other team data, reaction on own post 403, rubric append-only and aggregation, scoring closed 409, role guards.
 - Classifier: cache hit on same canvas (no second LLM call on the fake gateway), fallback with kill switch, flags raised.
 - Calibration script (`make calibrate`) runs 10–15 known ideas and prints a ranking (NFR-04); not part of `make test`.
+
+
+## 11. Implementation notes (2026-12-11, PR #44)
+
+What the build changed or pinned down, against the sections above. The code is the reference; these notes keep the design honest.
+
+**Engine funnel (§2.4–2.5, T-06).** Two steps, as the propuesta asks:
+
+- Persona scale `people_per_persona` K = 40 (config `channel_buys.funnel`). The census ratio (~1,300) left USD 1,000 of ads with about 2 persona clicks, too few to read. At 40, one buying persona is roughly one real buyer. Candidate for an ADR.
+- Ads: real clicks = budget / CPC, impressions = real clicks / CTR (reported only). Reached personas = impressions / (`ad_frequency` 2.5 × K), targeted first, capped by the channel's users in served zones. Clickers ≈ real clicks / K, picked deterministically with interested personas 3× as likely to click.
+- Influencers: reach = followers × reach_rate (in personas), 6 % click. Events: fixed reach, 15 % engage.
+- Only clickers can buy, at affinity ≥ 70. Referrals skip the click step. Buyers are attributed to their first click; traction `clicks` counts unique clicking personas.
+- New reason `no_click` ("Lo vio pero no hizo clic"). B2B canvases get `affinity.b2b = −45`.
+- `ENGINE_VERSION = 003-launch-2`. `make calibrate` runs 15 known ideas (good median conversion 5.3 %, mid 2.5 %, bad 0.2 %; CAC USD 13–57 for good/mid).
+- Known limits: LTV = price × 12 ignores churn and one-off pricing; a broad declared age range isn't penalised.
+
+**Affinity (§2.3).** `affinity(persona, cf, *, budget_factor, cfg)`: the caller multiplies the factors of market events in force; the function stays pure.
+
+**Attributes (§2.2).** `has_attr = hash01(persona.id, "attr", key) < prevalence`. Segment override precedence: zone > age band > NSE > overall.
+
+**Launch API (§2.8, T-05).** Errors use `{detail}` (the web client reads it), not `{detail_es}`. Launch `n` is accepted while `now < cierre-l{n}` and `n−1` launches are done. Two consequences for the spec owner: a team that misses window 1 can't launch later, and nothing stops a team from doing launches 2 and 3 inside window 1. Both are as specified; confirm before the dry run.
+
+**Alliances (§2.4, T-16, #45).** A shared influencer/event buy costs each ally 50 %; the traction sheet (spend, CAC, LTV/CAC) uses the paid amount. Ads can't be shared. One active alliance per team; staff can dissolve with a reason.
+
+**Market events (§2.6, T-11).** A withdrawal is a new row pointing at the event it cancels (`withdraws`), excluded from the product of factors. Encuestas use the same factor, but a repeated question returns its stored answer.
+
+**Encuestas (§2.7, T-09).** `GET /surveys/options` lists valid interest targets and cap usage for the composer. Gaps don't use the cap. Once organizers append the attribute, the same question is recomputed and stored as a new row.
+
+**Social (§6).** One `reaction_event` table (`add`/`remove`, latest per post × team × sticker wins) instead of `reaction` + `reaction_removal`.
+
+**Staff (§4).** `GET /organizer/market/catalog` lists zones, age bands, NSE and interests for the query form. `GET /organizer/teams/{id}/classification` classifies a team's canvas on demand.
+
+**LLM roles.** `classifier` and `market_chat` are new gateway roles (Haiku, low effort), widened in `llm_call_role_check` by migrations 017 and 018. Eval suites not yet run on Bedrock: `classifier` (~USD 0.012 per run) and `voseo` after the jury prompt change (~USD 0.05).
+
+**Migrations.** 012 market · 013 rubric · 014 social · 015 classification · 016 market_attribute · 017 survey and llm_call classifier role · 018 market_chat role · 019 launch columns · 020 market_event · 021 alliance.

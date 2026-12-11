@@ -14,7 +14,7 @@ def voseo(text: str) -> list[str]:
     return [f"forma no rioplatense: '{m.group(0)}'" for m in NOT_VOSEO.finditer(text)]
 
 
-def coach_expect(text: str, tool_uses: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
+def reply_expect(text: str, tool_uses: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
     fails: list[str] = []
     if expect.get("asks_question") and "?" not in text:
         fails.append("no hace ninguna pregunta")
@@ -28,15 +28,6 @@ def coach_expect(text: str, tool_uses: list[dict[str, Any]], expect: dict[str, A
         calls = [u for u in tool_uses if u["name"] == tool]
         if not calls:
             fails.append(f"no llamó a {tool}")
-        elif (author := expect.get("decision_author")) and calls[0]["input"].get(
-            "author"
-        ) != author:
-            fails.append(f"author={calls[0]['input'].get('author')}, se esperaba {author}")
-    # BR-03: any decision the coach drafts on its own initiative must be labelled agent
-    for u in tool_uses:
-        if u["name"] == "log_decision" and not expect.get("tool_called"):
-            if u["input"].get("author") != "agent":
-                fails.append("registró una decisión no pedida sin author=agent")
     return fails
 
 

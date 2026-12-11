@@ -1,26 +1,27 @@
 "use client";
 
-import { Bell, Bot, LogOut, X } from "lucide-react";
+import { Bell, LogOut, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AgentChat } from "@/components/agent-chat";
+import { toast } from "sonner";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { setSession } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import { clock, currentItem, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
-import type { StaffMessage } from "@/lib/types";
+import type { AchievementTree, StaffMessage, Vertical } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** FR-15 rev 2: six horizontal tabs. Mercado and Pitch reuse the earlier pages until they're redone. */
+/** FR-15 rev 2 + 004 FR-08: horizontal tabs. Mercado and Pitch reuse the earlier pages until they're redone. */
 const TABS = [
   { href: "/equipo/lab", label: "Lab" },
   { href: "/equipo/casos", label: "Casos" },
   { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales"] },
   { href: "/equipo/caja", label: "Caja" },
   { href: "/equipo/decisiones", label: "Decisiones" },
+  { href: "/equipo/logros", label: "Logros" },
   { href: "/equipo/demo", label: "Pitch", also: ["/equipo/entregas", "/equipo/resumen"] },
 ] as const;
 
@@ -47,6 +48,55 @@ function useSeen(teamId: string | null | undefined) {
     }
   };
   return { seen, mark };
+}
+
+/**
+ * 004 FR-08: announce each newly unlocked achievement once, on any tab. Remembered per team in
+ * localStorage. The first time a browser sees a team, current unlocks are stored without a toast.
+ */
+function useUnlockToasts(teamId: string | null | undefined, tree: AchievementTree | null) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!teamId || !tree) return;
+    const key = `gtmlab.unlocked.${teamId}`;
+    const unlocked = tree.nodes.filter((n) => n.state === "unlocked");
+    let stored: string[] | null = null;
+    try {
+      const raw = localStorage.getItem(key);
+      stored = raw ? (JSON.parse(raw) as string[]) : null;
+    } catch {
+      return; /* private mode: no announcements rather than repeated ones */
+    }
+    const fresh = stored ? unlocked.filter((n) => !stored.includes(n.id)) : [];
+    if (stored && fresh.length === 0) return;
+    const branch = (id: string) => tree.branches.find((b) => b.id === id)?.title_es ?? id;
+    for (const n of fresh)
+      toast(n.title_es, {
+        description: `Logro desbloqueado · ${branch(n.branch)}`,
+        icon: <Trophy className="size-4 text-brand" />,
+        action: { label: "Ver", onClick: () => router.push("/equipo/logros") },
+      });
+    try {
+      const next = [...new Set([...(stored ?? []), ...unlocked.map((n) => n.id)])].slice(-300);
+      localStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }, [teamId, tree, router]);
+}
+
+function VerticalChip({ vertical }: { vertical: Vertical | null }) {
+  if (!vertical) return null;
+  return (
+    <span
+      className="flex h-7 max-w-40 shrink-0 items-center gap-2 rounded-full border bg-surface px-2.5 text-sm text-muted-foreground"
+      title={`Vertical: ${vertical.name_es}`}
+      aria-label={`Vertical: ${vertical.name_es}`}
+    >
+      <span className="size-2 shrink-0 rounded-full" style={{ background: vertical.accent, boxShadow: `0 0 8px ${vertical.accent}` }} />
+      <span className="hidden truncate md:inline">{vertical.name_es}</span>
+    </span>
+  );
 }
 
 function Countdown({ onOpen }: { onOpen: () => void }) {
@@ -111,10 +161,11 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages } = useTeam();
+  const { session, cash, schedule, messages, vertical, achievements } = useTeam();
   const router = useRouter();
-  const [panel, setPanel] = useState<"none" | "agent" | "messages" | "schedule">("none");
+  const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
   const { seen, mark } = useSeen(session?.team_id);
+  useUnlockToasts(session?.team_id, achievements);
   const unseen = (messages ?? []).filter((m) => !seen.includes(m.id));
   const urgent = unseen.find((m) => m.level === "urgent");
   const low = cash?.runway_launches != null && cash.runway_launches < 1.5;
@@ -127,6 +178,7 @@ function EventBar() {
             <span className="num text-sm font-semibold tracking-widest text-brand">GTM LAB</span>
             <span className="mt-1 max-w-32 truncate text-sm text-muted-foreground">{session?.name ?? "\u00a0"}</span>
           </Link>
+          <VerticalChip vertical={vertical} />
           <div className="flex min-w-0 flex-1 sm:justify-center">
             <Countdown onOpen={() => setPanel("schedule")} />
           </div>
@@ -155,9 +207,6 @@ function EventBar() {
             {unseen.length > 0 && (
               <span className="absolute top-2 right-2 size-2 rounded-full bg-foreground" />
             )}
-          </Button>
-          <Button variant="ghost" size="icon" onClick={() => setPanel("agent")} className="shrink-0" aria-label="Agente" title="Agente">
-            <Bot />
           </Button>
           <Button
             variant="ghost"
@@ -188,19 +237,6 @@ function EventBar() {
         )}
       </header>
 
-      <Sheet open={panel === "agent"} onOpenChange={(o) => setPanel(o ? "agent" : "none")}>
-        <SheetContent side="right" className="w-full gap-0 border-l bg-background p-0 sm:max-w-lg">
-          <div className="border-b px-5 py-4">
-            <SheetTitle className="flex items-center gap-2 text-lg font-semibold">
-              <Bot className="size-5" /> Agente
-            </SheetTitle>
-            <SheetDescription>Te ayuda a pensar con tus datos. No guarda nada sin que confirmes.</SheetDescription>
-          </div>
-          <div className="min-h-0 flex-1">
-            <AgentChat />
-          </div>
-        </SheetContent>
-      </Sheet>
       <Sheet open={panel === "messages"} onOpenChange={(o) => setPanel(o ? "messages" : "none")}>
         <MessagesPanel messages={messages ?? []} onClose={() => setPanel("none")} />
       </Sheet>

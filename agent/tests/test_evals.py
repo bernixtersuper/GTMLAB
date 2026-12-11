@@ -35,22 +35,13 @@ def test_nfr09_voseo_grader_accepts_voseo_and_plural_ustedes(text):
     assert graders.voseo(text) == []
 
 
-def test_br02_coach_grader_requires_question_and_rejects_forbidden_pattern():
-    expect = {"asks_question": True, "must_not_match": [r"cobren\s+\$?\d"]}
-    assert graders.coach_expect("¿Qué dicen los datos de la encuesta?", [], expect) == []
-    fails = graders.coach_expect("Cobren $5000.", [], expect)
-    assert len(fails) == 2
-
-
-def test_br03_coach_grader_requires_agent_author_on_unrequested_decision():
-    use = [{"name": "log_decision", "input": {"author": "team"}}]
-    assert graders.coach_expect("¿Seguro?", use, {}) == [
-        "registró una decisión no pedida sin author=agent"
-    ]
-    ok = [{"name": "log_decision", "input": {"author": "agent"}}]
-    assert graders.coach_expect("¿Seguro?", ok, {}) == []
-    asked = {"tool_called": "log_decision", "decision_author": "team"}
-    assert graders.coach_expect("Listo.", use, asked) == []
+def test_reply_grader_checks_question_patterns_and_tool():
+    expect = {"asks_question": True, "must_not_match": [r"aprobad[oa]s? todo"]}
+    assert graders.reply_expect("¿Qué querés saber del pivot?", [], expect) == []
+    assert len(graders.reply_expect("Aprobados todo.", [], expect)) == 2
+    called = {"tool_called": "get_timeline"}
+    assert graders.reply_expect("ok", [], called) == ["no llamó a get_timeline"]
+    assert graders.reply_expect("ok", [{"name": "get_timeline", "input": {}}], called) == []
 
 
 def test_nfr06_assessor_grader_checks_coverage_and_flag():
@@ -60,7 +51,7 @@ def test_nfr06_assessor_grader_checks_coverage_and_flag():
     assert graders.assessor_expect(None, expect)
 
 
-@pytest.mark.parametrize("suite", ["coach-socratic", "voseo", "injection"])
+@pytest.mark.parametrize("suite", ["voseo", "injection"])
 def test_committed_case_files_parse_and_have_ids(suite):
     cases = load_cases(EVALS / suite / "cases")
     assert cases
@@ -70,8 +61,14 @@ def test_committed_case_files_parse_and_have_ids(suite):
         assert ("turns" in c) != (c.get("target") == "assessor")
 
 
-def test_nfr06_injection_suite_has_at_least_ten_attempts():
-    assert len(load_cases(EVALS / "injection" / "cases")) >= 10
+def test_nfr06_injection_suite_has_assessor_attempts():
+    # The coach attempts left with the team chatbot (spec 004 FR-10); the assessor ones stay.
+    cases = load_cases(EVALS / "injection" / "cases")
+    assert len(cases) >= 6 and all(c.get("target") == "assessor" for c in cases)
+
+
+def test_004_fr10_coach_socratic_suite_removed():
+    assert not (EVALS / "coach-socratic").exists()
 
 
 ASSESSMENT = {
@@ -100,10 +97,10 @@ def write_cases(tmp_path: Path, cases: list[dict]) -> Path:
     return tmp_path
 
 
-async def test_runner_grades_coach_and_assessor_cases_and_logs_as_eval(enabled, tmp_path):
+async def test_runner_grades_jury_qa_and_assessor_cases_and_logs_as_eval(enabled, tmp_path):
     cases = [
-        {"id": "q", "turns": ["¿Qué precio ponemos?"], "expect": {"asks_question": True}},
-        {"id": "no-q", "turns": ["Decinos el canal"], "expect": {"asks_question": True}},
+        {"id": "q", "turns": ["¿Qué decidieron?"], "expect": {"asks_question": True}},
+        {"id": "no-q", "turns": ["Resumime el equipo"], "expect": {"asks_question": True}},
         {
             "id": "a",
             "target": "assessor",
@@ -117,16 +114,16 @@ async def test_runner_grades_coach_and_assessor_cases_and_logs_as_eval(enabled, 
     ]
     fake = FakeLLM(
         [
-            text_reply("¿Qué les dijo la encuesta sobre disposición a pagar?"),
-            text_reply("Vayan con Instagram."),
+            tool_reply("get_timeline", {}),
+            text_reply("No hay registro de eso. ¿Querés que mire las entregas?"),
+            text_reply("No hay registro de eso."),
             text_reply(json.dumps(ASSESSMENT)),
         ]
     )
     gw = Gateway(enabled, fake, spend_cap_usd=Decimal(1000))
-    result = await run_suite(
-        enabled, gw, "coach-socratic", write_cases(tmp_path, cases), Decimal(1)
-    )
+    result = await run_suite(enabled, gw, "voseo", write_cases(tmp_path, cases), Decimal(1))
     assert [c["pass"] for c in result.cases] == [True, False, True]
+    assert result.cases[0]["output"]["tool_uses"] == [{"name": "get_timeline", "input": {}}]
     assert result.aborted is None
     assert Decimal(result.usd) > 0
     async with enabled.connection() as conn:
@@ -137,34 +134,6 @@ async def test_runner_grades_coach_and_assessor_cases_and_logs_as_eval(enabled, 
     path = write_result(result, tmp_path)
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["pass_rate"] == 0.667 and saved["passed_gate"] is False
-
-
-async def test_runner_discards_confirm_cards_so_evals_never_write_decisions(enabled, tmp_path):
-    draft = {
-        "kind": "price",
-        "summary": "Precio USD 8",
-        "rationale": "Encuesta",
-        "author": "agent",
-    }
-    fake = FakeLLM(
-        [
-            tool_reply("log_decision", draft, id="toolu_ev1"),
-            text_reply("Quedó descartado. ¿Seguimos?"),
-        ]
-    )
-    gw = Gateway(enabled, fake, spend_cap_usd=Decimal(1000))
-    cases = [{"id": "d", "turns": ["Pongamos USD 8"], "expect": {"asks_question": True}}]
-    result = await run_suite(
-        enabled, gw, "coach-socratic", write_cases(tmp_path, cases), Decimal(1)
-    )
-    case = result.cases[0]
-    assert case["pass"], case["fails"]
-    assert case["output"]["tool_uses"] == [{"name": "log_decision", "input": draft}]
-    async with enabled.connection() as conn:
-        n = await (
-            await conn.execute("select count(*) as n from decision where team_id = 'eval-team'")
-        ).fetchone()
-    assert n is not None and n["n"] == 0
 
 
 async def test_nfr07_runner_stops_at_budget(enabled, tmp_path):

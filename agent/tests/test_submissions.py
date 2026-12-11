@@ -1,18 +1,13 @@
 """Checkpoint submissions (FR-06, FR-16, BR-05, FR-19)."""
 
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from langgraph.checkpoint.memory import InMemorySaver
 
 from gtmlab_agent.app import create_app
-from gtmlab_agent.coach.graph import CoachDeps, build_coach_graph, run_turn
-from gtmlab_agent.context import Ctx
-from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
-from gtmlab_agent.llm.gateway import Gateway
+from gtmlab_agent.llm.fake import FakeLLM
 
 CONFIG = Path(__file__).parents[2] / "config" / "checkpoints.yaml"
 BEFORE_CP1 = datetime(2026, 12, 19, 1, 0, tzinfo=UTC)  # 22:00 ART, CP1 due 22:30
@@ -106,36 +101,3 @@ def test_fr16_only_organizers_reload(make_client):
     make, _ = make_client
     c = make()
     assert c.post("/organizer/checkpoints/reload", headers=auth(c, "JURY01")).status_code == 403
-
-
-async def test_fr06_chat_submission_needs_confirmation(pool, checkpoints_loaded):
-    async with pool.connection() as conn:
-        await conn.execute("update app_flag set value = 'true' where key = 'agent_enabled'")
-    team = Ctx(role="team", team_id="team-a", actor_id="team-a")
-    fake = FakeLLM([tool_reply("draft_submission", CP1, id="tc-sub"), text_reply("Entregado.")])
-    deps = CoachDeps(
-        ctx=team,
-        pool=pool,
-        gateway=Gateway(pool, fake, spend_cap_usd=Decimal(1000)),
-        now=lambda: BEFORE_CP1,
-    )
-    graph = build_coach_graph(InMemorySaver())
-    events = [
-        e async for e in run_turn(graph, deps, thread_id="t-sub", message="entregamos el cp1")
-    ]
-    card = next(e for e in events if e["event"] == "interrupt")["data"]["value"]
-    assert card["type"] == "confirm_submission" and card["draft"]["checkpoint_id"] == "cp1"
-
-    async def count():
-        async with pool.connection() as conn:
-            return (
-                await (
-                    await conn.execute(
-                        "select count(*) n from submission where thread_id = 't-sub'"
-                    )
-                ).fetchone()
-            )["n"]
-
-    assert await count() == 0
-    [e async for e in run_turn(graph, deps, thread_id="t-sub", resume={"action": "confirm"})]
-    assert await count() == 1

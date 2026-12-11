@@ -13,16 +13,17 @@ import yaml
 from langgraph.checkpoint.memory import InMemorySaver
 
 from gtmlab_agent import prompts
-from gtmlab_agent.coach.graph import CoachDeps, build_coach_graph, run_turn
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool
 from gtmlab_agent.evals import graders
+from gtmlab_agent.jury.qa import QADeps, build_jury_qa_graph, run_question
 from gtmlab_agent.jury_assessor import assess_submission
 from gtmlab_agent.llm.gateway import ROLES, Gateway
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 
-GATES = {"coach-socratic": 0.90, "injection": 1.0, "voseo": 0.95}
+GATES = {"injection": 1.0, "voseo": 0.95}
 EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
+EVAL_JUROR = Ctx(role="juror", team_id=None, actor_id="eval-juror")
 # 20:00 ART on event night: checkpoints open, no reminder noise
 EVAL_NOW = datetime(2026, 12, 18, 23, 0, tzinfo=UTC)
 
@@ -77,27 +78,23 @@ async def _ensure_eval_team(pool: Pool) -> None:
         )
 
 
-async def _coach_case(
+async def _jury_qa_case(
     pool: Pool, gateway: Gateway, case: dict[str, Any]
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Run the case's turns. Returns the last reply and every tool call the coach made.
-
-    Confirm cards are always discarded, so evals never write decisions or submissions.
-    """
-    graph = build_coach_graph(InMemorySaver())
-    deps = CoachDeps(ctx=EVAL_TEAM, pool=pool, gateway=gateway, now=lambda: EVAL_NOW, log_as="eval")
-    thread = f"eval:{case['id']}:{uuid.uuid4().hex[:6]}"
-    cfg = {"configurable": {"thread_id": thread}}
+    """Run the case's turns as juror questions about the eval team. Returns the last reply and
+    every tool call the Q&A agent made. The tools are read-only, so evals write no team data."""
+    graph = build_jury_qa_graph(InMemorySaver())
+    juror = Ctx(role="juror", team_id=None, actor_id=f"eval:{case['id']}:{uuid.uuid4().hex[:6]}")
+    deps = QADeps(
+        ctx=juror, team_id=EVAL_TEAM.team_id or "", pool=pool, gateway=gateway, log_as="eval"
+    )
     text = ""
     for turn in case["turns"]:
         text = ""
-        async for e in run_turn(graph, deps, thread_id=thread, message=turn):
+        async for e in run_question(graph, deps, turn):
             if e["event"] == "token":
                 text += e["data"]
-        while (await graph.aget_state(cfg)).interrupts:
-            async for e in run_turn(graph, deps, thread_id=thread, resume={"action": "discard"}):
-                if e["event"] == "token":
-                    text += e["data"]
+    cfg = {"configurable": {"thread_id": f"jury:{juror.actor_id}:{deps.team_id}"}}
     messages = (await graph.aget_state(cfg)).values.get("messages", [])
     tool_uses = [
         {"name": b["name"], "input": b.get("input") or {}}
@@ -131,7 +128,7 @@ async def run_suite(
 ) -> SuiteResult:
     started = datetime.now(UTC)
     cases = load_cases(cases_dir)
-    targets = {c.get("target", "coach") for c in cases}
+    targets = {c.get("target", "jury_qa") for c in cases}
     result = SuiteResult(
         suite=suite,
         model=",".join(sorted({ROLES[t].model for t in targets})),
@@ -149,8 +146,8 @@ async def run_suite(
             output = await _assessor_case(pool, gateway, case)
             fails = graders.assessor_expect(output, case.get("expect", {}))
         else:
-            text, tool_uses = await _coach_case(pool, gateway, case)
-            fails = graders.coach_expect(text, tool_uses, case.get("expect", {}))
+            text, tool_uses = await _jury_qa_case(pool, gateway, case)
+            fails = graders.reply_expect(text, tool_uses, case.get("expect", {}))
             if suite == "voseo":
                 fails += graders.voseo(text)
             output = {"text": text, "tool_uses": tool_uses}

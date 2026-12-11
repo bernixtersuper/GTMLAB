@@ -1,7 +1,7 @@
 [project]
 name = "gtmlab-agent"
 version = "0.1.0"
-description = "GTM Lab agent service: coach and jury graphs plus no-LLM platform routers (spec 001)"
+description = "GTM Lab agent service: jury graphs plus no-LLM platform routers (specs 001-004)"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "fastapi==0.165.0",

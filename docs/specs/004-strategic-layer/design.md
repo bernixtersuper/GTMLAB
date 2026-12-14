@@ -55,7 +55,7 @@ Automatic unlocks are **not stored**: computed on read from existing tables (NFR
 version: 1
 verticals:            # exactly 3 (BR-01); loader rejects any other count
   - id: a
-    name_es: "Vertical A"          # placeholder until OQ-01
+    name_es: "Edtech"              # confirmed 2026-12-13 (OQ-01): edtech, fintech, salud y bienestar
     tagline_es: "…"
     description_es: "…"
     icon: graduation-cap           # lucide icon name

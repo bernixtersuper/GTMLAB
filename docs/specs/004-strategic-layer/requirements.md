@@ -27,7 +27,7 @@ It also fixes the role model and the view each role gets, keeping access-code lo
 
 | ID | Rule |
 | --- | --- |
-| BR-01 | **Exactly 3 verticals**, defined in versioned config (`config/verticals.yaml`) and editable without a redeploy. Placeholder names until the organisers decide (OQ-01). |
+| BR-01 | **Exactly 3 verticals**, defined in versioned config (`config/verticals.yaml`) and editable without a redeploy. Names confirmed 2026-12-13: edtech, fintech, salud y bienestar (OQ-01). |
 | BR-02 | A team chooses its vertical **once**, before using the Lab. Only staff can change it afterwards; every change is kept (append-only). |
 | BR-03 | **Achievements are recognition only.** They never change cash, the market, cases, launches or any engine input, and never add jury points (extends 003/BR-08, 001/ADR-0004). |
 | BR-04 | Achievements reverse 002 §9's "no points or badges" for this one feature, on purpose. They stay **private per team**: a team sees only its own tree; jurors and staff see every team's. No ranking is shown to teams (002/BR-13 still holds for teams). |
@@ -70,7 +70,7 @@ It also fixes the role model and the view each role gets, keeping access-code lo
 
 | ID | Question | Default | Blocks |
 | --- | --- | --- | --- |
-| OQ-01 | Names of the 3 verticals? | Placeholders "Vertical A/B/C" with edtech/fintech/IoT-style copy, editable in config `(default, confirm)`. | FR-01 copy only |
+| OQ-01 | Names of the 3 verticals? | **Resolved 2026-12-13 (Bernardo):** edtech, fintech, salud y bienestar — chosen over AI, which cuts across every vertical rather than being its own customer segment. `config/verticals.yaml` updated. | FR-01 copy only |
 | OQ-02 | Cap teams per vertical? | No cap (`max_teams: null`) `(default, confirm)`. | FR-02 |
 | OQ-03 | Final branch list and nodes? | Marketing, Pitch y ventas, Números (CAC/unit economics), Research; ~4 nodes each, mix of automatic and staff `(default, confirm with Bernardo against 003 hitos)`. | FR-05 |
 | OQ-04 | Do jurors get a cross-team chat ("compará los equipos 2 y 5")? | No: one conversation per team for now `(default, confirm)`. | FR-11 |
@@ -86,3 +86,4 @@ It also fixes the role model and the view each role gets, keeping access-code lo
 ## 8. Changelog
 
 - 2026-12-08: first draft from Uriel's 2026-12-08 decisions: chatbot removed for teams, kept for jury as a full-screen chat; 3 verticals with a power-up style picker; achievements as recognition only; access-code login kept.
+- 2026-12-13: resolved OQ-01. Verticals named edtech, fintech, salud y bienestar (BR-01); `config/verticals.yaml` updated with real name/tagline/description/icon per vertical.

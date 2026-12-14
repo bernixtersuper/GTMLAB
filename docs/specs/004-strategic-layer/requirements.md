@@ -9,7 +9,7 @@ Builds on [001](../001-gtm-lab-agent/requirements.md), [002](../002-startup-case
 Three changes agreed on 2026-12-08:
 
 1. **Strategy over form-filling.** Teams can lean into a GTM specialisation (marketing, pitch and sales, unit economics, research) and get **recognition** for it through an optional achievements tree. This gives 003/BR-08's side quests a visible home and gives the jury a quick read of where each team put its effort.
-2. **Verticals.** The competition runs in exactly **3 verticals** (names not defined yet, e.g. edtech, fintech, IoT). A team starts by choosing one from a 3-card picker.
+2. **Verticals.** The competition runs in exactly **3 verticals** (edtech, fintech, salud y bienestar — confirmed 2026-12-13, §6 OQ-01). A team starts by choosing one from a 3-card picker.
 3. **No team chatbot.** Teams already have their own AI tooling. The team-facing coach (001 FR-02–FR-05 chat path, ADR-0005) is removed. The LLM stays **for the jury only**, as a full-screen chat over the teams' logged data.
 
 It also fixes the role model and the view each role gets, keeping access-code login.

@@ -331,20 +331,31 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
     );
   };
 
+  // FR-17: with no launch left or the window closed there is nothing to build, so show only the
+  // window and the way to Resultados.
+  const blockedPanel = blocked && (
+    <Panel className="flex items-start gap-3 border-warning/40">
+      <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" />
+      <div>
+        <p>{blocked}</p>
+        <Link href={noCanvas && !closed ? "/equipo/lab" : "/equipo/metricas"} className="mt-1 inline-block text-sm font-medium hover:underline">
+          {noCanvas && !closed ? "Ir al Lab →" : "Ver resultados →"}
+        </Link>
+      </div>
+    </Panel>
+  );
+  if (closed)
+    return (
+      <div className="space-y-10">
+        <WindowCard w={w} />
+        {blockedPanel}
+      </div>
+    );
+
   return (
     <div className="space-y-10 pb-28">
       <WindowCard w={w} />
-      {blocked && (
-        <Panel className="flex items-start gap-3 border-warning/40">
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-warning" />
-          <div>
-            <p>{blocked}</p>
-            <Link href={noCanvas && !closed ? "/equipo/lab" : "/equipo/metricas"} className="mt-1 inline-block text-sm font-medium hover:underline">
-              {noCanvas && !closed ? "Ir al Lab →" : "Ver resultados →"}
-            </Link>
-          </div>
-        </Panel>
-      )}
+      {blockedPanel}
 
       <Section title="Anuncios" description="Pagás por clic. El simulador elige a quién le llega según tu ICP y tus zonas.">
         <Panel className="grid gap-4 sm:grid-cols-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { Lock, LockOpen, RefreshCw, Scale } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Chips, Empty, Failed, Panel, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,48 @@ const POLL_MS = 10_000;
 
 const twoDp = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const score = (n: number | null | undefined) => (n == null ? "—" : twoDp.format(n));
+
+/** Column header for a criterion: drops the parenthetical and the part after " y ", so it fits on one line. */
+const shortTitle = (t: string) => t.replace(/\s*\(.*?\)/g, "").split(/\s+y\s+/)[0].trim() || t;
+
+/** Horizontal scroller that fades the edge where more columns are hidden (the phone scroll cue). */
+function ScrollFade({ children, className }: { children: React.ReactNode; className?: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  useEffect(() => {
+    // The Table component renders its own overflow container: that is the element that scrolls
+    const el = box.current?.querySelector<HTMLElement>('[data-slot="table-container"]');
+    if (!el) return;
+    const measure = () => {
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setEdge((e) => (e.left === left && e.right === right ? e : { left, right }));
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      ro.disconnect();
+    };
+  }, []);
+  return (
+    <div ref={box} className={cn("relative overflow-hidden rounded-xl border bg-surface", className)}>
+      {children}
+      <div
+        aria-hidden
+        className={cn("pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-surface to-transparent transition-opacity", edge.left ? "opacity-100" : "opacity-0")}
+      />
+      <div
+        aria-hidden
+        data-testid="scroll-hint-right"
+        className={cn("pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-surface to-transparent transition-opacity", edge.right ? "opacity-100" : "opacity-0")}
+      />
+    </div>
+  );
+}
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
 
@@ -106,7 +148,7 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
       </div>
       {board.error && <p className="text-sm text-warning">No pudimos actualizar: {board.error.message}</p>}
 
-      <div className="overflow-x-auto rounded-xl border bg-surface">
+      <ScrollFade>
         <Table className="text-base">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -114,8 +156,9 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
               <TableHead>Equipo</TableHead>
               <TableHead className="text-right">Total</TableHead>
               {criteria.map((c) => (
-                <TableHead key={c.id} className="max-w-28 text-right whitespace-normal" title={c.title_es}>
-                  {c.title_es}
+                <TableHead key={c.id} className="text-right" title={c.title_es}>
+                  <span aria-hidden>{shortTitle(c.title_es)}</span>
+                  <span className="sr-only">{c.title_es}</span>
                 </TableHead>
               ))}
               <TableHead className="pr-4 text-right">Jurados</TableHead>
@@ -150,7 +193,10 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
             })}
           </TableBody>
         </Table>
-      </div>
+      </ScrollFade>
+      {criteria.length > 0 && (
+        <p className="-mt-3 text-sm text-faint sm:hidden">Deslizá la tabla para ver las notas por criterio.</p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel className="space-y-3">

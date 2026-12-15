@@ -126,13 +126,21 @@ export type Launch = {
   warnings?: string[];
 };
 
-/** `GET /launches/window` (spec 003 FR-17, design §2.8). */
+/** `GET /launches/window` (spec 003 FR-17, design §2.8): one launch per window, three windows. */
 export type LaunchWindow = {
-  /** Null once every launch is done. */
+  /** The team's next launch number (sequential); null once every launch is done. */
   next_launch_no: number | null;
-  /** Close of `cierre-l{n}`; null when done or not scheduled. */
+  /** The window the clock is in (1..3); null after the last close or with no schedule. */
+  window_no: number | null;
+  /** Close of the current window (`cierre-l{window_no}`); null when no window is open. */
   closes_at: string | null;
+  /** A window is open, whether or not this team can still launch in it. */
   open: boolean;
+  /** Open window, launch left, and nothing launched in this window yet. */
+  can_launch: boolean;
+  launched_in_window: boolean;
+  /** When the next window opens (the current one's close); null in the last window. */
+  next_opens_at: string | null;
   cash_usd: number;
   launches_done: number;
   max_launches: number;

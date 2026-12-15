@@ -34,6 +34,11 @@ TEAMS = [
     ("la-det", "LADET1", "Lanza determinista"),
     ("la-h", "LAH888", "Lanza H (cripto)"),
     ("la-i", "LAI999", "Lanza I (sin canvas)"),
+    ("la-j", "LAJ101", "Lanza J (misma ventana)"),
+    ("la-k", "LAK102", "Lanza K (se salta la ventana 1)"),
+    ("la-l", "LAL103", "Lanza L (solo ventana 3)"),
+    ("la-m", "LAM104", "Lanza M (tras cierre-l3)"),
+    ("la-n", "LAN105", "Lanza N (cronograma movido)"),
 ]
 
 CANVAS = {
@@ -150,6 +155,10 @@ def launch(c, h, budget=BUDGET):
     return c.post("/launches", headers=h, json=budget)
 
 
+def at(c, day: int, hhmm: str) -> None:
+    c.app.state.clock = lambda: ba(day, hhmm)
+
+
 def rows(settings, sql, *args):
     with psycopg.connect(settings.database_url) as conn:
         return conn.execute(sql, args).fetchall()
@@ -158,18 +167,35 @@ def rows(settings, sql, *args):
 # ---- window (pure) ----
 
 
+CLOSES = [ba(18, "22:30"), ba(19, "01:30"), ba(19, "04:30")]
+
+
 def test_003_fr17_window_rules():
-    closes = {1: ba(18, "22:30"), 2: ba(19, "01:30"), 3: ba(19, "04:30")}
-    w = window(closes, 0, ba(18, "22:29"))
-    assert (w.next_launch_no, w.open, w.refusal()) == (1, True, None)
-    at_close = window(closes, 0, ba(18, "22:30"))
-    assert not at_close.open
-    assert at_close.refusal() == "La ventana del lanzamiento 1 cerró a las 22:30."
-    assert window(closes, 1, ba(18, "22:00")).next_launch_no == 2  # early launch 2 is fine
-    done = window(closes, 3, ba(18, "21:00"))
-    assert (done.next_launch_no, done.closes_at, done.open) == (None, None, False)
+    w = window(CLOSES, [], ba(18, "22:29"))
+    assert (w.window_no, w.next_launch_no, w.can_launch, w.refusal()) == (1, 1, True, None)
+    assert w.closes_at == CLOSES[0]
+    assert window(CLOSES, [], ba(18, "22:30")).window_no == 2  # the close instant belongs to 2
+    # launched in window 1: refused until window 2 opens, and says when
+    again = window(CLOSES, [1], ba(18, "22:00"))
+    assert not again.can_launch and again.launched_in_window and again.next_opens_at == CLOSES[0]
+    assert again.refusal() == "Ya lanzaste en esta ventana. La próxima ventana abre a las 22:30."
+    # a missed window 1 costs only window 1
+    late = window(CLOSES, [], ba(19, "00:00"))
+    assert (late.window_no, late.next_launch_no, late.can_launch) == (2, 1, True)
+    assert window(CLOSES, [1], ba(19, "00:00")).can_launch
+    assert not window(CLOSES, [1, 2], ba(19, "00:00")).can_launch  # window 2 already used
+    last = window(CLOSES, [1, 2], ba(19, "03:00"))
+    assert (last.next_launch_no, last.can_launch) == (3, True)
+    in_last = window(CLOSES, [3], ba(19, "03:00"))
+    assert in_last.next_opens_at is None
+    assert in_last.refusal() == "Ya lanzaste en esta ventana. No quedan más ventanas."
+    over = window(CLOSES, [1], ba(19, "05:00"))
+    assert (over.window_no, over.open, over.closes_at) == (None, False, None)
+    assert over.refusal() == "La última ventana de lanzamiento cerró a las 04:30."
+    done = window(CLOSES, [1, 2, 3], ba(18, "21:00"))
+    assert (done.next_launch_no, done.can_launch) == (None, False)
     assert done.refusal() == "Ya hiciste los 3 lanzamientos."
-    missing = window({1: ba(18, "22:30")}, 1, ba(18, "21:00"))
+    missing = window([], [], ba(18, "21:00"))
     assert not missing.open and "cronograma" in (missing.refusal() or "")
 
 
@@ -183,6 +209,12 @@ def test_003_fr17_window_before_any_launch(c):
     w = r.json()
     assert w == {
         "next_launch_no": 1,
+        "window_no": 1,
+        "can_launch": True,
+        "launched_in_window": False,
+        "next_opens_at": datetime.fromisoformat(
+            "2026-12-18T22:30:00-03:00"
+        ).isoformat(),  # window 2
         "closes_at": datetime.fromisoformat("2026-12-18T22:30:00-03:00").isoformat(),
         "open": True,
         "cash_usd": 10000.0,
@@ -215,22 +247,27 @@ def test_003_fr17_three_launches_then_the_fourth_is_refused(c, settings):
 
     w = c.get("/launches/window", headers=h).json()
     assert w["next_launch_no"] == 2 and w["launches_done"] == 1 and w["open"] is True
-    assert w["closes_at"] == datetime.fromisoformat("2026-12-19T01:30:00-03:00").isoformat()
+    assert w["window_no"] == 1 and w["launched_in_window"] is True and w["can_launch"] is False
+    assert w["closes_at"] == datetime.fromisoformat("2026-12-18T22:30:00-03:00").isoformat()
+    assert w["next_opens_at"] == w["closes_at"]
 
+    at(c, 19, "00:30")  # window 2
     assert launch(c, h).json()["launch_no"] == 2
-    c.app.state.clock = lambda: ba(19, "03:00")  # after cierre-l2, before cierre-l3
+    at(c, 19, "03:00")  # window 3
     try:
         assert launch(c, h).json()["launch_no"] == 3
         fourth = launch(c, h)
         assert fourth.status_code == 409
         assert fourth.json()["detail"] == "Ya hiciste los 3 lanzamientos."
         w = c.get("/launches/window", headers=h).json()
-        assert w["open"] is False and w["next_launch_no"] is None and w["closes_at"] is None
+        assert w["open"] is True and w["can_launch"] is False and w["next_launch_no"] is None
         assert w["launches_done"] == 3
     finally:
-        c.app.state.clock = lambda: ba(18, "21:00")
-    got = rows(settings, "select launch_no from launch where team_id = 'la-a' order by 1")
-    assert [r[0] for r in got] == [1, 2, 3]
+        at(c, 18, "21:00")
+    got = rows(
+        settings, "select launch_no, window_no from launch where team_id = 'la-a' order by 1"
+    )
+    assert [tuple(r) for r in got] == [(1, 1), (2, 2), (3, 3)]
 
 
 def test_003_fr17_ledger_shows_spend_lines_and_revenue(c, settings):
@@ -270,18 +307,110 @@ def test_003_fr17_get_launches_returns_the_engine_launch(c, settings):
 # ---- refusals ----
 
 
-def test_003_fr17_closed_window_is_409(c, settings):
-    h = ready(c, "LAE555")
-    c.app.state.clock = lambda: ba(18, "23:00")  # cierre-l1 passed, no launch done
+def test_003_fr17_second_launch_in_the_same_window_is_409(c, settings):
+    h = ready(c, "LAJ101", vertical="a")
+    assert launch(c, h).status_code == 201
+    r = launch(c, h)
+    assert r.status_code == 409
+    assert r.json()["detail"] == "Ya lanzaste en esta ventana. La próxima ventana abre a las 22:30."
+    at(c, 18, "22:29")  # still window 1
+    try:
+        assert launch(c, h).status_code == 409
+        w = c.get("/launches/window", headers=h).json()
+        assert w["launched_in_window"] and not w["can_launch"] and w["window_no"] == 1
+    finally:
+        at(c, 18, "21:00")
+    assert len(rows(settings, "select 1 from launch where team_id = 'la-j'")) == 1
+
+
+def test_003_fr17_next_window_accepts_the_second_launch(c, settings):
+    h = auth(c, "LAJ101")  # one launch, in window 1, from the test above
+    at(c, 19, "00:30")
     try:
         w = c.get("/launches/window", headers=h).json()
-        assert w["next_launch_no"] == 1 and w["open"] is False
+        assert (w["window_no"], w["can_launch"], w["launched_in_window"]) == (2, True, False)
+        r = launch(c, h)
+        assert r.status_code == 201 and r.json()["launch_no"] == 2
+        assert launch(c, h).status_code == 409  # window 2 is used
+    finally:
+        at(c, 18, "21:00")
+    got = rows(
+        settings, "select launch_no, window_no from launch where team_id = 'la-j' order by 1"
+    )
+    assert [tuple(r) for r in got] == [(1, 1), (2, 2)]
+
+
+def test_003_fr17_a_team_that_missed_windows_launches_in_the_later_ones(c, settings):
+    h = ready(c, "LAK102", form=CANVAS)  # no launches yet
+    at(c, 18, "22:35")  # window 1 closed without a launch
+    try:
+        w = c.get("/launches/window", headers=h).json()
+        assert (w["window_no"], w["next_launch_no"], w["can_launch"]) == (2, 1, True)
+        assert w["launches_done"] == 0
+        r = launch(c, h)
+        assert r.status_code == 201 and r.json()["launch_no"] == 1  # numbers stay sequential
+        at(c, 19, "03:00")
+        r = launch(c, h)
+        assert r.status_code == 201 and r.json()["launch_no"] == 2
+        assert c.get("/launches/window", headers=h).json()["launches_done"] == 2
+    finally:
+        at(c, 18, "21:00")
+    got = rows(
+        settings, "select launch_no, window_no from launch where team_id = 'la-k' order by 1"
+    )
+    assert [tuple(r) for r in got] == [(1, 2), (2, 3)]
+
+
+def test_003_fr17_window_3_alone_is_accepted(c, settings):
+    h = ready(c, "LAL103")
+    at(c, 19, "01:35")
+    try:
+        assert launch(c, h).json()["launch_no"] == 1
+    finally:
+        at(c, 18, "21:00")
+    assert rows(settings, "select window_no from launch where team_id = 'la-l'") == [(3,)]
+
+
+def test_003_fr17_nothing_after_cierre_l3(c, settings):
+    h = ready(c, "LAM104", form=CANVAS)
+    at(c, 19, "04:30")  # the close instant is already outside
+    try:
+        w = c.get("/launches/window", headers=h).json()
+        assert w["open"] is False and w["can_launch"] is False and w["closes_at"] is None
+        assert w["window_no"] is None and w["next_launch_no"] == 1
         r = launch(c, h)
         assert r.status_code == 409
-        assert "cerró" in r.json()["detail"]
+        assert r.json()["detail"] == "La última ventana de lanzamiento cerró a las 04:30."
     finally:
-        c.app.state.clock = lambda: ba(18, "21:00")
-    assert rows(settings, "select 1 from launch where team_id = 'la-e'") == []
+        at(c, 18, "21:00")
+    assert rows(settings, "select 1 from launch where team_id = 'la-m'") == []
+
+
+def test_003_fr17_window_is_kept_when_staff_move_the_schedule(c, settings):
+    """A launch stays in the window it ran in even if cierre-l1 moves past it afterwards."""
+    org = auth(c, "ORG001")
+    keys = ("id", "kind", "title_es", "starts_at", "ends_at", "checkpoint_id", "launch_no")
+    items = [
+        {k: i[k] for k in keys if i.get(k) is not None}
+        for i in c.get("/schedule", headers=org).json()["items"]
+    ]
+    h = ready(c, "LAN105", form=CANVAS)
+    at(c, 18, "23:00")  # window 2 under the saved schedule
+    assert launch(c, h).status_code == 201
+    late = datetime.fromisoformat("2026-12-19T00:00:00-03:00").isoformat()
+    moved = [{**i, "starts_at": late} if i["id"] == "cierre-l1" else i for i in items]
+    assert c.post("/organizer/schedule", headers=org, json={"items": moved}).status_code in (
+        200,
+        201,
+    )
+    try:
+        assert rows(settings, "select window_no from launch where team_id = 'la-n'") == [(2,)]
+        w = c.get("/launches/window", headers=h).json()
+        assert w["launched_in_window"] is False and w["window_no"] == 1  # a new window 1
+    finally:
+        at(c, 18, "21:00")
+        r = c.post("/organizer/schedule", headers=org, json={"items": items})
+        assert r.status_code in (200, 201), r.text
 
 
 def test_003_fr17_saved_schedule_moves_the_window(c, settings):
@@ -372,11 +501,9 @@ def test_003_fr17_concurrent_posts_make_one_launch(c, settings):
     h = ready(c, "LAG777")
     with ThreadPoolExecutor(4) as pool:
         codes = sorted(r.status_code for r in pool.map(lambda _: launch(c, h), range(4)))
-    assert codes.count(201) >= 1
+    assert codes == [201, 409, 409, 409]  # one launch per window, however many POSTs race
     got = rows(settings, "select launch_no from launch where team_id = 'la-g' order by launch_no")
-    # every 201 is its own launch number; nothing is duplicated or skipped
-    assert [r[0] for r in got] == list(range(1, codes.count(201) + 1))
-    assert set(codes) <= {201, 409}
+    assert [r[0] for r in got] == [1]
     revenue = rows(
         settings,
         "select ref from cash_entry where team_id = 'la-g' and category = 'revenue' order by ref",

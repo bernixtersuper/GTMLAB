@@ -87,7 +87,9 @@ STAFF = [
     ("men-1", "mentor", "MEN001", "Mentora"),
     ("jur-1", "juror", "JUR001", "Jurado"),
 ]
-LAUNCHER = "LAA111"  # la-a: launches 1 and 2 before the diario, 3 after
+LAUNCHER = (
+    "LAA111"  # la-a: launch 1 (window 1) and 2 (window 2) before the diario, 3 (window 3) after
+)
 LATE = "LAB222"  # la-b: first launch after the diario was withdrawn
 SURVEY = {
     "question_kind": "behaviour",
@@ -163,29 +165,30 @@ def timeline(s: Settings, *, diario: bool) -> Run:
         c.app.state.clock = lambda: clock["now"]
         org = auth(c, "ORG001")
         h = ready(c, LAUNCHER)
-        run.launches[1] = launch(c, h)
-        run.launches[2] = launch(c, h)
+        run.launches[1] = launch(c, h)  # window 1
+        clock["now"] = ba(18, "23:00")
+        run.launches[2] = launch(c, h)  # window 2: one launch per window (#62)
         run.before_publish = stored(s, "la-a")
 
-        clock["now"] = ba(18, "21:30")
+        clock["now"] = ba(18, "23:30")
         if diario:
             r = c.post("/organizer/market/events", headers=org, json=NEWS)
             assert r.status_code == 201, r.text
             run.published = r.json()
 
-        clock["now"] = ba(18, "22:00")
-        run.launches[3] = launch(c, h)
+        clock["now"] = ba(19, "02:00")
+        run.launches[3] = launch(c, h)  # window 3
         r = c.post("/surveys", headers=h, json=SURVEY)
         assert r.status_code == 201, r.text
         run.survey = r.json()
 
-        clock["now"] = ba(18, "22:15")
+        clock["now"] = ba(19, "02:15")
         if diario:
             r = c.post(f"/organizer/market/events/{run.published['id']}/withdraw", headers=org)
             assert r.status_code == 201, r.text
             run.withdrawn = r.json()
 
-        clock["now"] = ba(18, "22:20")
+        clock["now"] = ba(19, "02:20")
         run.late = launch(c, ready(c, LATE))
     return run
 
@@ -205,7 +208,7 @@ def news() -> Iterator[Run]:
 @pytest.fixture(scope="module")
 def c(news: Run) -> Iterator[TestClient]:
     with TestClient(create_app(news.settings, backend=FakeLLM([]))) as cl:
-        cl.app.state.clock = lambda: ba(18, "22:40")
+        cl.app.state.clock = lambda: ba(19, "02:40")
         yield cl
 
 
@@ -242,7 +245,7 @@ def test_003_fr14_publish_shape(news):
     assert p["headline_es"] == NEWS["headline_es"]
     assert p["body_es"] == NEWS["body_es"]
     assert p["published_by"] == "org-1"
-    assert datetime.fromisoformat(p["published_at"]) == ba(18, "21:30")
+    assert datetime.fromisoformat(p["published_at"]) == ba(18, "23:30")
     assert p["withdraws"] is None
     assert p["case_id"].startswith("live-")
 
@@ -271,8 +274,8 @@ def test_003_fr14_case_due_at_next_launch_close(news, c):
             (news.published["case_id"],),
         ).fetchone()
     assert row is not None
-    # la-c first read the case at 22:40, after cierre-l1 (22:30): due at cierre-l2
-    assert row[0] == datetime.fromisoformat("2026-12-19T01:30:00-03:00")
+    # la-c first read the case at 02:40, after cierre-l2 (01:30): due at cierre-l3
+    assert row[0] == datetime.fromisoformat("2026-12-19T04:30:00-03:00")
 
 
 def test_003_br11_list_newest_first_with_who_and_when(news, c):
@@ -285,7 +288,7 @@ def test_003_br11_list_newest_first_with_who_and_when(news, c):
     assert (p["id"], w["withdraws"]) == (news.published["id"], news.published["id"])
     assert w["params"]["factor"] == pytest.approx(1 / 0.85)
     assert w["published_by"] == "org-1"
-    assert datetime.fromisoformat(w["published_at"]) == ba(18, "22:15")
+    assert datetime.fromisoformat(w["published_at"]) == ba(19, "02:15")
     assert p["withdrawn_by"] == w["id"]
     assert w["withdrawn_by"] is None
 

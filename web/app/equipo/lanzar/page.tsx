@@ -3,7 +3,7 @@
 import { AlertTriangle, Check, Rocket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Empty, Failed, Field, Loading, Panel, Section } from "@/components/kit";
 import { MarketNav } from "@/components/market-nav";
@@ -43,6 +43,7 @@ function WindowCard({ w }: { w: LaunchWindow }) {
           {w.next_launch_no ?? "—"}
           <span className="text-base text-muted-foreground"> de {w.max_launches}</span>
         </p>
+        {w.window_no != null && <p className="mt-0.5 text-sm text-muted-foreground">Ventana {w.window_no} de {w.max_launches}</p>}
       </div>
       <div>
         <p className="text-sm text-muted-foreground">{w.closes_at ? `Cierra a las ${time(w.closes_at)}` : "Cierre"}</p>
@@ -58,12 +59,15 @@ function WindowCard({ w }: { w: LaunchWindow }) {
   );
 }
 
-/** Why the next launch can't run, in the same words as the server (launches.py `refusal`). */
+/** Why the team can't launch now, in the same words as the server (launches.py `refusal`). */
 function closedReason(w: LaunchWindow, now: Date | null): string | null {
   if (w.next_launch_no == null) return `Ya hiciste los ${w.max_launches} lanzamientos. Mirá cómo te fue en Resultados.`;
-  if (!w.closes_at) return `El cronograma no tiene cierre para el lanzamiento ${w.next_launch_no}. Avisale a la organización.`;
-  if (!w.open || (now && now.getTime() >= Date.parse(w.closes_at)))
-    return `La ventana del lanzamiento ${w.next_launch_no} cerró a las ${time(w.closes_at)}.`;
+  if (!w.open || !w.closes_at) return "La última ventana de lanzamiento ya cerró. Mirá cómo te fue en Resultados.";
+  if (now && now.getTime() >= Date.parse(w.closes_at)) return `La ventana ${w.window_no} cerró a las ${time(w.closes_at)}. Mirá cómo te fue en Resultados.`;
+  if (w.launched_in_window)
+    return w.next_opens_at
+      ? `Ya lanzaste en esta ventana. La próxima ventana abre a las ${time(w.next_opens_at)}.`
+      : "Ya lanzaste en esta ventana. No quedan más ventanas: mirá cómo te fue en Resultados.";
   return null;
 }
 
@@ -288,6 +292,14 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
   const total = totalPay(lines);
   const zones = form.fields.zones ?? [];
   const closed = closedReason(w, now);
+  const expired = !!w.closes_at && !!now && now.getTime() >= Date.parse(w.closes_at);
+  // The window ran out while the page was open: ask the server whether the next one has opened.
+  useEffect(() => {
+    if (expired) onLaunched();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expired, w.closes_at]);
+  // Earlier windows with no launch cost those launches only: the next number still counts up from the done ones.
+  const skipped = w.window_no != null && w.next_launch_no != null ? w.window_no - w.next_launch_no : 0;
   const noCanvas = form.version === 0;
   const short = total > w.cash_usd;
   const blocked = closed ?? (noCanvas ? "Primero completá el canvas en el Lab." : null);
@@ -356,6 +368,11 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
     <div className="space-y-10 pb-28">
       <WindowCard w={w} />
       {blockedPanel}
+      {skipped > 0 && !blocked && (
+        <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          Te perdiste {skipped === 1 ? "una ventana" : `${skipped} ventanas`} sin lanzar. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}, en la ventana {w.window_no}.
+        </p>
+      )}
 
       <Section title="Anuncios" description="Pagás por clic. El simulador elige a quién le llega según tu ICP y tus zonas.">
         <Panel className="grid gap-4 sm:grid-cols-2">

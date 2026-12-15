@@ -9,10 +9,12 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.routers.strategy import team_summaries
 
 router = APIRouter(prefix="/organizer")
 
 Organizer = Annotated[Ctx, require("organizer")]
+StaffReader = Annotated[Ctx, require("organizer", "mentor")]  # 004 design §1: mentors read-only
 
 
 class AgentSwitch(BaseModel):
@@ -43,7 +45,7 @@ async def reload_checkpoints(ctx: Organizer, request: Request) -> dict[str, list
 
 
 @router.get("/teams")
-async def panel(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
+async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
     """Per team: last activity, checkpoint status, open flags, LLM spend (FR-18, roadmap E4)."""
     app = request.app
     async with scoped_tx(app.state.pool, ctx) as conn:
@@ -56,16 +58,20 @@ async def panel(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
                     as open_flags,
                   (select coalesce(sum(usd), 0) from llm_call l where l.team_id = t.id)
                     as spent_usd
-                from team t order by t.id
+                from team t order by length(t.id), t.id
                 """
             )
         ).fetchall()
+        summary = await team_summaries(conn, app.state.achievements, [t["id"] for t in teams])
         out = []
         for t in teams:
             cps = await list_for_team(conn, t["id"], app.state.clock())
             out.append(
                 {
                     **t,
+                    "vertical_id": summary[t["id"]]["vertical_id"],
+                    "specialization": summary[t["id"]]["specialization"],
+                    "unlocked_count": summary[t["id"]]["unlocked_count"],
                     "last_activity": t["last_activity"].isoformat() if t["last_activity"] else None,
                     "spent_usd": str(t["spent_usd"]),
                     "checkpoints": [

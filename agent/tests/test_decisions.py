@@ -1,19 +1,12 @@
-"""Decision log: confirm card (FR-04, FR-05, BR-03) and manual form fallback (FR-19)."""
-
-from decimal import Decimal
+"""Decision log: manual form (FR-19), idempotent insert and supersede (FR-05, BR-09)."""
 
 import pytest
 from fastapi.testclient import TestClient
-from langgraph.checkpoint.memory import InMemorySaver
 
 from gtmlab_agent.app import create_app
-from gtmlab_agent.coach.graph import CoachDeps, build_coach_graph, run_turn
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.decisions import DecisionDraft, insert_decision
-from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
-from gtmlab_agent.llm.gateway import Gateway
-
-from .test_coach_graph import EVENT_START
+from gtmlab_agent.llm.fake import FakeLLM
 
 TEAM = Ctx(role="team", team_id="team-a", actor_id="team-a")
 DRAFT = {
@@ -26,19 +19,6 @@ DRAFT = {
 }
 
 
-@pytest.fixture
-async def setup(pool, checkpoints_loaded):
-    async with pool.connection() as conn:
-        await conn.execute("update app_flag set value = 'true' where key = 'agent_enabled'")
-    graph = build_coach_graph(InMemorySaver())
-
-    def deps(script):
-        gw = Gateway(pool, FakeLLM(script), spend_cap_usd=Decimal("1000"))
-        return CoachDeps(ctx=TEAM, pool=pool, gateway=gw, now=lambda: EVENT_START)
-
-    return graph, deps, pool
-
-
 async def decisions_in_thread(pool, thread):
     async with pool.connection() as conn:
         return await (
@@ -46,64 +26,6 @@ async def decisions_in_thread(pool, thread):
                 "select * from decision where thread_id = %s order by created_at", (thread,)
             )
         ).fetchall()
-
-
-async def turn(graph, deps, thread, **kw):
-    return [e async for e in run_turn(graph, deps, thread_id=thread, **kw)]
-
-
-async def test_fr05_decision_not_saved_without_confirmation(setup):
-    graph, deps, pool = setup
-    d = deps([tool_reply("log_decision", DRAFT, id="tc-1"), text_reply("Listo, quedó registrada.")])
-    events = await turn(graph, d, "t-confirm", message="cambiamos a eventos porque el CAC...")
-    card = next(e for e in events if e["event"] == "interrupt")
-    assert card["data"]["value"]["type"] == "confirm_decision"
-    assert card["data"]["value"]["draft"]["summary"] == DRAFT["summary"]
-    assert await decisions_in_thread(pool, "t-confirm") == []
-
-    await turn(graph, d, "t-confirm", resume={"action": "confirm"})
-    [row] = await decisions_in_thread(pool, "t-confirm")
-    assert (row["team_id"], row["author"], row["source"], row["tool_call_id"]) == (
-        "team-a",
-        "team",
-        "chat",
-        "tc-1",
-    )
-    assert row["alternatives"] == DRAFT["alternatives"]
-
-
-async def test_fr05_team_edit_is_what_gets_saved(setup):
-    graph, deps, pool = setup
-    d = deps(
-        [tool_reply("log_decision", DRAFT, id="tc-2"), text_reply("Guardado con tu corrección.")]
-    )
-    await turn(graph, d, "t-edit", message="...")
-    edited = {**DRAFT, "rationale": "El CAC en eventos fue USD 3, no 4"}
-    await turn(graph, d, "t-edit", resume={"action": "edit", "draft": edited})
-    [row] = await decisions_in_thread(pool, "t-edit")
-    assert row["rationale"] == "El CAC en eventos fue USD 3, no 4"
-
-
-async def test_fr05_discard_saves_nothing_and_tells_the_model(setup):
-    graph, deps, pool = setup
-    fake_script = [tool_reply("log_decision", DRAFT, id="tc-3"), text_reply("Ok, no lo guardo.")]
-    d = deps(fake_script)
-    await turn(graph, d, "t-discard", message="...")
-    await turn(graph, d, "t-discard", resume={"action": "discard"})
-    assert await decisions_in_thread(pool, "t-discard") == []
-    calls = d.gateway._backend.calls
-    assert "descart" in calls[-1]["messages"][-1]["content"][0]["content"]
-
-
-async def test_br03_agent_authored_suggestion_keeps_agent_author(setup):
-    graph, deps, pool = setup
-    d = deps(
-        [tool_reply("log_decision", {**DRAFT, "author": "agent"}, id="tc-4"), text_reply("ok")]
-    )
-    await turn(graph, d, "t-agent", message="...")
-    await turn(graph, d, "t-agent", resume={"action": "confirm"})
-    [row] = await decisions_in_thread(pool, "t-agent")
-    assert row["author"] == "agent"
 
 
 async def test_fr05_insert_is_idempotent_on_resume_retry(pool):

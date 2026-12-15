@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     checkpoints_path: str = "../config/checkpoints.yaml"
     cases_path: str = "../config/cases.yaml"  # spec 002 case library and game settings
     schedule_path: str = "../config/schedule.yaml"  # spec 002 FR-30: default until staff save one
+    verticals_path: str = "../config/verticals.yaml"  # spec 004 FR-01
+    achievements_path: str = "../config/achievements.yaml"  # spec 004 FR-05
     # Dev and dry run only: start the server clock at this time (e.g. 2026-12-18T22:05:00-03:00)
     # so the event timeline can be reviewed before the night. Unset in the cloud.
     clock_start: datetime | None = None

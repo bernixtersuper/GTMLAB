@@ -161,3 +161,150 @@
 @utility animate-unlock {
   animation: unlock 250ms ease-out both;
 }
+
+
+/*
+ * 004 FR-02 / NFR-02: vertical picker cards ("elegí tu power-up").
+ * vertical-card.tsx sets --vc (the vertical's accent) and, on pointermove, --x/--y (glow position)
+ * and --rx/--ry (tilt, at most 6deg). The accent is used only for this glow, nowhere else.
+ */
+.vcard {
+  --x: 50%;
+  --y: 0%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --lift: 0px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transition:
+    transform 150ms ease-out,
+    opacity 200ms ease-out,
+    filter 200ms ease-out,
+    box-shadow 200ms ease-out,
+    border-color 200ms ease-out;
+}
+.vcard > span:not([aria-hidden]) {
+  position: relative;
+  z-index: 1;
+}
+.vcard-rest,
+.vcard-shine,
+.vcard-edge,
+.vcard-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* Resting state: a faint wash of the accent from the top, so the three read as different power-ups */
+.vcard-rest {
+  background: radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--vc) 10%, transparent), transparent 70%);
+}
+/* Pointer-follow glow */
+.vcard-shine {
+  opacity: 0;
+  background: radial-gradient(480px circle at var(--x) var(--y), color-mix(in srgb, var(--vc) 22%, transparent), transparent 45%);
+  transition: opacity 200ms ease-out;
+}
+/* Pointer-follow border highlight: a 1px ring masked out of a radial gradient */
+.vcard-edge {
+  padding: 1px;
+  opacity: 0;
+  background: radial-gradient(260px circle at var(--x) var(--y), var(--vc), transparent 60%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 200ms ease-out;
+}
+.vcard-flash {
+  opacity: 0;
+  background: color-mix(in srgb, var(--vc) 28%, transparent);
+}
+.vcard-icon {
+  color: var(--vc);
+  background: color-mix(in srgb, var(--vc) 10%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--vc) 30%, var(--border));
+  transition: box-shadow 200ms ease-out;
+}
+.vcard:not(:disabled):hover,
+.vcard:not(:disabled):focus-visible {
+  --lift: -6px;
+  border-color: color-mix(in srgb, var(--vc) 35%, var(--border));
+  box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--vc) 60%, transparent);
+}
+.vcard:not(:disabled):hover :is(.vcard-shine, .vcard-edge),
+.vcard:not(:disabled):focus-visible :is(.vcard-shine, .vcard-edge) {
+  opacity: 1;
+}
+.vcard:not(:disabled):hover .vcard-icon,
+.vcard:not(:disabled):focus-visible .vcard-icon {
+  box-shadow: 0 0 24px -4px color-mix(in srgb, var(--vc) 70%, transparent);
+}
+.vcard:not(:disabled):hover .vcard-cta,
+.vcard:not(:disabled):focus-visible .vcard-cta {
+  border-color: var(--vc);
+  color: var(--vc);
+}
+/* The cards you're not pointing at step back */
+.vgrid:has(.vcard:not(:disabled):hover, .vcard:not(:disabled):focus-visible) .vcard:not(:hover):not(:focus-visible) {
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+.vcard:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+.vcard:disabled {
+  opacity: 0.45;
+  filter: grayscale(1);
+  cursor: not-allowed;
+}
+
+/* Chosen: a short pulse and flash (≤ 300 ms), the others fade out */
+@keyframes vcard-unlock {
+  0% { transform: perspective(1000px) scale(1); }
+  45% { transform: perspective(1000px) scale(1.035); }
+  100% { transform: perspective(1000px) scale(1.02); }
+}
+@keyframes vcard-flash {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.vcard[data-unlocked] {
+  animation: vcard-unlock 300ms ease-out both;
+  border-color: var(--vc);
+  box-shadow:
+    0 0 0 1px var(--vc),
+    0 0 72px -12px color-mix(in srgb, var(--vc) 70%, transparent);
+}
+.vcard[data-unlocked] :is(.vcard-shine, .vcard-edge) {
+  opacity: 1;
+}
+.vcard[data-unlocked] .vcard-flash {
+  animation: vcard-flash 300ms ease-out both;
+}
+.vgrid[data-done] .vcard:not([data-unlocked]) {
+  opacity: 0;
+  filter: none;
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vcard,
+  .vcard[data-unlocked],
+  .vgrid[data-done] .vcard:not([data-unlocked]) {
+    transform: none !important;
+    animation: none !important;
+  }
+  /* Static glow instead of one that follows the pointer */
+  .vcard-shine {
+    background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--vc) 22%, transparent), transparent 65%);
+  }
+  .vcard-edge {
+    background: color-mix(in srgb, var(--vc) 70%, transparent);
+  }
+}

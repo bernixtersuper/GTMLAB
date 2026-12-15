@@ -1,0 +1,154 @@
+# Spec 004 FR-05..FR-07, BR-03..BR-06: achievements tree. Recognition only: nothing here changes
+# cash, the market, cases or jury points. Reload with POST /organizer/achievements/reload.
+#
+# rule.kind: channels{min} | form_fields{fields} | form_versions{min} |
+#   decisions{min, with_evidence?, decision_kind?} | case_resolutions{min} | hypotheses_resolved{min} |
+#   main_bet | retros{min} | workspace_fields{fields} (tagline, landing_url, deck, ...) |
+#   launches{min} | staff (awarded by the organisers)
+# requires: ids of nodes listed earlier in this file.
+version: 1
+branches:
+  - id: marketing
+    title_es: Marketing
+    description_es: "Llegar a tu cliente: canales, contenido y salir a la calle."
+    icon: megaphone
+  - id: pitch
+    title_es: "Pitch y ventas"
+    description_es: "Contar la idea en pocas palabras y conseguir que alguien diga que sí."
+    icon: presentation
+  - id: numbers
+    title_es: "Números"
+    description_es: "Precio, márgenes y CAC: que las cuentas cierren."
+    icon: calculator
+  - id: research
+    title_es: Research
+    description_es: "Hipótesis, evidencia y aprender de cada lanzamiento."
+    icon: flask-conical
+
+achievements:
+  # ---- Marketing ----
+  - id: mkt-first-channel
+    branch: marketing
+    title_es: "Primer canal"
+    description_es: "Ya saben por dónde van a llegar a su cliente."
+    how_es: "Elegí al menos un canal en el Lab."
+    requires: []
+    rule: {kind: channels, min: 1}
+  - id: mkt-channel-mix
+    branch: marketing
+    title_es: "Mix de canales"
+    description_es: "No ponen todos los huevos en la misma canasta."
+    how_es: "Elegí dos canales o más en el Lab."
+    requires: [mkt-first-channel]
+    rule: {kind: channels, min: 2}
+  - id: mkt-social-content
+    branch: marketing
+    title_es: "Contenido en redes"
+    description_es: "Grabaron y publicaron contenido para mostrar su idea."
+    how_es: "Hacé el side quest del reel con BOTR y mostráselo a la organización."
+    requires: [mkt-first-channel]
+    rule: {kind: staff}
+  - id: mkt-public-launch
+    branch: marketing
+    title_es: "Lanzar en público"
+    description_es: "Salieron a contarle la idea a gente de verdad, fuera del equipo."
+    how_es: "Presentá tu idea en público durante el evento y avisale a la organización."
+    requires: []
+    rule: {kind: staff}
+
+  # ---- Pitch y ventas ----
+  - id: pitch-one-liner
+    branch: pitch
+    title_es: "Pitch en una línea"
+    description_es: "Pueden explicar la idea en una sola frase."
+    how_es: "Completá la frase de tu idea (tagline) en el espacio del equipo."
+    requires: []
+    rule: {kind: workspace_fields, fields: [tagline]}
+  - id: pitch-deck-ready
+    branch: pitch
+    title_es: "Deck listo"
+    description_es: "Tienen el deck subido y listo para mostrar."
+    how_es: "Subí el deck en PDF en el espacio del equipo."
+    requires: [pitch-one-liner]
+    rule: {kind: workspace_fields, fields: [deck]}
+  - id: pitch-ghost-investor
+    branch: pitch
+    title_es: "Inversor fantasma"
+    description_es: "Le hicieron el pitch a un inversor sorpresa y sobrevivieron a sus preguntas."
+    how_es: "Cuando aparezca el inversor fantasma, hacele el pitch."
+    requires: [pitch-one-liner]
+    rule: {kind: staff}
+  - id: pitch-first-pilot
+    branch: pitch
+    title_es: "Primer cliente piloto"
+    description_es: "Alguien de verdad aceptó probar lo que venden."
+    how_es: "Conseguí que una persona real se comprometa a probarlo y mostráselo a la organización."
+    requires: []
+    rule: {kind: staff}
+
+  # ---- Números ----
+  - id: num-price-set
+    branch: numbers
+    title_es: "Precio definido"
+    description_es: "Saben cuánto cobran y cómo."
+    how_es: "Cargá el precio y el modelo de precio en el Lab."
+    requires: []
+    rule: {kind: form_fields, fields: [price_usd, pricing_model]}
+  - id: num-margin-visible
+    branch: numbers
+    title_es: "Margen a la vista"
+    description_es: "Conocen lo que les queda de cada venta."
+    how_es: "Cargá la comisión de tarjeta y el costo variable en el Lab."
+    requires: [num-price-set]
+    rule: {kind: form_fields, fields: [card_fee_pct, variable_cost_usd]}
+  - id: num-data-decisions
+    branch: numbers
+    title_es: "Decisión con datos"
+    description_es: "Deciden mirando la evidencia, no a ojo."
+    how_es: "Registrá tres decisiones que citen evidencia."
+    requires: []
+    rule: {kind: decisions, min: 3, with_evidence: true}
+  - id: num-paid-consultant
+    branch: numbers
+    title_es: "Consultor pago"
+    description_es: "Pagaron por un consejo experto y lo usaron."
+    how_es: "Contratá al consultor durante el evento y contale a la organización qué cambiaron."
+    requires: [num-price-set]
+    rule: {kind: staff}
+
+  # ---- Research ----
+  - id: res-main-bet
+    branch: research
+    title_es: "Apuesta principal"
+    description_es: "Saben cuál es la hipótesis que, si falla, se cae todo."
+    how_es: "Marcá una hipótesis como tu apuesta principal."
+    requires: []
+    rule: {kind: main_bet}
+  - id: res-hypotheses-tested
+    branch: research
+    title_es: "Hipótesis a prueba"
+    description_es: "Pusieron sus supuestos contra la realidad."
+    how_es: "Validá o descartá al menos dos hipótesis."
+    requires: [res-main-bet]
+    rule: {kind: hypotheses_resolved, min: 2}
+  - id: res-launch-retro
+    branch: research
+    title_es: "Retro de lanzamiento"
+    description_es: "Miraron qué esperaban, qué pasó y qué cambian."
+    how_es: "Escribí la retro de un lanzamiento."
+    requires: []
+    rule: {kind: retros, min: 1}
+  - id: res-grounded-pivot
+    branch: research
+    title_es: "Pivot con fundamento"
+    description_es: "Cambiaron de rumbo con datos en la mano."
+    how_es: "Registrá un pivot que cite evidencia."
+    requires: [res-hypotheses-tested]
+    rule: {kind: decisions, min: 1, with_evidence: true, decision_kind: pivot}
+  - id: res-real-customers
+    branch: research
+    title_es: "Clientes de carne y hueso"
+    description_es: "Hablaron con potenciales clientes reales, no solo con el mercado simulado."
+    how_es: "Entrevistá a personas reales durante el evento y mostrale las notas a la organización."
+    requires: []
+    rule: {kind: staff}

@@ -48,5 +48,11 @@ def test_br08_flags_visible_to_organizers_and_reviewable(c, flagged):
 
 
 def test_fr18_jurors_and_teams_cannot_open_the_panel(c):
-    for code in ("JURY01", "AAA111", "MENT01"):
+    for code in ("JURY01", "AAA111"):
         assert c.get("/organizer/teams", headers=auth(c, code)).status_code == 403
+
+
+def test_004_fr13_mentor_reads_panel_but_cannot_switch_agent(c):
+    h = auth(c, "MENT01")
+    assert c.get("/organizer/teams", headers=h).status_code == 200
+    assert c.post("/organizer/agent", json={"enabled": False}, headers=h).status_code == 403

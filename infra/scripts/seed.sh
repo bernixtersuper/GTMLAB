@@ -12,12 +12,12 @@ code() { head -c 512 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-6; 
 
 SQL="insert into team (id, code, name) values"
 LINES=()
-for i in 1 2 3 4 5 6; do
+for i in $(seq 1 10); do  # 10 teams (spec 004 FR-14)
   c=$(code); SQL+=" ('team-$i','$c','Equipo $i'),"; LINES+=("Equipo $i: $c")
 done
 SQL="${SQL%,} on conflict (id) do update set code = excluded.code; insert into staff (id, role, code, name) values"
-for s in "juror-1 juror Jurado" "mentor-1 mentor Mentor" "org-1 organizer Organización"; do
-  read -r id role name <<<"$s"; c=$(code); SQL+=" ('$id','$role','$c','$name 1'),"; LINES+=("$name 1 ($role): $c")
+for s in "juror-1 juror Jurado 1" "juror-2 juror Jurado 2" "mentor-1 mentor Mentor 1" "org-1 organizer Organización 1"; do
+  read -r id role name <<<"$s"; c=$(code); SQL+=" ('$id','$role','$c','$name'),"; LINES+=("$name ($role): $c")
 done
 SQL="${SQL%,} on conflict (id) do update set code = excluded.code;"
 

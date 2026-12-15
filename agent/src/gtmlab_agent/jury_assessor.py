@@ -4,7 +4,6 @@ The result goes to `assessment`, which only jurors read (OQ-04). It never change
 a ruling. Failures are logged and leave the juror without a suggestion, nothing else.
 """
 
-import asyncio
 import json
 import logging
 import re
@@ -154,13 +153,3 @@ async def assess_submission(
                 (row["team_id"], team_text[:500]),
             )
     return out.model_dump()
-
-
-_tasks: set[asyncio.Task[Any]] = set()
-
-
-def schedule_assessment(pool: Pool, gateway: Gateway, submission_id: str) -> None:
-    """Fire and forget: the submission is already stored; the assessment arrives when ready."""
-    task = asyncio.create_task(assess_submission(pool, gateway, submission_id))
-    _tasks.add(task)
-    task.add_done_callback(_tasks.discard)

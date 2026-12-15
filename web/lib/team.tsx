@@ -30,6 +30,8 @@ type TeamShell = {
   vertical: Vertical | null;
   /** The team's achievements tree (004 FR-08), polled with the rest. */
   achievements: AchievementTree | null;
+  /** Set when the achievements request failed and there is nothing to show yet. */
+  achievementsError: string | null;
   /** The next launch and whether its window is open (spec 003 FR-17), polled with the rest. */
   launchWindow: LaunchWindow | null;
   /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
@@ -58,6 +60,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [messages, setMessages] = useState<StaffMessage[] | null>(null);
   const [vertical, setVertical] = useState<Vertical | null>(null);
   const [achievements, setAchievements] = useState<AchievementTree | null>(null);
+  const [achievementsError, setAchievementsError] = useState<string | null>(null);
   const [launchWindow, setLaunchWindow] = useState<LaunchWindow | null>(null);
   const [skewMs, setSkew] = useState(0);
 
@@ -81,7 +84,10 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       setSkew(Date.parse(s.value.now) - (sent + Date.now()) / 2);
     }
     if (m.status === "fulfilled") setMessages(m.value);
-    if (a.status === "fulfilled") setAchievements(a.value);
+    if (a.status === "fulfilled") {
+      setAchievements(a.value);
+      setAchievementsError(null);
+    } else setAchievementsError(a.reason instanceof Error ? a.reason.message : "No se pudieron cargar los logros.");
     if (w.status === "fulfilled") setLaunchWindow(w.value);
     // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
     if (v.status === "fulfilled") {
@@ -106,7 +112,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, launchWindow, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, achievementsError, launchWindow, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

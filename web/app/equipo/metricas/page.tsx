@@ -24,14 +24,14 @@ function margin(price: number, feePct: number, variable: number) {
 
 function LaunchPicker({ launches, value, onChange }: { launches: Launch[]; value: number; onChange: (n: number) => void }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {launches.map((l) => (
         <button
           key={l.launch_no}
           onClick={() => onChange(l.launch_no)}
           aria-pressed={value === l.launch_no}
           className={cn(
-            "h-9 rounded-full border px-4 text-sm font-medium transition-colors",
+            "h-9 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors",
             value === l.launch_no ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted",
           )}
         >

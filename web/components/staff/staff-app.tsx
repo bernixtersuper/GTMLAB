@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Failed, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, ApiError, getSession, setSession } from "@/lib/api";
+import { api, ApiError, getSession, setSession, type Session } from "@/lib/api";
 import { useResource, type JuryTeam, type Vertical } from "@/lib/jury";
 import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff";
 import { AgentPanel } from "./agent";
@@ -64,7 +64,12 @@ function useStaffTeams() {
 /** `/staff` (FR-13). Organisers write; mentors read and send messages. */
 export function StaffApp() {
   const router = useRouter();
-  const [session] = useState(() => getSession());
+  // Read after mount: sessionStorage doesn't exist on the server render (hydration mismatch otherwise)
+  const [session, setSessionState] = useState<Session | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- session lives in sessionStorage, read once on mount
+    setSessionState(getSession());
+  }, []);
   const isOrganizer = session?.role === "organizer";
   const canWrite = isOrganizer;
 
@@ -114,6 +119,7 @@ export function StaffApp() {
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-6">
         <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="max-w-full overflow-x-auto">
             <TabsList className="h-10">
               <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
               <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
@@ -124,7 +130,8 @@ export function StaffApp() {
               <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
               {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
             </TabsList>
-            {!canWrite && (
+            </div>
+            {session && !canWrite && (
               <p className="text-sm text-muted-foreground">Vista de solo lectura: como mentor podés mandar mensajes y consultar el mercado.</p>
             )}
           </div>

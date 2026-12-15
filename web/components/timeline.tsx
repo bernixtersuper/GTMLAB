@@ -36,10 +36,11 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
   const live = !before && t <= end;
   const nextPin = pins.find((p) => p.ms > t);
   const placed = pins;
+  const rows = Math.max(...pins.map((p) => p.row)) + 1;
 
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
-      <div className="relative mx-14 h-44 min-w-[640px] select-none">
+      <div className={cn("relative mx-14 min-w-[880px] select-none", rows > 2 ? "h-[17rem]" : "h-44")}>
         {/* now bubble */}
         {live && (
           <div
@@ -117,7 +118,7 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
               >
                 <Icon className="size-3.5" strokeWidth={2.5} />
               </span>
-              <span className={cn("w-px bg-border", p.row ? "h-16" : "h-2")} />
+              <span className="w-px bg-border" style={{ height: 8 + p.row * 64 }} />
               <span
                 className={cn(
                   "flex flex-col items-center text-center leading-tight",
@@ -163,7 +164,7 @@ type Pin = {
   ids: string[];
 };
 
-/** Minimum distance between labels on the same row, in % of the strip (≥ 640 px wide). */
+/** Minimum distance between labels on the same row, in % of the strip (strip is ≥ 880 px wide). */
 const GAP = 14;
 
 const DEADLINE = new Set(["checkpoint", "launch_close"]);
@@ -226,13 +227,14 @@ function layout(items: ScheduleItem[]) {
   // Position as % of the night; a pin drops to the second row when it's too close to the
   // previous pin on the first row, so close moments don't overlap
   const span = end - start || 1;
-  let lastTop = -100;
-  let lastBottom = -100;
+  // Up to three staggered rows; labels are ~112 px wide, so GAP % of 880 px clears them
+  const last = [-100, -100, -100];
   for (const p of pins) {
     p.at = ((p.ms - start) / span) * 100;
-    p.row = p.at - lastTop >= GAP ? 0 : p.at - lastBottom >= GAP ? 1 : 0;
-    if (p.row === 0) lastTop = p.at;
-    else lastBottom = p.at;
+    const free = last.findIndex((l) => p.at - l >= GAP);
+    // No free row: take the one whose last label is furthest away
+    p.row = free >= 0 ? free : last.indexOf(Math.min(...last));
+    last[p.row] = p.at;
   }
   return { start, end, segments, pins };
 }

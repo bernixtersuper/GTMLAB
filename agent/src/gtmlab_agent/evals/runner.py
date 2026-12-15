@@ -181,11 +181,17 @@ async def run_suite(
             fails = graders.classifier_expect(runs, case.get("expect", {}))
             output = {"runs": runs, "error": error}
         else:
-            text, tool_uses = await _jury_qa_case(pool, gateway, case)
-            fails = graders.reply_expect(text, tool_uses, case.get("expect", {}))
-            if suite == "voseo":
-                fails += graders.voseo(text)
-            output = {"text": text, "tool_uses": tool_uses}
+            try:
+                text, tool_uses = await _jury_qa_case(pool, gateway, case)
+            except Exception as e:  # model error, refusal, kill switch: the case fails
+                error = f"{type(e).__name__}: {e}"
+                fails = [error]
+                output = {"text": "", "tool_uses": [], "error": error}
+            else:
+                fails = graders.reply_expect(text, tool_uses, case.get("expect", {}))
+                if suite == "voseo":
+                    fails += graders.voseo(text)
+                output = {"text": text, "tool_uses": tool_uses}
         result.cases.append(
             {
                 "id": case["id"],

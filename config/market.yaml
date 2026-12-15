@@ -291,3 +291,17 @@ surveys:
   cost_usd: 0  # charged to cash (category `interviews`) when > 0
   hypothetical_threshold: 50
   behaviour_budget_share: 0.30  # price <= 30 % of the budget: they already pay for it
+
+# Spec 002 FR-13, OQ-07: entrevistas a perfiles. Parsed by engine/interview.py. The team picks a
+# profile (`profile_size` personas matching filters, or its ICP) and asks from this closed menu.
+# Past questions are faithful (interest and the price fits the budget); hypothetical ones say yes
+# from affinity `surveys.hypothetical_threshold`, below the purchase bar: inflated on purpose.
+# `text_es` may use `{price}` (the team's price in USD).
+interviews:
+  cap_per_window: 30  # answers per launch window; repeating a profile and question doesn't count
+  profile_size: 10
+  questions:
+    - { id: past_paid, kind: behaviour, text_es: "¿Pagaste alguna vez por algo así en el último mes?" }
+    - { id: past_interest, kind: interest, text_es: "¿Es un tema que seguís o con el que ya hacés algo hoy?" }
+    - { id: hyp_buy, kind: hypothetical, text_es: "¿Lo comprarías a USD {price}?" }
+    - { id: hyp_recommend, kind: hypothetical, text_es: "Si saliera, ¿se lo recomendarías a un amigo?" }

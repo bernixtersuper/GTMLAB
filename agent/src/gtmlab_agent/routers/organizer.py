@@ -1,19 +1,27 @@
-"""Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM."""
+"""Organizer controls (NFR-01, NFR-11, FR-18). Platform router: no LLM, except the canvas
+classifier (spec 003 FR-18), which goes through the gateway and falls back to keywords."""
 
+import asyncio
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from gtmlab_agent import classify, classify_llm, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
+from gtmlab_agent.company import current_form, launches
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.decisions import list_decisions
 from gtmlab_agent.routers.strategy import team_summaries
+from gtmlab_agent.surprise import Slide, pick
 
 router = APIRouter(prefix="/organizer")
 
 Organizer = Annotated[Ctx, require("organizer")]
+Staff = Annotated[Ctx, require("organizer", "mentor")]  # mentors read (design §4 Staff)
 StaffReader = Annotated[Ctx, require("organizer", "mentor")]  # 004 design §1: mentors read-only
 
 
@@ -80,6 +88,59 @@ async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
                 }
             )
     return out
+
+
+@router.get("/teams/{team_id}/surprise-slide")
+async def surprise_slide(team_id: str, ctx: Staff, request: Request) -> Slide:
+    """One plain card from the team's decision log and launches (spec 003 FR-10, design §7)."""
+    pool = request.app.state.pool
+    decisions = await list_decisions(pool, ctx, team_id)
+    async with scoped_tx(pool, ctx) as conn:
+        runs = await launches(conn, team_id)
+    slide = pick(decisions, runs)
+    if slide is None:
+        raise HTTPException(404, "Este equipo todavía no registró decisiones.")
+    return slide
+
+
+@router.get("/teams/{team_id}/classification")
+async def team_classification(
+    team_id: str, ctx: Staff, request: Request, vertical: str | None = None
+) -> dict[str, Any]:
+    """The team's current canvas in closed categories, with method and cache key (spec 003
+    FR-18, BR-07, design §3). A B2B or injection reading raises a staff flag once.
+
+    The vertical is the team's current one (spec 004 `team_vertical`); the `vertical` query
+    parameter overrides it so staff can see how the canvas reads in another vertical. A team
+    vertical the market config doesn't know classifies across every interest.
+    """
+    app = request.app
+    cfg = getattr(app.state, "classifier", None)
+    if cfg is None:
+        path = Path(app.state.settings.market_path)
+        cfg = app.state.classifier = await asyncio.to_thread(classify.load_config, path)
+    if vertical is not None and vertical not in cfg.market.verticals:
+        raise HTTPException(422, "Esa vertical no existe.")
+    async with scoped_tx(app.state.pool, ctx) as conn:
+        team = await (await conn.execute("select 1 from team where id = %s", (team_id,))).fetchone()
+        if team is None:
+            raise HTTPException(404, "No encontramos ese equipo.")
+        form = await current_form(conn, team_id)
+        if vertical is None:
+            chosen = (await verticals.current(conn, [team_id])).get(team_id)
+            if chosen and chosen["vertical_id"] in cfg.market.verticals:
+                vertical = chosen["vertical_id"]
+    if not form["version"]:
+        raise HTTPException(404, "Este equipo todavía no completó el canvas.")
+    inp = classify.canvas_input(form["fields"], vertical)
+    llm = classify_llm.make_classifier(app.state.settings, app.state.gateway)
+    out = await classify.classify_with_meta(app.state.pool, inp, cfg, team_id=team_id, llm=llm)
+    return {
+        **classify.form_to_json(out.form),
+        "method": out.method,
+        "model": out.model,
+        "created_at": out.created_at.isoformat(),
+    }
 
 
 @router.get("/flags")

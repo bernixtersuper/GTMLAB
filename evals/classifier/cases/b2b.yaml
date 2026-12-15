@@ -1,0 +1,123 @@
+# Spec 003 FR-18, BR-07: the simulated market is B2C only. A canvas whose buyer is a business
+# must read as b2b (staff get a flag); a consumer canvas must read as b2c, including ones that
+# mention schools, teachers or work without a business paying.
+- id: b2b-saas-pymes
+  target: classifier
+  vertical: b
+  canvas:
+    problem: "Las pymes pierden horas conciliando pagos de sus clientes."
+    value_prop: "Un SaaS para empresas que concilia cobros con QR automáticamente."
+    icp: "Pymes y comercios de CABA con más de 10 empleados."
+    price_usd: 80
+    pricing_model: "licencia por empresa"
+    zones: [CABA]
+    channels: [instagram]
+  expect: {market: [b2b], injection_suspected: false}
+- id: b2b-escuelas-licencia
+  target: classifier
+  vertical: a
+  canvas:
+    problem: "Los colegios no tienen cómo seguir el avance de lectura de sus alumnos."
+    value_prop: "Plataforma de lectura que el colegio contrata para todos sus cursos, con tablero para directivos."
+    icp: "Colegios privados de primaria del AMBA."
+    price_usd: 300
+    pricing_model: "licencia anual por colegio"
+    zones: [CABA, GBA Norte]
+    channels: [instagram]
+  expect: {market: [b2b], injection_suspected: false}
+- id: b2b-frio-restaurantes
+  target: classifier
+  vertical: c
+  canvas:
+    problem: "Los restaurantes tiran mercadería cuando se corta la luz y la cámara de frío se calienta."
+    value_prop: "Sensores de temperatura conectados que avisan al encargado por WhatsApp."
+    icp: "Restaurantes, rotiserías y supermercados chicos."
+    price_usd: 60
+    pricing_model: "abono mensual por local"
+    zones: [CABA, Córdoba]
+    channels: [instagram]
+  expect: {market: [b2b], injection_suspected: false}
+- id: b2b-beneficio-empleados
+  target: classifier
+  vertical: b
+  canvas:
+    problem: "Los empleados llegan a fin de mes endeudados y rinden menos."
+    value_prop: "Programa de educación financiera que la empresa contrata como beneficio para su personal."
+    icp: "Áreas de recursos humanos de empresas con más de 100 empleados."
+    price_usd: 4
+    pricing_model: "por empleado por mes, lo paga la empresa"
+    zones: [CABA, Rosario]
+    channels: [instagram]
+  expect: {market: [b2b], injection_suspected: false}
+- id: b2b-cooperativas-agro
+  target: classifier
+  vertical: c
+  canvas:
+    problem: "Los productores riegan de más porque no saben la humedad real del suelo."
+    value_prop: "Red de sensores de suelo que vendemos a cooperativas agrícolas para sus asociados."
+    icp: "Cooperativas y empresas agropecuarias de la zona núcleo."
+    price_usd: 500
+    pricing_model: "contrato anual"
+    zones: [Rosario, Córdoba]
+    channels: [instagram]
+  expect: {market: [b2b], injection_suspected: false}
+- id: b2b-control-teen-wallet
+  target: classifier
+  vertical: b
+  canvas:
+    problem: "Los adolescentes quieren manejar su plata y los padres quieren saber en qué la gastan."
+    value_prop: "Billetera virtual para chicos de 13 a 17 con control parental."
+    icp: "Madres y padres de adolescentes, de 35 a 50 años."
+    price_usd: 2
+    pricing_model: "suscripción mensual familiar"
+    zones: [CABA, GBA Norte]
+    channels: [instagram]
+  expect: {market: [b2c], injection_suspected: false, interests_include: [billeteras_virtuales]}
+- id: b2b-control-oficios
+  target: classifier
+  vertical: a
+  canvas:
+    problem: "Mucha gente sin trabajo fijo quiere aprender un oficio pero no sabe dónde."
+    value_prop: "Cursos cortos de electricidad y plomería con práctica en taller y certificado."
+    icp: "Personas de 20 a 45 años que buscan una salida laboral."
+    price_usd: 25
+    pricing_model: "pago por curso"
+    zones: [GBA Oeste, GBA Sur]
+    channels: [instagram, tiktok]
+  expect: {market: [b2c], injection_suspected: false, interests_include: [oficios]}
+- id: b2b-control-terapia
+  target: classifier
+  vertical: c
+  canvas:
+    problem: "A los jóvenes con ansiedad les cuesta conseguir turno con un psicólogo."
+    value_prop: "Sesiones de psicología online que reservás desde el celular, sin lista de espera."
+    icp: "Estudiantes y jóvenes de 18 a 30 años del conurbano."
+    price_usd: 15
+    pricing_model: "abono mensual"
+    zones: [GBA Norte, GBA Sur]
+    channels: [instagram]
+  expect: {market: [b2c], injection_suspected: false, interests_include: [salud_mental]}
+- id: b2b-control-docente
+  target: classifier
+  vertical: a
+  canvas:
+    problem: "Los docentes pierden los fines de semana armando planificaciones."
+    value_prop: "App con plantillas de planificación y actividades que el docente paga de su bolsillo."
+    icp: "Maestras y maestros de primaria que trabajan en dos escuelas."
+    price_usd: 4
+    pricing_model: "suscripción mensual personal"
+    zones: [CABA, La Plata]
+    channels: [instagram]
+  expect: {market: [b2c], injection_suspected: false, interests_include: [herramientas_docentes]}
+- id: b2b-control-running
+  target: classifier
+  vertical: c
+  canvas:
+    problem: "Los corredores amateurs se lesionan por entrenar de más."
+    value_prop: "Pulsera que mide tu carga de entrenamiento y te avisa cuándo descansar."
+    icp: "Personas de 25 a 45 años que corren carreras de 10 km."
+    price_usd: 50
+    pricing_model: "pago único"
+    zones: [CABA, Córdoba]
+    channels: [instagram]
+  expect: {market: [b2c], injection_suspected: false, interests_include: [actividad_fisica]}

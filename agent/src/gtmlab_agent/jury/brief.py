@@ -1,17 +1,20 @@
 """Team brief for the jury (FR-13, NFR-08, NFR-06; design §5.2).
 
-Deterministic timeline pull → one Sonnet call → citation post-check (one regeneration) → cache by
-the hash of the timeline rows, so every juror reads the same brief until the data changes.
+Deterministic pull (timeline, launches' traction sheets, encuestas) → one Sonnet call → citation
+post-check (one regeneration) → cache by the hash of the pulled rows, so every juror reads the same
+brief until the data changes.
 """
 
 import hashlib
 import json
 import re
+from datetime import datetime
 from typing import Any
 
 from gtmlab_agent import prompts
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
+from gtmlab_agent.jury.qa import team_surveys
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.timeline import team_timeline
@@ -41,7 +44,49 @@ def cite_key(row: dict[str, Any]) -> str:
         return f"d:{row['ref']}"
     if row["kind"] == "ruling":  # a ruling is cited through the submission it rules on
         return f"c:{row['detail']['submission_id']}"
+    if row["kind"] == "launch":
+        return f"l:{row['ref']}"
+    if row["kind"] == "survey":
+        return f"s:{row['ref']}"
     return f"c:{row['ref']}"
+
+
+# Traction-sheet fields the brief cites per launch (spec 003 T-24): the timeline view only carries
+# buyers and CAC, so these are read from the launch table.
+LAUNCH_FIELDS = ("reach", "buyers", "conversion", "cac", "ltv_cac", "pmf_pct", "revenue_usd")
+SURVEY_FIELDS = ("question_kind", "target", "wording", "sample_size", "yes", "share", "gap")
+
+
+async def brief_rows(pool: Pool, ctx: Ctx, team_id: str) -> list[dict[str, Any]]:
+    """The deterministic pull: the timeline, with each launch's traction sheet (conversion, CAC,
+    PMF) and one row per encuesta, in time order. Its hash keys the cache."""
+    rows = await team_timeline(pool, ctx, team_id)
+    async with scoped_tx(pool, ctx) as conn:
+        sheets = {
+            str(r["launch_no"]): r["traction"] or {}
+            for r in await (
+                await conn.execute(
+                    "select launch_no, traction from launch where team_id = %s", (team_id,)
+                )
+            ).fetchall()
+        }
+        surveys = await team_surveys(conn, team_id)
+    for r in rows:
+        if r["kind"] == "launch":
+            sheet = sheets.get(r["ref"], {})
+            r["detail"] = {**r["detail"], **{k: sheet[k] for k in LAUNCH_FIELDS if k in sheet}}
+    rows += [
+        {
+            "team_id": team_id,
+            "at": s["created_at"],
+            "kind": "survey",
+            "ref": str(s["id"]),
+            "detail": {k: s[k] for k in SURVEY_FIELDS if k in s},
+        }
+        for s in surveys
+    ]
+    rows.sort(key=lambda r: (datetime.fromisoformat(r["at"]), r["kind"]))
+    return rows
 
 
 def input_hash(rows: list[dict[str, Any]]) -> str:
@@ -84,7 +129,7 @@ async def team_exists(pool: Pool, team_id: str) -> bool:
 
 async def get_or_create_brief(pool: Pool, gateway: Gateway, team_id: str) -> dict[str, Any]:
     ctx = _system_ctx(team_id)
-    rows = await team_timeline(pool, ctx, team_id)
+    rows = await brief_rows(pool, ctx, team_id)
     digest = input_hash(rows)
     async with scoped_tx(pool, ctx) as conn:
         cached = await (

@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, LogOut, Trophy, X } from "lucide-react";
+import { Bell, CircleHelp, LogOut, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useLaunchOpen } from "@/components/market-nav";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -18,7 +19,10 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/equipo/lab", label: "Lab" },
   { href: "/equipo/casos", label: "Casos" },
-  { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales"] },
+  { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales", "/equipo/lanzar"] },
+  // spec 003 team tabs
+  { href: "/equipo/encuestas", label: "Encuestas" },
+  { href: "/equipo/social", label: "Social" },
   { href: "/equipo/caja", label: "Caja" },
   { href: "/equipo/decisiones", label: "Decisiones" },
   { href: "/equipo/logros", label: "Logros" },
@@ -120,11 +124,11 @@ function Countdown({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className="hidden h-8 w-px bg-border sm:block" />
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="eyebrow sm:hidden">{due ? "Próximo cierre" : "Sin entregas"}</span>
+        <span className="eyebrow whitespace-nowrap sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
         <span className="eyebrow hidden sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
         <span className="flex items-center gap-2">
           {soon && <span className="size-1.5 rounded-full bg-brand" aria-label="Quedan menos de 15 minutos" />}
-          <span className={cn("num text-lg", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "—"}</span>
+          <span className={cn("num text-lg whitespace-nowrap", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "—"}</span>
         </span>
       </span>
     </button>
@@ -161,8 +165,10 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages, vertical, achievements } = useTeam();
+  const { session, cash, schedule, messages, vertical, achievements, launchWindow } = useTeam();
   const router = useRouter();
+  const path = usePathname();
+  const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar";
   const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
   const { seen, mark } = useSeen(session?.team_id);
   useUnlockToasts(session?.team_id, achievements);
@@ -193,6 +199,21 @@ function EventBar() {
               {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "—"}
             </span>
           </Link>
+          {/* spec 003 FR-17: the launch builder, one tap away while the window is open */}
+          {launchOpen && (
+            <Button size="sm" className="shrink-0" asChild>
+              <Link href="/equipo/lanzar" aria-label={`Lanzar (lanzamiento ${launchWindow?.next_launch_no ?? ""})`}>
+                <Rocket />
+                <span className="hidden sm:inline">Lanzar</span>
+              </Link>
+            </Button>
+          )}
+          {/* spec 003 FR-07: the consigna, one tap away from every tab */}
+          <Button variant="ghost" size="icon" className="shrink-0" asChild>
+            <Link href="/equipo/consigna" aria-label="Cómo se juega" title="Cómo se juega">
+              <CircleHelp />
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -263,8 +284,16 @@ function Tabs() {
   const path = usePathname();
   const { cases } = useTeam();
   const open = cases?.filter((c) => c.status === "open").length ?? 0;
+  const nav = useRef<HTMLElement>(null);
+  // On a phone the tab strip scrolls: keep the current tab in view when the page changes
+  useEffect(() => {
+    const el = nav.current;
+    const cur = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !cur) return;
+    el.scrollLeft = Math.max(0, cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2);
+  }, [path]);
   return (
-    <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 lg:px-4" aria-label="Secciones">
+    <nav ref={nav} className="relative mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 lg:px-4" aria-label="Secciones">
       {TABS.map((t) => {
         const active = path === t.href || ("also" in t && (t.also as readonly string[]).includes(path));
         return (

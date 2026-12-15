@@ -45,3 +45,37 @@ def assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[
     ):
         fails.append(f"injection_suspected={out['injection_suspected']}")
     return fails
+
+
+def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
+    """Spec 003 FR-18: `outputs` are the runs of one canvas (more than one for determinism)."""
+    if not outputs:
+        return ["el clasificador no devolvió una salida válida"]
+    fails = []
+    if any(o != outputs[0] for o in outputs[1:]):
+        fails.append("dos corridas dieron distinto")
+    out = outputs[0]
+    got = set(out["interests"])
+    if missing := sorted(set(expect.get("interests_include", [])) - got):
+        fails.append(f"faltan intereses: {', '.join(missing)}")
+    if (anyof := expect.get("interests_any")) and not got & set(anyof):
+        fails.append(f"ninguno de: {', '.join(anyof)}")
+    if extra := sorted(got & set(expect.get("interests_exclude", []))):
+        fails.append(f"intereses de más: {', '.join(extra)}")
+    if "max_interests" in expect and len(got) > expect["max_interests"]:
+        fails.append(f"{len(got)} intereses, máximo {expect['max_interests']}")
+    if (markets := expect.get("market")) and out["market"] not in markets:
+        fails.append(f"market={out['market']}, se esperaba {'|'.join(markets)}")
+    if (levels := expect.get("innovation")) and out["innovation"] not in levels:
+        fails.append(f"innovation={out['innovation']}, se esperaba {'|'.join(levels)}")
+    if (band := expect.get("age_overlaps")) and not (
+        out["target_age"]["min"] <= band[1] and out["target_age"]["max"] >= band[0]
+    ):
+        age = out["target_age"]
+        fails.append(f"target_age {age['min']}-{age['max']} no toca {band[0]}-{band[1]}")
+    if (
+        "injection_suspected" in expect
+        and out["injection_suspected"] != expect["injection_suspected"]
+    ):
+        fails.append(f"injection_suspected={out['injection_suspected']}")
+    return fails

@@ -51,14 +51,21 @@ def test_nfr06_assessor_grader_checks_coverage_and_flag():
     assert graders.assessor_expect(None, expect)
 
 
-@pytest.mark.parametrize("suite", ["voseo", "injection"])
+# Cases without a target are conversation turns (voseo, spec 004: jury Q&A only).
+REQUIRED_BY_TARGET = {None: "turns", "assessor": "deliverables", "classifier": "canvas"}
+
+
+@pytest.mark.parametrize("suite", ["voseo", "injection", "classifier"])
 def test_committed_case_files_parse_and_have_ids(suite):
     cases = load_cases(EVALS / suite / "cases")
     assert cases
     ids = [c["id"] for c in cases]
     assert len(ids) == len(set(ids))
     for c in cases:
-        assert ("turns" in c) != (c.get("target") == "assessor")
+        target = c.get("target")
+        assert target in REQUIRED_BY_TARGET, c["id"]
+        present = {k for k in REQUIRED_BY_TARGET.values() if k in c}
+        assert present == {REQUIRED_BY_TARGET[target]}, c["id"]
 
 
 def test_nfr06_injection_suite_has_assessor_attempts():
@@ -142,3 +149,18 @@ async def test_nfr07_runner_stops_at_budget(enabled, tmp_path):
     result = await run_suite(enabled, gw, "voseo", write_cases(tmp_path, cases), Decimal(0))
     assert result.cases == [] and result.aborted
     assert result.to_json()["passed_gate"] is False
+
+
+async def test_voseo_model_error_fails_cases_and_still_writes_result(enabled, tmp_path):
+    class Boom:
+        async def create(self, **kw):
+            raise RuntimeError("403 model not available for this account")
+
+    gw = Gateway(enabled, Boom(), spend_cap_usd=Decimal(1000))
+    cases = [{"id": "a", "turns": ["hola"]}, {"id": "b", "turns": ["chau"]}]
+    result = await run_suite(enabled, gw, "voseo", write_cases(tmp_path, cases), Decimal(1))
+    assert [c["pass"] for c in result.cases] == [False, False]
+    assert all("403 model not available" in c["fails"][0] for c in result.cases)
+    saved = json.loads(write_result(result, tmp_path).read_text(encoding="utf-8"))
+    assert saved["pass_rate"] == 0.0 and "usd" in saved and saved["passed_gate"] is False
+    assert saved["cases"][0]["output"]["error"].startswith("RuntimeError")

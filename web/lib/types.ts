@@ -77,24 +77,95 @@ export type ChannelRow = {
 };
 export type Reason = { code: string; label_es: string; count: number };
 
+/** One influencer or event buy in a launch budget (spec 003 design §2.4). `shared_with`: ally team id (FR-16). */
+export type ChannelBuy = { id: string; shared_with?: string | null };
+
+/** `POST /launches` body and `launch.budget` (spec 003 design §2.4). */
+export type LaunchBudget = {
+  instagram_usd: number;
+  tiktok_usd: number;
+  influencers: ChannelBuy[];
+  events: ChannelBuy[];
+};
+
+/** `launch.traction` (spec 003 design §2.5). Optional keys are missing on pre-engine rows. */
+export type Traction = {
+  reach: number;
+  buyers: number;
+  conversion: number;
+  cac: number;
+  revenue_usd: number;
+  clicks?: number;
+  /** False when nobody bought: `cac` is 0 then and means "undefined", not "free". */
+  cac_defined?: boolean;
+  ltv_usd?: number;
+  /** Null when CAC is 0 (no spend or no buyers). */
+  ltv_cac?: number | null;
+  /** Share of buyers with affinity ≥ 85 (Sean Ellis proxy), 0–100. */
+  pmf_pct?: number;
+  spend_usd?: number;
+  by_zone?: ZoneRow[];
+  /** Includes a "Boca a boca" row (spend 0) when there were referrals. */
+  by_channel?: ChannelRow[];
+  reasons?: Reason[];
+  /** Referral round: `referred` personas reached by word of mouth, `buyers` of them bought. */
+  referrals?: { buyers: number; referred: number };
+  engine_version?: string;
+  inputs_hash?: string;
+};
+
 export type Launch = {
   launch_no: number;
   form_version: number;
   budget_usd: number;
   ran_at: string;
-  traction: {
-    reach: number;
-    buyers: number;
-    conversion: number;
-    cac: number;
-    revenue_usd: number;
-    ltv_usd?: number;
-    pmf_pct?: number;
-    by_zone?: ZoneRow[];
-    by_channel?: ChannelRow[];
-    reasons?: Reason[];
-  };
+  traction: Traction;
+  /** Null on pre-engine rows. */
+  budget?: LaunchBudget | null;
+  /** Only on the `POST /launches` response: Spanish notes about buys that reached nobody. */
+  warnings?: string[];
 };
+
+/** `GET /launches/window` (spec 003 FR-17, design §2.8): one launch per window, three windows. */
+export type LaunchWindow = {
+  /** The team's next launch number (sequential); null once every launch is done. */
+  next_launch_no: number | null;
+  /** The window the clock is in (1..3); null after the last close or with no schedule. */
+  window_no: number | null;
+  /** Close of the current window (`cierre-l{window_no}`); null when no window is open. */
+  closes_at: string | null;
+  /** A window is open, whether or not this team can still launch in it. */
+  open: boolean;
+  /** Open window, launch left, and nothing launched in this window yet. */
+  can_launch: boolean;
+  launched_in_window: boolean;
+  /** When the next window opens (the current one's close); null in the last window. */
+  next_opens_at: string | null;
+  cash_usd: number;
+  launches_done: number;
+  max_launches: number;
+};
+
+/** `GET /channels` (spec 003 design §2.4, §4). */
+export type ChannelCatalogue = {
+  ads: { id: string; label_es: string; cpc_usd: number; ctr: number }[];
+  influencers: {
+    id: string;
+    name: string;
+    interest: string;
+    interest_label_es: string;
+    followers: number;
+    tier: "nano" | "micro";
+    /** Null: every zone. */
+    zones: string[] | null;
+    cost_usd: number;
+    est_reach: number;
+  }[];
+  events: { id: string; label_es: string; zone: string; cost_usd: number; reach: number }[];
+};
+
+/** `GET /alliance` (FR-16). 404 or `ally: null` means no alliance. */
+export type Alliance = { ally: { id: string; name: string } | null };
 
 export type CashEntry = {
   at: string;
@@ -241,4 +312,116 @@ export type AchievementTree = {
   /** branch id; null on tie or zero */
   specialization: string | null;
   unlocked_count: number;
+};
+
+
+
+// ---- spec 003 (design §4) ----
+
+/** `GET /consigna` (FR-07): the apertura script, requirements §6. `text_md` is light markdown. */
+export type Consigna = { title_es: string; items: { n: number; text_md: string }[] };
+
+
+export type SurveyKind = "interest" | "behaviour" | "hypothetical" | "attribute";
+
+/** One segment of a survey breakdown: sampled personas in it and how many said yes. */
+export type SurveyBucket = { id: string; n: number; yes: number };
+
+/** `GET /surveys` item and `POST /surveys` response (FR-13, design §2.7). */
+export type Survey = {
+  id: number;
+  team_id: string;
+  launch_window: number;
+  question_kind: SurveyKind;
+  target: string | null;
+  wording: string;
+  created_at: string;
+  sample_size: number;
+  yes: number;
+  share: number;
+  by_zone: SurveyBucket[];
+  by_age: SurveyBucket[];
+  by_nse: SurveyBucket[];
+  /** The market doesn't have the data point yet (BR-09): nobody says yes, staff research it. */
+  gap: boolean;
+  /** Only on `POST`: the team already asked this, so it got the stored answer. */
+  repeated?: boolean;
+};
+
+/** `GET /surveys/options`: what the composer needs (OQ-08). */
+export type SurveyOptions = {
+  kinds: SurveyKind[];
+  interests: { id: string; label_es: string; vertical: string }[];
+  sample_size: number;
+  cost_usd: number;
+  cap_per_window: number;
+  launch_window: number;
+  used: number;
+};
+
+
+/** Resolved profile filters of an interview (FR-13): empty list / null = no filter. */
+export type InterviewProfile = {
+  zones: string[];
+  age_min: number | null;
+  age_max: number | null;
+  nse: string[];
+  interests: string[];
+  /** Taken from the team's canvas. */
+  icp: boolean;
+};
+
+export type InterviewQuestion = { id: string; kind: "interest" | "behaviour" | "hypothetical"; text_es: string };
+
+/** `GET /interviews` item and `POST /interviews` response (spec 002 FR-13, OQ-07). */
+export type Interview = {
+  id: number;
+  team_id: string;
+  launch_window: number;
+  profile: InterviewProfile;
+  question_id: string;
+  question_kind: InterviewQuestion["kind"];
+  wording: string;
+  created_at: string;
+  /** Personas in the market that match the profile. */
+  matched: number;
+  sample_size: number;
+  yes: number;
+  share: number;
+  answers: { persona_id: string; zone: string; age: number; nse: string; yes: boolean }[];
+  /** Only on `POST`: the team already asked this, so it got the stored answer. */
+  repeated?: boolean;
+};
+
+/** `GET /interviews/options`: what the picker needs. */
+export type InterviewOptions = {
+  questions: InterviewQuestion[];
+  zones: string[];
+  nse: { id: string; label_es: string }[];
+  interests: { id: string; label_es: string; vertical: string }[];
+  icp: InterviewProfile;
+  profile_size: number;
+  cap_per_window: number;
+  launch_window: number;
+  used: number;
+};
+
+export type PostKind = "reel" | "video" | "post";
+
+/** `GET /stickers` (FR-09): fixed set from config/social.yaml. */
+export type Sticker = { id: string; label_es: string; emoji: string };
+
+/** `GET /feed` and `GET /jury/teams/{id}/posts` item (FR-08, FR-09, BR-10: public on purpose). */
+export type FeedPost = {
+  id: string;
+  /** `vertical` may come as the vertical object, its id, or null until the backend fills it. */
+  team: { id: string; name: string; vertical: Vertical | string | null };
+  kind: PostKind;
+  url: string;
+  caption: string;
+  created_at: string;
+  /** Count per sticker id, every configured sticker present. */
+  reactions: Record<string, number>;
+  /** Stickers the viewer's team dropped on this post. */
+  mine: string[];
 };

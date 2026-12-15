@@ -1,18 +1,23 @@
 "use client";
 
-import { LogOut, RefreshCw } from "lucide-react";
+import { LogOut, Printer, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Failed, Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, ApiError, getSession, setSession } from "@/lib/api";
+import { api, ApiError, getSession, setSession, type Session } from "@/lib/api";
 import { useResource, type JuryTeam, type Vertical } from "@/lib/jury";
 import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff";
 import { AgentPanel } from "./agent";
+import { AlliancesPanel } from "./alliances";
+import { DiarioPanel } from "./diario";
 import { VerticalDialog } from "./dialogs";
 import { MessagesPanel } from "./messages";
+import { MarketPanel } from "./market";
 import { AchievementsOverviewView } from "./overview";
+import { ScoresPanel } from "./scores";
 import { TeamSheet } from "./team-sheet";
 import { TeamsTable } from "./teams-table";
 
@@ -59,7 +64,12 @@ function useStaffTeams() {
 /** `/staff` (FR-13). Organisers write; mentors read and send messages. */
 export function StaffApp() {
   const router = useRouter();
-  const [session] = useState(() => getSession());
+  // Read after mount: sessionStorage doesn't exist on the server render (hydration mismatch otherwise)
+  const [session, setSessionState] = useState<Session | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- session lives in sessionStorage, read once on mount
+    setSessionState(getSession());
+  }, []);
   const isOrganizer = session?.role === "organizer";
   const canWrite = isOrganizer;
 
@@ -69,6 +79,9 @@ export function StaffApp() {
   const verticalList = useMemo(() => verticalsRes.data?.verticals ?? [], [verticalsRes.data]);
   const verticals = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v])), [verticalList]);
   const branches = overview.data?.branches ?? null;
+  const verticalNames = useMemo(() => Object.fromEntries(verticalList.map((v) => [v.id, v.name_es])), [verticalList]);
+  const teamList = useMemo(() => (teams ?? []).map((t) => ({ id: t.id, name: t.name })), [teams]);
+  const teamNames = useMemo(() => Object.fromEntries((teams ?? []).map((t) => [t.id, t.name])), [teams]);
 
   const [tab, setTab] = useState("equipos");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -106,14 +119,20 @@ export function StaffApp() {
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-6">
         <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="max-w-full overflow-x-auto">
             <TabsList className="h-10">
               <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
+              <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
+              <TabsTrigger value="mercado" className="px-3">Mercado (consultor)</TabsTrigger>
+              <TabsTrigger value="diario" className="px-3">Diario</TabsTrigger>
+              <TabsTrigger value="alianzas" className="px-3">Alianzas</TabsTrigger>
               <TabsTrigger value="logros" className="px-3">Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
               {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
             </TabsList>
-            {!canWrite && (
-              <p className="text-sm text-muted-foreground">Vista de solo lectura: como mentor podés mandar mensajes.</p>
+            </div>
+            {session && !canWrite && (
+              <p className="text-sm text-muted-foreground">Vista de solo lectura: como mentor podés mandar mensajes y consultar el mercado.</p>
             )}
           </div>
 
@@ -125,9 +144,16 @@ export function StaffApp() {
                   Tocá un equipo para ver sus logros{canWrite ? " y otorgar los de staff" : ""}. Se actualiza solo cada 15 s.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={refreshAll}>
-                <RefreshCw /> Actualizar
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" asChild>
+                  <Link href="/staff/slide">
+                    <Printer /> Slides sorpresa
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" onClick={refreshAll}>
+                  <RefreshCw /> Actualizar
+                </Button>
+              </div>
             </div>
             {error && !teams ? (
               <Failed message={error} retry={reload} />
@@ -144,6 +170,22 @@ export function StaffApp() {
                 onVertical={setVerticalFor}
               />
             )}
+          </TabsContent>
+
+          <TabsContent value="puntajes">
+            <ScoresPanel canWrite={canWrite} />
+          </TabsContent>
+
+          <TabsContent value="mercado">
+            <MarketPanel canWrite={canWrite} teamNames={teamNames} verticalNames={verticalNames} />
+          </TabsContent>
+
+          <TabsContent value="diario">
+            <DiarioPanel canWrite={canWrite} teamCount={teams?.length ?? 0} />
+          </TabsContent>
+
+          <TabsContent value="alianzas">
+            <AlliancesPanel canWrite={canWrite} teams={teamList} />
           </TabsContent>
 
           <TabsContent value="logros" className="space-y-4">

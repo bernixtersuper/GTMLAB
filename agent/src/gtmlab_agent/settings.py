@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).
     llm_backend: Literal["fake", "bedrock"] = "fake"
+    # spec 003 FR-18: classify canvases with the LLM even on the fake backend (dev, tests). With
+    # bedrock the LLM classifier is always used; it falls back to keywords on any failure.
+    classifier_llm: bool = False
     aws_region: str = "sa-east-1"  # ADR-0009
     # Kill switch trips at this LLM spend (design §7): USD 20 for dev/evals, USD 25 on event night,
     # counted from meter_since (unset = all time).
@@ -27,7 +30,13 @@ class Settings(BaseSettings):
     chat_rate_per_min: int = 6  # per team (NFR-07)
     checkpoints_path: str = "../config/checkpoints.yaml"
     cases_path: str = "../config/cases.yaml"  # spec 002 case library and game settings
+    rubric_path: str = "../config/rubric.yaml"  # spec 003 FR-02: jury rubric, weights, tie margin
     schedule_path: str = "../config/schedule.yaml"  # spec 002 FR-30: default until staff save one
+    # spec 003 FR-17: synthetic market, loaded into `persona` at boot when the table is empty
+    market_path: str = "../config/market.yaml"
+    market_autoload: bool = True
+    social_path: str = "../config/social.yaml"  # spec 003 FR-08, FR-09: post kinds and stickers
+    consigna_path: str = "../config/consigna.yaml"  # spec 003 FR-07: "Cómo se juega"
     verticals_path: str = "../config/verticals.yaml"  # spec 004 FR-01
     achievements_path: str = "../config/achievements.yaml"  # spec 004 FR-05
     # Dev and dry run only: start the server clock at this time (e.g. 2026-12-18T22:05:00-03:00)

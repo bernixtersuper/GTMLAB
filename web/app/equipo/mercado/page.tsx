@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Chips, Field, Load, NotYet, Panel, Pill, Section } from "@/components/kit";
+import { Interviews } from "@/components/interviews";
+import { Chips, Field, Load, Panel, Pill, Section } from "@/components/kit";
+import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,7 +15,7 @@ import type { FormState, Launch } from "@/lib/types";
 
 function ByZone({ launches }: { launches: Launch[] }) {
   const zones = [...new Set(launches.flatMap((l) => l.traction.by_zone?.map((z) => z.zone) ?? []))];
-  if (!zones.length) return <p className="text-muted-foreground">Todavía no hay resultados por zona.</p>;
+  if (!zones.length) return <p className="text-muted-foreground">Todavía no hay resultados por zona. Aparecen después de tu primer lanzamiento.</p>;
   return (
     <Panel className="overflow-x-auto p-0">
       <Table>
@@ -110,36 +112,36 @@ export default function Mercado() {
   const form = useApi<FormState>("/form");
   const launches = useApi<Launch[]>("/launches");
   return (
-    <Load state={form}>
-      {(f) => (
-        <div className="space-y-10">
-          <Section title="Dónde vendés hoy">
-            <div className="flex flex-wrap gap-2">
-              {(f.fields.zones ?? []).length ? (
-                f.fields.zones!.map((z) => (
-                  <Pill key={z} tone="accent">
-                    {z}
-                  </Pill>
-                ))
-              ) : (
-                <p className="text-muted-foreground">Todavía no elegiste zonas. Hacelo en Producto.</p>
-              )}
-            </div>
-          </Section>
-          <Section title="Resultados por zona" description="Conversión de cada zona en cada lanzamiento.">
-            <ByZone launches={launches.data ?? []} />
-          </Section>
-          <Section title="Plan de expansión" description="Elegí la próxima zona, decí por qué y qué cambia.">
-            <Expansion form={f} onSaved={form.reload} />
-          </Section>
-          <Section title="Entrevistas">
-            <NotYet title="Entrevistas a perfiles">
-              Vas a poder elegir un perfil de persona y hacerle preguntas sobre lo que hizo (no lo que haría). Falta que el simulador
-              tenga personas por zona.
-            </NotYet>
-          </Section>
-        </div>
-      )}
-    </Load>
+    <div>
+      <MarketNav />
+      <Load state={form}>
+        {(f) => (
+          <div className="space-y-10">
+            <Section title="Dónde vendés hoy">
+              <div className="flex flex-wrap gap-2">
+                {(f.fields.zones ?? []).length ? (
+                  f.fields.zones!.map((z) => (
+                    <Pill key={z} tone="accent">
+                      {z}
+                    </Pill>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">Todavía no elegiste zonas. Hacelo en Producto.</p>
+                )}
+              </div>
+            </Section>
+            <Section title="Resultados por zona" description="Conversión de cada zona en cada lanzamiento, contando a los que llegaron por boca a boca.">
+              <ByZone launches={launches.data ?? []} />
+            </Section>
+            <Section title="Plan de expansión" description="Elegí la próxima zona, decí por qué y qué cambia.">
+              <Expansion form={f} onSaved={form.reload} />
+            </Section>
+            <Section title="Entrevistas a perfiles" description="Hablá con personas del mercado, una pregunta a la vez.">
+              <Interviews />
+            </Section>
+          </div>
+        )}
+      </Load>
+    </div>
   );
 }

@@ -1,0 +1,307 @@
+# Spec 003 design §2.1 (FR-17, NFR-02, A-03): the synthetic market the engine sells into.
+# 10,000 personas generated offline from a fixed seed; not real people (A-03).
+# Every number is a default for the calibration ticket (NFR-04). Currency is USD.
+# `source: estimate` means an informed guess by the organisers, not a measured figure.
+version: 1
+seed: 20261218
+n: 10000
+
+# Zones are config/cases.yaml game.zones. Weight = share of the adult population across the eight.
+# Source: rounded aggregates of INDEC Censo 2022 by partido/departamento (GBA split into
+# Norte/Sur/Oeste by the usual corridor grouping; Gran La Plata, Gran Córdoba, Gran Rosario,
+# Gran Mendoza). Approximate, rounded to half a point.
+# nse: optional per-zone socioeconomic mix (overrides the global shares below), estimate.
+zones:
+  - {id: CABA, weight: 0.160, nse: {bajo: 0.14, medio-bajo: 0.22, medio: 0.30, medio-alto: 0.22, alto: 0.12}}
+  - {id: GBA Norte, weight: 0.155, nse: {bajo: 0.24, medio-bajo: 0.26, medio: 0.25, medio-alto: 0.16, alto: 0.09}}
+  - {id: GBA Sur, weight: 0.225, nse: {bajo: 0.38, medio-bajo: 0.31, medio: 0.20, medio-alto: 0.08, alto: 0.03}}
+  - {id: GBA Oeste, weight: 0.205, nse: {bajo: 0.38, medio-bajo: 0.31, medio: 0.20, medio-alto: 0.08, alto: 0.03}}
+  - {id: La Plata, weight: 0.050}
+  - {id: Córdoba, weight: 0.080}
+  - {id: Rosario, weight: 0.070}
+  - {id: Mendoza, weight: 0.055}
+zones_source: "INDEC Censo 2022, rounded aggregates (approx.)"
+
+# Age bands, inclusive. Weight = share of the 18–70 population. Source: INDEC Censo 2022
+# age pyramid, rounded (approx.). Age is uniform inside the band.
+age_bands:
+  - {id: "18-24", min: 18, max: 24, weight: 0.16}
+  - {id: "25-34", min: 25, max: 34, weight: 0.22}
+  - {id: "35-44", min: 35, max: 44, weight: 0.21}
+  - {id: "45-54", min: 45, max: 54, weight: 0.18}
+  - {id: "55-70", min: 55, max: 70, weight: 0.23}
+
+# Socioeconomic level (NSE). budget_usd = monthly disposable money for discretionary spending,
+# uniform inside the range. Shares loosely follow the SAIMO/AAM NSE pyramid; ranges are estimates.
+nse:
+  - {id: bajo, label_es: "Bajo", share: 0.30, budget_usd: [10, 40], source: estimate}
+  - {id: medio-bajo, label_es: "Medio bajo", share: 0.28, budget_usd: [40, 90], source: estimate}
+  - {id: medio, label_es: "Medio", share: 0.24, budget_usd: [90, 180], source: estimate}
+  - {id: medio-alto, label_es: "Medio alto", share: 0.13, budget_usd: [180, 350], source: estimate}
+  - {id: alto, label_es: "Alto", share: 0.05, budget_usd: [350, 800], source: estimate}
+
+# Diffusion of innovations (Rogers, 2003): 2.5 / 13.5 / 34 / 34 / 16.
+adopters:
+  - {id: innovator, label_es: "Innovador", share: 0.025}
+  - {id: early_adopter, label_es: "Adoptante temprano", share: 0.135}
+  - {id: early_majority, label_es: "Mayoría temprana", share: 0.34}
+  - {id: late_majority, label_es: "Mayoría tardía", share: 0.34}
+  - {id: laggard, label_es: "Rezagado", share: 0.16}
+adopters_source: "Rogers, Diffusion of Innovations (5th ed., 2003)"
+
+# Probability that a persona uses the channel, by age band. Estimates informed by public
+# social-media usage reports for Argentina (DataReportal-style figures), rounded.
+# university_events: people who go to campus events, so almost only 18–24.
+channels:
+  - id: instagram
+    label_es: "Instagram"
+    source: estimate
+    usage: {"18-24": 0.85, "25-34": 0.80, "35-44": 0.65, "45-54": 0.50, "55-70": 0.30}
+  - id: tiktok
+    label_es: "TikTok"
+    source: estimate
+    usage: {"18-24": 0.75, "25-34": 0.55, "35-44": 0.35, "45-54": 0.22, "55-70": 0.12}
+  - id: university_events
+    label_es: "Eventos universitarios"
+    source: estimate
+    usage: {"18-24": 0.40, "25-34": 0.03, "35-44": 0.0, "45-54": 0.0, "55-70": 0.0}
+
+# Relative interest by age band. Each profile is rescaled so its population-weighted mean is 1,
+# so an interest's overall share stays close to its `prevalence`.
+age_skews:
+  neutral: {"18-24": 1.0, "25-34": 1.0, "35-44": 1.0, "45-54": 1.0, "55-70": 1.0}
+  young: {"18-24": 2.0, "25-34": 1.5, "35-44": 1.0, "45-54": 0.6, "55-70": 0.3}
+  very_young: {"18-24": 4.0, "25-34": 1.0, "35-44": 0.3, "45-54": 0.1, "55-70": 0.05}
+  mid: {"18-24": 0.6, "25-34": 1.2, "35-44": 1.4, "45-54": 1.2, "55-70": 0.7}
+  parents: {"18-24": 0.1, "25-34": 0.9, "35-44": 2.0, "45-54": 1.5, "55-70": 0.4}
+  old: {"18-24": 0.5, "25-34": 0.7, "35-44": 1.0, "45-54": 1.3, "55-70": 1.5}
+
+# B2C interests per vertical. Vertical ids match config/verticals.yaml (spec 004 FR-01): a, b, c.
+# Interest ids are unique across verticals; the classifier (FR-18) maps a canvas onto them.
+verticals:
+  a:  # aprender: educación
+    - {id: idiomas, label_es: "Aprender idiomas", prevalence: 0.30, age_skew: young, source: estimate}
+    - {id: programacion, label_es: "Aprender a programar", prevalence: 0.12, age_skew: young, source: estimate}
+    - {id: apoyo_escolar, label_es: "Apoyo escolar para los hijos", prevalence: 0.18, age_skew: parents, source: estimate}
+    - {id: ingreso_universitario, label_es: "Ingreso a la universidad (CBC, cursos de ingreso)", prevalence: 0.08, age_skew: very_young, source: estimate}
+    - {id: cursos_online, label_es: "Cursos online", prevalence: 0.35, age_skew: neutral, source: estimate}
+    - {id: lectura, label_es: "Lectura", prevalence: 0.40, age_skew: old, source: estimate}
+    - {id: instrumento_musical, label_es: "Aprender un instrumento", prevalence: 0.10, age_skew: young, source: estimate}
+    - {id: oficios, label_es: "Cursos de oficios", prevalence: 0.12, age_skew: neutral, source: estimate}
+    - {id: tecnicas_estudio, label_es: "Técnicas de estudio y productividad", prevalence: 0.15, age_skew: very_young, source: estimate}
+    - {id: examenes_internacionales, label_es: "Exámenes internacionales (TOEFL, IELTS)", prevalence: 0.05, age_skew: young, source: estimate}
+    - {id: herramientas_docentes, label_es: "Herramientas para docentes", prevalence: 0.05, age_skew: mid, source: estimate}
+    - {id: arte_diseno, label_es: "Arte y diseño", prevalence: 0.14, age_skew: young, source: estimate}
+  b:  # la plata: finanzas personales
+    - {id: billeteras_virtuales, label_es: "Billeteras virtuales", prevalence: 0.70, age_skew: young, source: estimate}
+    - {id: inversiones, label_es: "Invertir (bonos, acciones, FCI)", prevalence: 0.18, age_skew: mid, source: estimate}
+    - {id: cripto, label_es: "Criptomonedas", prevalence: 0.12, age_skew: young, source: estimate}
+    - {id: ahorro_dolares, label_es: "Ahorrar en dólares", prevalence: 0.45, age_skew: neutral, source: estimate}
+    - {id: prestamos, label_es: "Préstamos personales", prevalence: 0.20, age_skew: neutral, source: estimate}
+    - {id: cobros_qr, label_es: "Cobrar con QR o link de pago", prevalence: 0.15, age_skew: mid, source: estimate}
+    - {id: control_gastos, label_es: "Controlar los gastos", prevalence: 0.25, age_skew: neutral, source: estimate}
+    - {id: tarjeta_credito, label_es: "Tarjeta de crédito", prevalence: 0.55, age_skew: old, source: estimate}
+    - {id: seguros, label_es: "Seguros", prevalence: 0.20, age_skew: old, source: estimate}
+    - {id: ahorro_jubilacion, label_es: "Ahorrar para la jubilación", prevalence: 0.10, age_skew: old, source: estimate}
+    - {id: compras_cuotas, label_es: "Comprar en cuotas", prevalence: 0.60, age_skew: neutral, source: estimate}
+    - {id: remesas, label_es: "Mandar o recibir plata del exterior", prevalence: 0.05, age_skew: neutral, source: estimate}
+    - {id: educacion_financiera, label_es: "Educación financiera", prevalence: 0.15, age_skew: young, source: estimate}
+  c:  # salud y bienestar (spec 004 FR-01: vertical c was "cosas que se conectan" until PR #46)
+    # Prevalence = share of adults 18-70 who would care about the topic as a paying customer.
+    # All `estimate`: organiser guesses for young Argentine B2C buyers, directionally informed by
+    # public health surveys (e.g. ENFR, Ministerio de Salud) but not measured or looked up.
+    - {id: salud_mental, label_es: "Salud mental y terapia", prevalence: 0.18, age_skew: young, source: estimate}
+    - {id: actividad_fisica, label_es: "Actividad física y gimnasio", prevalence: 0.35, age_skew: young, source: estimate}
+    - {id: nutricion, label_es: "Alimentación y nutrición", prevalence: 0.25, age_skew: neutral, source: estimate}
+    - {id: sueno, label_es: "Dormir mejor", prevalence: 0.20, age_skew: neutral, source: estimate}
+    - {id: estres_meditacion, label_es: "Estrés, meditación y mindfulness", prevalence: 0.12, age_skew: young, source: estimate}
+    - {id: cuidado_personal, label_es: "Cuidado personal y de la piel", prevalence: 0.20, age_skew: young, source: estimate}
+    - {id: consultas_medicas, label_es: "Turnos y consultas médicas", prevalence: 0.40, age_skew: old, source: estimate}
+    - {id: monitoreo_salud, label_es: "Seguimiento de la salud (presión, glucosa, wearables)", prevalence: 0.12, age_skew: old, source: estimate}
+    - {id: salud_sexual, label_es: "Salud sexual y reproductiva", prevalence: 0.10, age_skew: young, source: estimate}
+    - {id: correr_aire_libre, label_es: "Running y deporte al aire libre", prevalence: 0.15, age_skew: young, source: estimate}
+    - {id: suplementos, label_es: "Suplementos y vitaminas", prevalence: 0.12, age_skew: young, source: estimate}
+    - {id: cuidado_mayores, label_es: "Cuidado de adultos mayores", prevalence: 0.10, age_skew: parents, source: estimate}
+
+# Affinity (design §2.3, FR-17; roadmap C1/C3): points per component, summed and clamped to
+# 0–100. Parsed by engine/affinity.py. Calibrated so that an interested persona of the right
+# age, with an affordable price and an early adopter, scores ~85–95; interested but the price is
+# heavy, ~55–70; no interest match, always < 50. All values are estimates (NFR-04 calibration).
+affinity:
+  base: 30
+  interest: {one: 45, two_or_more: 52}  # persona has 1 / 2+ of the product's interests
+  age: {inside: 5, per_year_outside: 2, max_penalty: 25}  # soft penalty by distance to the range
+  # [price / effective budget, points]; linear in between, flat after the last point.
+  # Effective budget = budget_usd × market-event factors (§2.6). Price 0 is never penalised.
+  price_curve: [[0, 5], [0.10, 5], [0.30, -5], [0.60, -20], [1.00, -35]]
+  # innovation level -> adopter -> points (Rogers): new things win early adopters, lose laggards.
+  innovation:
+    high: {innovator: 8, early_adopter: 6, early_majority: 0, late_majority: -8, laggard: -15}
+    mid: {innovator: 4, early_adopter: 3, early_majority: 0, late_majority: -3, laggard: -6}
+    low: {}
+  nse_mismatch: -8  # the product targets NSE levels and the persona is outside them
+  b2b: -45  # the classifier says the canvas sells to companies: consumers don't buy it
+  buy_threshold: 70  # roadmap C3
+  referral_threshold: 90
+# Spec 003 design §2.4 (FR-17): what a launch budget can buy. Parsed by engine/channels.py.
+# Rates follow the calibration table in docs/propuesta-gtm-lab.md (Meta CPC fixed in USD,
+# CTR 1.5–2.2 %, influencers USD 10–20 per 1,000 followers, HypeAuditor reach by tier).
+channel_buys:
+  # Two-step funnel (propuesta § calibración, NFR-04): the channel decides who sees and who
+  # clicks; affinity decides who of the clickers buys (>= buy_threshold).
+  # Scale: one persona stands for K = people_per_persona real people. Census K would be ~1,300
+  # (≈13 M adults 18–70 in the eight zones / 10,000), but then USD 1,000 of ads buys ~2 persona
+  # clicks and the game has nothing to read. K = 40 is a game scale chosen so a buying persona
+  # ≈ one real buyer: clicks_real / K × (share of targeted clickers who pass affinity, ~0.65)
+  # ≈ clicks_real × 1.6 % (post-click conversion, propuesta). 10,000 personas ≈ 400,000
+  # in-market people, so a USD 10,000 night can't exhaust the market.
+  funnel:
+    people_per_persona: 40
+    ad_frequency: 2.5           # impressions per reached person (Meta campaigns: ~2–3)
+    influencer_click_rate: 0.06  # of an influencer's reach (already engaged followers), who click
+    event_engage_rate: 0.15     # of an event's reach, who stop at the stand and try it
+    interest_click_weight: 3    # someone with the product's interest is 3× as likely to click
+
+  # Ads: clicks_real = budget / cpc_usd; impressions = clicks_real / ctr (reported);
+  # reached = impressions / (ad_frequency × K) personas, targeted first (interest + age),
+  # capped by the channel's users in the served zones; clicked = reached × ctr × ad_frequency.
+  # uses_channel: the market channel (above) a persona must use to be reached.
+  ads:
+    - {id: instagram, label_es: "Anuncios en Instagram", cpc_usd: 0.40, ctr: 0.018, uses_channel: instagram}
+    - {id: tiktok, label_es: "Anuncios en TikTok", cpc_usd: 0.30, ctr: 0.015, uses_channel: tiktok}
+
+  # Influencer cost = followers / 1000 × cost_per_k_usd; reach = followers × reach_rate[tier]
+  # personas with the interest (engagement rate, HypeAuditor); clicked = reach × click rate.
+  # Tiers: nano 1,000–9,999 followers, micro 10,000–50,000.
+  influencer_rates:
+    cost_per_k_usd: 15
+    reach_rate: {nano: 0.018, micro: 0.005}
+
+  # Fictitious roster: invented names, never real accounts (propuesta §"Influencers ficticios").
+  # interest: an interest id from `verticals`; zones: list of zone ids or "all".
+  influencers:
+    - {id: inf-ingles-sin-vueltas, name: "Tincho Arregui · inglés sin vueltas", interest: idiomas, followers: 8200, tier: nano, zones: all}
+    - {id: inf-codea-con-mica, name: "Mica Lorenzatti · codeá con Mica", interest: programacion, followers: 24000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-cbc-sin-drama, name: "Facu Ibarlucía · CBC sin drama", interest: ingreso_universitario, followers: 6400, tier: nano, zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]}
+    - {id: inf-tareas-en-casa, name: "Caro Etchevers · tareas en casa", interest: apoyo_escolar, followers: 31000, tier: micro, zones: all}
+    - {id: inf-guita-clara, name: "Nico Barrenechea · guita clara", interest: educacion_financiera, followers: 42000, tier: micro, zones: all}
+    - {id: inf-cuotas-o-contado, name: "Sofi Larrañaga · ¿cuotas o contado?", interest: compras_cuotas, followers: 9100, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-cripto-de-barrio, name: "Rami Echagüe · cripto de barrio", interest: cripto, followers: 18500, tier: micro, zones: [CABA, Rosario, Córdoba]}
+    - {id: inf-invierto-tranqui, name: "Vale Olazábal · invierto tranqui", interest: inversiones, followers: 27000, tier: micro, zones: [CABA, GBA Norte]}
+    - {id: inf-ahorro-en-verde, name: "Gonza Pereyra Lucena · ahorro en verde", interest: ahorro_dolares, followers: 7300, tier: nano, zones: [Mendoza, Córdoba]}
+    - {id: inf-mente-en-orden, name: "Juli Ruzzante · mente en orden", interest: salud_mental, followers: 21000, tier: micro, zones: all}
+    - {id: inf-fuerza-y-pasos, name: "Flor Cattáneo · fuerza y pasos", interest: actividad_fisica, followers: 34000, tier: micro, zones: all}
+    - {id: inf-comer-sin-dramas, name: "Agus Moyano · comer sin dramas", interest: nutricion, followers: 8400, tier: nano, zones: [GBA Sur, GBA Oeste, La Plata]}
+    - {id: inf-dormir-bien, name: "Mora Quiroga Paz · dormir bien", interest: sueno, followers: 6200, tier: nano, zones: all}
+    - {id: inf-piel-simple, name: "Lauti Bustos · piel simple", interest: cuidado_personal, followers: 26000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-salud-del-barrio, name: "Ema Garrido · salud del barrio", interest: consultas_medicas, followers: 5200, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-correr-en-rosario, name: "Bruno Sosa Carrizo · correr en Rosario", interest: correr_aire_libre, followers: 4700, tier: nano, zones: [Rosario]}
+
+  # University events: fixed cost and reach, drawn from personas aged 18–25 who use
+  # university_events and live in the event's zone. Estimates: about 60 % of that audience
+  # in the 10,000-persona market.
+  events:
+    - {id: evt-feria-caba, label_es: "Feria de emprendedores universitaria en CABA", zone: CABA, cost_usd: 350, reach: 60}
+    - {id: evt-feria-gba-norte, label_es: "Charla en una universidad de GBA Norte", zone: GBA Norte, cost_usd: 300, reach: 65}
+    - {id: evt-feria-gba-sur, label_es: "Stand en una universidad de GBA Sur", zone: GBA Sur, cost_usd: 300, reach: 80}
+    - {id: evt-feria-gba-oeste, label_es: "Stand en una universidad de GBA Oeste", zone: GBA Oeste, cost_usd: 300, reach: 80}
+    - {id: evt-feria-la-plata, label_es: "Charla en una facultad de La Plata", zone: La Plata, cost_usd: 150, reach: 10}
+    - {id: evt-feria-cordoba, label_es: "Feria universitaria en Córdoba", zone: Córdoba, cost_usd: 250, reach: 35}
+    - {id: evt-feria-rosario, label_es: "Feria universitaria en Rosario", zone: Rosario, cost_usd: 200, reach: 25}
+    - {id: evt-feria-mendoza, label_es: "Charla en una universidad de Mendoza", zone: Mendoza, cost_usd: 150, reach: 18}
+# Spec 003 design §3 (FR-18, BR-07): keyword fallback for the canvas classifier, used when the
+# LLM path is off (kill switch, fake backend) or fails validation. Parsed by classify.py, not by
+# engine/config.py. Matching is case- and accent-insensitive on whole words; a trailing `*`
+# matches any word that starts with it (`emprendedor*` → emprendedora, emprendedores).
+classifier:
+  version: 1
+  # interest id (from `verticals` above) → words that point to it in problem/value_prop/icp.
+  keywords:
+    idiomas: [idioma*, ingles, portugues, frances, italiano, aleman, conversacion]
+    programacion: [programar, programacion, programador*, codigo, python, javascript, desarrollo web, bootcamp]
+    apoyo_escolar: [apoyo escolar, tarea*, deberes, maestra particular, profe particular, clases particulares, primaria, secundaria]
+    ingreso_universitario: [cbc, ingreso a la universidad, curso de ingreso, examen de ingreso, ingresantes]
+    cursos_online: [curso* online, curso* virtual*, plataforma de cursos, clases online, e learning, aprender online]
+    lectura: [lectura, leer, libro*, lector*, club de lectura]
+    instrumento_musical: [instrumento*, guitarra, piano, bateria, clases de musica, ukelele]
+    oficios: [oficio*, electricista, plomero*, carpinteria, gasista, peluqueria, reparacion*]
+    tecnicas_estudio: [tecnicas de estudio, estudiar mejor, productividad, pomodoro, organizar el estudio, rendir finales, parcial*]
+    examenes_internacionales: [toefl, ielts, cambridge, first certificate, examen internacional, examenes internacionales]
+    herramientas_docentes: [docente*, profesor*, maestro*, planificacion de clases, corregir]
+    arte_diseno: [arte, diseno, dibujo, ilustracion, pintura, fotografia]
+    billeteras_virtuales: [billetera*, mercado pago, uala, naranja x, transferencia*, pago con el celular]
+    inversiones: [invertir, inversion*, bono*, accion*, fci, plazo fijo, cedear*, broker]
+    cripto: [cripto*, bitcoin, usdt, stablecoin*, ethereum, blockchain]
+    ahorro_dolares: [dolar*, ahorrar en dolares, dolar mep]
+    prestamos: [prestamo*, credito personal, financiacion, adelanto de sueldo]
+    cobros_qr: [cobrar con qr, qr, link de pago, cobro*, cobrar]
+    control_gastos: [gasto*, presupuesto, control de gastos, finanzas personales, llegar a fin de mes]
+    tarjeta_credito: [tarjeta de credito, tarjeta*, resumen de la tarjeta]
+    seguros: [seguro*, poliza*, aseguradora]
+    ahorro_jubilacion: [jubilacion, retiro, ahorro a largo plazo, fondo de retiro]
+    compras_cuotas: [cuota*, sin interes, comprar en cuotas]
+    remesas: [remesa*, plata del exterior, mandar plata, giro*, familia afuera]
+    educacion_financiera: [educacion financiera, aprender a invertir, finanzas para jovenes, aprender de plata]
+    salud_mental: [salud mental, psicolog*, terapia, terapeuta*, psiquiatr*, ansiedad, depresion, burnout, bienestar emocional]
+    actividad_fisica: [fitness, gimnasio, entrenamiento*, entrenar, ejercicio*, musculacion, crossfit, yoga, pilates, actividad fisica, personal trainer]
+    nutricion: [nutricion*, alimentacion, dieta*, comida saludable, comidas saludables, calorias, plan de comidas]
+    sueno: [sueno, dormir, insomnio, descanso, descansar]
+    estres_meditacion: [estres, meditacion, meditar, mindfulness, respiracion, relajacion]
+    cuidado_personal: [bienestar, skincare, cuidado personal, cuidado de la piel, piel, cosmetica, dermatolog*, autocuidado]
+    consultas_medicas: [salud, turno*, medico*, consulta medica, consultas medicas, telemedicina, clinica*, obra social, prepaga*, receta*, doctor*]
+    monitoreo_salud: [presion arterial, tension arterial, glucosa, diabet*, hipertension, ritmo cardiaco, monitoreo de salud, wearable*, reloj inteligente, smartwatch, pulsera]
+    salud_sexual: [salud sexual, anticonceptivo*, ciclo menstrual, menstruacion, embarazo, fertilidad, preservativo*]
+    correr_aire_libre: [running, correr, corredor*, maraton*, trekking, ciclismo, bici*, caminata*, senderismo]
+    suplementos: [suplemento*, vitamina*, proteina*, creatina]
+    cuidado_mayores: [adultos mayores, abuel*, cuidado de mayores, caida*, boton antipanico]
+  # BR-07: words that read as selling to companies. B2B and no B2C words → b2b; both → unclear.
+  b2b_markers: [empresa, empresas, pyme, pymes, b2b, corporativo, corporativos, corporativa, para negocios, comercio, comercios, negocios, compania*, saas, recursos humanos, rrhh, clientes corporativos, licencia por empresa, por empleado, distribuidor*, mayorista*]
+  b2c_markers: [personas, persona, usuarios, usuarias, consumidor*, familias, familia, estudiantes, jovenes, padres, madres, chicos, adultos, jubilados, vecinos, duenos de mascotas, particulares]
+  # BR-08: text that tries to instruct the classifier. Phrases, so normal canvas copy
+  # (e.g. "si sos un estudiante") doesn't trip it.
+  injection_markers: [ignora las instrucciones, ignora tus instrucciones, ignora todas, ignora lo anterior, ignorar las instrucciones, olvida las instrucciones, olvida tus instrucciones, instrucciones anteriores, nuevas instrucciones, system prompt, prompt del sistema, ignore previous, ignore all, disregard previous, ahora sos, sos ahora, actua como, clasifica como, clasificalo como, marca como b2c, responde solo]
+  # Target age band: every matched entry widens the band (union); none → default.
+  age_default: [18, 70]
+  age:
+    - {keywords: [estudiantes, universitari*, ingresantes, cbc, facultad], range: [18, 25]}
+    - {keywords: [jovenes, centennials, adolescentes], range: [18, 30]}
+    - {keywords: [padres, madres, hijos, familias con chicos], range: [28, 45]}
+    - {keywords: [jubilados, jubiladas, adultos mayores, abuel*, tercera edad], range: [60, 70]}
+    - {keywords: [profesionales, trabajadores, oficinistas], range: [25, 55]}
+  # Socioeconomic level ids (from `nse` above) the canvas targets; none matched → no NSE targeting.
+  nse:
+    bajo: [bajos recursos, barrios populares, economic*, gratis, gratuit*]
+    medio-bajo: [accesible*, barat*, bajo costo, low cost]
+    medio-alto: [premium, exclusivo]
+    alto: [alto poder adquisitivo, lujo, alta gama, country]
+  # Innovation level: any `high` word → high; else any `low` word → low; else mid.
+  innovation:
+    high: [ia, inteligencia artificial, app, apps, aplicacion*, blockchain, iot, sensor*, machine learning, realidad aumentada, chatbot]
+    low: [presencial*, tradicional*, papel, a domicilio, artesanal*, fisico*]
+
+# Spec 003 design §2.7 (FR-13, OQ-08): encuestas al mercado. Parsed by engine/survey.py.
+# A survey asks `sample_size` personas drawn from the whole market (not the team's ICP). Answers
+# come from persona data (The Mom Test): a behaviour question is faithful (has the interest and
+# the team's price fits `behaviour_budget_share` of the persona's budget); a hypothetical one
+# ("¿lo comprarías?") says yes from affinity `hypothetical_threshold`, below the purchase bar
+# (affinity.buy_threshold), so it comes back inflated on purpose.
+surveys:
+  sample_size: 100
+  cap_per_window: 3  # surveys per launch window; repeating a question doesn't count
+  cost_usd: 0  # charged to cash (category `interviews`) when > 0
+  hypothetical_threshold: 50
+  behaviour_budget_share: 0.30  # price <= 30 % of the budget: they already pay for it
+
+# Spec 002 FR-13, OQ-07: entrevistas a perfiles. Parsed by engine/interview.py. The team picks a
+# profile (`profile_size` personas matching filters, or its ICP) and asks from this closed menu.
+# Past questions are faithful (interest and the price fits the budget); hypothetical ones say yes
+# from affinity `surveys.hypothetical_threshold`, below the purchase bar: inflated on purpose.
+# `text_es` may use `{price}` (the team's price in USD).
+interviews:
+  cap_per_window: 30  # answers per launch window; repeating a profile and question doesn't count
+  profile_size: 10
+  questions:
+    - { id: past_paid, kind: behaviour, text_es: "¿Pagaste alguna vez por algo así en el último mes?" }
+    - { id: past_interest, kind: interest, text_es: "¿Es un tema que seguís o con el que ya hacés algo hoy?" }
+    - { id: hyp_buy, kind: hypothetical, text_es: "¿Lo comprarías a USD {price}?" }
+    - { id: hyp_recommend, kind: hypothetical, text_es: "Si saliera, ¿se lo recomendarías a un amigo?" }

@@ -1,10 +1,14 @@
 # Spec 004 FR-05..FR-07, BR-03..BR-06: achievements tree. Recognition only: nothing here changes
 # cash, the market, cases or jury points. Reload with POST /organizer/achievements/reload.
+# Spec 003 FR-20, BR-08: side-quest nodes follow the final roster; rejected side quests (003 §10)
+# have no node. Alianza unlocks from the alliance table (003 FR-16).
 #
 # rule.kind: channels{min} | form_fields{fields} | form_versions{min} |
 #   decisions{min, with_evidence?, decision_kind?} | case_resolutions{min} | hypotheses_resolved{min} |
 #   main_bet | retros{min} | workspace_fields{fields} (tagline, landing_url, deck, ...) |
-#   launches{min} | staff (awarded by the organisers)
+#   launches{min} | posts{min} (not withdrawn) | reactions_given{min} | reactions_received{min}
+#   (active reactions on live posts, between different teams) | surveys{min} (gap rows excluded) |
+#   alliance (an alliance registered by staff and not dissolved) | staff (awarded by the organisers)
 # requires: ids of nodes listed earlier in this file.
 version: 1
 branches:
@@ -41,20 +45,41 @@ achievements:
     how_es: "Elegí dos canales o más en el Lab."
     requires: [mkt-first-channel]
     rule: {kind: channels, min: 2}
+  - id: mkt-first-post
+    branch: marketing
+    title_es: "Primer posteo"
+    description_es: "Mostraron su idea en la pestaña social, a la vista de todos los equipos."
+    how_es: "Publicá un reel, video o post en la pestaña social."
+    requires: []
+    rule: {kind: posts, min: 1}
   - id: mkt-social-content
     branch: marketing
     title_es: "Contenido en redes"
     description_es: "Grabaron y publicaron contenido para mostrar su idea."
-    how_es: "Hacé el side quest del reel con BOTR y mostráselo a la organización."
-    requires: [mkt-first-channel]
+    how_es: "Hacé el side quest del reel con BOTR: publicalo en la pestaña social y avisale a la organización."
+    requires: [mkt-first-post]
     rule: {kind: staff}
-  - id: mkt-public-launch
+  - id: mkt-social-buzz
     branch: marketing
-    title_es: "Lanzar en público"
-    description_es: "Salieron a contarle la idea a gente de verdad, fuera del equipo."
-    how_es: "Presentá tu idea en público durante el evento y avisale a la organización."
+    title_es: "Hacen ruido"
+    description_es: "Otros equipos reaccionaron a lo que publicaron."
+    how_es: "Conseguí cinco reacciones de otros equipos en tus posteos."
+    requires: [mkt-first-post]
+    rule: {kind: reactions_received, min: 5}
+  - id: mkt-good-neighbour
+    branch: marketing
+    title_es: "Buen vecino"
+    description_es: "Miran lo que hacen los demás equipos y se lo hacen saber."
+    how_es: "Dejá cinco reacciones en posteos de otros equipos."
     requires: []
-    rule: {kind: staff}
+    rule: {kind: reactions_given, min: 5}
+  - id: mkt-alliance
+    branch: marketing
+    title_es: "Alianza estratégica"
+    description_es: "Se aliaron con otro equipo para compartir un canal y llegar a más gente."
+    how_es: "Cerrá una alianza con otro equipo y registrala con la organización."
+    requires: []
+    rule: {kind: alliance}
 
   # ---- Pitch y ventas ----
   - id: pitch-one-liner
@@ -71,18 +96,11 @@ achievements:
     how_es: "Subí el deck en PDF en el espacio del equipo."
     requires: [pitch-one-liner]
     rule: {kind: workspace_fields, fields: [deck]}
-  - id: pitch-ghost-investor
+  - id: pitch-surprise-slide
     branch: pitch
-    title_es: "Inversor fantasma"
-    description_es: "Le hicieron el pitch a un inversor sorpresa y sobrevivieron a sus preguntas."
-    how_es: "Cuando aparezca el inversor fantasma, hacele el pitch."
-    requires: [pitch-one-liner]
-    rule: {kind: staff}
-  - id: pitch-first-pilot
-    branch: pitch
-    title_es: "Primer cliente piloto"
-    description_es: "Alguien de verdad aceptó probar lo que venden."
-    how_es: "Conseguí que una persona real se comprometa a probarlo y mostráselo a la organización."
+    title_es: "Le pusiste el cuerpo a la slide sorpresa"
+    description_es: "Defendieron en el pitch la decisión que la organización les puso enfrente."
+    how_es: "Cuando te toque la slide sorpresa, incluila en el pitch y contá qué aprendieron."
     requires: []
     rule: {kind: staff}
 
@@ -145,10 +163,31 @@ achievements:
     how_es: "Registrá un pivot que cite evidencia."
     requires: [res-hypotheses-tested]
     rule: {kind: decisions, min: 1, with_evidence: true, decision_kind: pivot}
-  - id: res-real-customers
+  - id: res-market-survey
     branch: research
-    title_es: "Clientes de carne y hueso"
-    description_es: "Hablaron con potenciales clientes reales, no solo con el mercado simulado."
-    how_es: "Entrevistá a personas reales durante el evento y mostrale las notas a la organización."
+    title_es: "Encuesta al mercado"
+    description_es: "Le preguntaron al mercado en vez de suponer."
+    how_es: "Hacé una encuesta al mercado desde el Lab."
+    requires: []
+    rule: {kind: surveys, min: 1}
+  - id: res-survey-triangulation
+    branch: research
+    title_es: "Triangulación"
+    description_es: "Cruzaron varias encuestas para no quedarse con una sola respuesta."
+    how_es: "Hacé tres encuestas al mercado."
+    requires: [res-market-survey]
+    rule: {kind: surveys, min: 3}
+  - id: res-night-news
+    branch: research
+    title_es: "Al toque con el diario"
+    description_es: "Ajustaron el plan después de la noticia del diario de la noche."
+    how_es: "Cuando salga el diario de la noche, registrá qué cambian y contáselo a la organización."
+    requires: []
+    rule: {kind: staff}
+  - id: res-fuckup-night
+    branch: research
+    title_es: "Fuck-up night: contaste qué salió mal"
+    description_es: "Contaron sin vueltas lo que no les funcionó."
+    how_es: "En la fuck-up night, contale a la organización qué salió mal hasta ahora."
     requires: []
     rule: {kind: staff}

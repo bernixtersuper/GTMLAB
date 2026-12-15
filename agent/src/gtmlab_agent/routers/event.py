@@ -1,4 +1,5 @@
-"""Event schedule and staff messages (spec 002 FR-30–FR-32, design §9.1–9.2).
+"""Event schedule, consigna and staff messages (spec 002 FR-30–FR-32, design §9.1–9.2;
+spec 003 FR-07).
 
 Platform router: no LLM, never blocked by the kill switch (001 design §4.4).
 """
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from gtmlab_agent import schedule
 from gtmlab_agent.auth import CurrentCtx, require
+from gtmlab_agent.consigna import Consigna
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 
@@ -45,6 +47,16 @@ async def save_schedule(
 async def schedule_history(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         return await schedule.history(conn)
+
+
+# ---- consigna (spec 003 FR-07) ----
+
+
+@router.get("/consigna")
+async def get_consigna(ctx: CurrentCtx, request: Request) -> dict[str, Any]:
+    """The "Cómo se juega" page: the apertura script (requirements §6), for every signed-in role."""
+    c: Consigna = request.app.state.consigna
+    return c.model_dump()
 
 
 # ---- staff messages (FR-32, BR-14) ----

@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web eval infra-init infra-plan infra-first-deploy deploy cloud-seed
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -19,6 +19,12 @@ dev: db        ## agent service with reload, against the compose Postgres
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest
+
+market:        ## generate the synthetic market (spec 003 §2.1) and print its distributions; no DB
+	cd agent && uv run python -m gtmlab_agent.engine market --summary
+
+calibrate:     ## run the known ideas through the engine and rank them (spec 003 NFR-04); no DB, not in `make test`
+	cd agent && uv run python scripts/calibrate.py
 
 # On-demand LLM evals (CONTRIBUTING §6). BACKEND=bedrock spends real money: quote the cost first.
 # make eval SUITE=voseo BUDGET_USD=0.10 [BACKEND=fake]
@@ -56,8 +62,18 @@ infra-first-deploy: ## ECR first, push an image, then everything else
 	$(TF) apply -target=aws_ecr_repository.agent
 	infra/scripts/deploy.sh
 
-deploy:        ## build + push the agent image and roll the service
-	infra/scripts/deploy.sh
+deploy:        ## build + push the agent image and roll the service (ARGS='-var desired_count=2' passes through)
+	infra/scripts/deploy.sh $(ARGS)
 
 cloud-seed:    ## demo teams/staff with random codes (printed once)
 	infra/scripts/seed.sh
+
+cloud-snapshot: ## manual RDS snapshot before a deploy with new migrations (rollback point)
+	infra/scripts/snapshot.sh $(NAME)
+
+cloud-verify:  ## post-deploy: market loaded + one dry-run launch through the engine (team-ensayo)
+	infra/scripts/verify.sh
+
+rollback:      ## roll the service back: make rollback TAG=<image tag>
+	@test -n "$(TAG)" || (echo "usage: make rollback TAG=<image tag>"; exit 2)
+	infra/scripts/rollback.sh $(TAG) $(ARGS)

@@ -1,4 +1,5 @@
-"""Achievements tree (spec 004 FR-05..FR-09, BR-03..BR-06, NFR-01; design §2-§4).
+"""Achievements tree (spec 004 FR-05..FR-09, BR-03..BR-06, NFR-01; design §2-§4; spec 003
+FR-20: nodes for the side-quest roster, BR-08).
 
 Config comes from config/achievements.yaml. Automatic unlocks are pure functions of one team's
 stored rows (`Snapshot`), computed on read and never stored, so they can't drift from the data.
@@ -30,6 +31,11 @@ RuleKind = Literal[
     "retros",
     "workspace_fields",
     "launches",
+    "posts",
+    "reactions_given",
+    "reactions_received",
+    "surveys",
+    "alliance",
     "staff",
 ]
 MIN_KINDS = {
@@ -40,6 +46,10 @@ MIN_KINDS = {
     "hypotheses_resolved",
     "retros",
     "launches",
+    "posts",
+    "reactions_given",
+    "reactions_received",
+    "surveys",
 }
 FIELDS_KINDS = {"form_fields", "workspace_fields"}
 ID = r"^[a-z0-9][a-z0-9-]{0,39}$"
@@ -175,6 +185,11 @@ class Snapshot:
     workspace_fields: dict[str, Any] = field(default_factory=dict)
     has_deck: bool = False
     launches: int = 0
+    posts: int = 0  # not withdrawn (spec 003 FR-08)
+    reactions_given: int = 0  # active, on other teams' live posts (003 FR-09)
+    reactions_received: int = 0  # active, from other teams on this team's live posts
+    surveys: int = 0  # encuestas that ran; gap rows excluded (003 FR-13)
+    alliance: bool = False  # part of an alliance that isn't dissolved (003 FR-16)
     awards: dict[str, Award] = field(default_factory=dict)  # newest row per achievement
 
 
@@ -247,6 +262,46 @@ async def fetch_snapshots(conn: Conn, team_ids: Iterable[str]) -> dict[str, Snap
         "select team_id, count(*)::int as n from launch where team_id = any(%s) group by team_id"
     ):
         raw[r["team_id"]]["launches"] = r["n"]
+    for r in await rows(
+        "select team_id, count(*)::int as n from post p where team_id = any(%s)"
+        " and not exists (select 1 from post_withdrawal w where w.post_id = p.id)"
+        " group by team_id"
+    ):
+        raw[r["team_id"]]["posts"] = r["n"]
+    # Reactions: the latest event per (post, reacting team, sticker) is the state (014_social),
+    # on posts that aren't withdrawn and belong to another team.
+    live_reactions = """
+        select p.team_id as owner, r.team_id as giver from (
+          select distinct on (post_id, team_id, sticker) post_id, team_id, action
+          from reaction_event where {where}
+          order by post_id, team_id, sticker, id desc) r
+        join post p on p.id = r.post_id
+        where r.action = 'add' and p.team_id <> r.team_id
+          and not exists (select 1 from post_withdrawal w where w.post_id = p.id)
+    """
+    for r in await rows(
+        "select giver as team_id, count(*)::int as n from ("
+        + live_reactions.format(where="team_id = any(%s)")
+        + ") x group by giver"
+    ):
+        raw[r["team_id"]]["reactions_given"] = r["n"]
+    for r in await rows(
+        "select owner as team_id, count(*)::int as n from ("
+        + live_reactions.format(where="post_id in (select id from post where team_id = any(%s))")
+        + ") x group by owner"
+    ):
+        raw[r["team_id"]]["reactions_received"] = r["n"]
+    for r in await rows(
+        "select team_id, count(*)::int as n from survey where team_id = any(%s) and not gap"
+        " group by team_id"
+    ):
+        raw[r["team_id"]]["surveys"] = r["n"]
+    for r in await rows(
+        "select t.id as team_id from unnest(%s::text[]) t(id) where exists ("
+        " select 1 from alliance a where t.id in (a.team_a, a.team_b) and not exists"
+        " (select 1 from alliance_dissolution d where d.alliance_id = a.id))"
+    ):
+        raw[r["team_id"]]["alliance"] = True
     awards: dict[str, dict[str, Award]] = {t: {} for t in ids}
     for r in await rows(
         "select distinct on (team_id, achievement_id) team_id, achievement_id, action, by_actor,"
@@ -290,6 +345,8 @@ def rule_status(
         return (a is not None and a.action == "award"), None
     if k == "main_bet":
         return snap.main_bet, None
+    if k == "alliance":
+        return snap.alliance, None
     if k in FIELDS_KINDS:
         assert rule.fields
         if k == "form_fields":

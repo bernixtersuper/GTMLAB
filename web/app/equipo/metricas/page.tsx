@@ -1,15 +1,20 @@
 "use client";
 
+import { AlertTriangle, Rocket } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Empty, Field, Load, NotYet, Panel, Pill, Section, Stat } from "@/components/kit";
+import { Empty, Field, Load, Panel, Pill, Section, Stat } from "@/components/kit";
+import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChannelChart, ZoneChart } from "@/components/exhibit";
 import { Textarea } from "@/components/ui/textarea";
 import { post, useApi } from "@/lib/api";
 import { dateTime, num, pct, usd } from "@/lib/format";
-import type { FormState, Launch, Retro } from "@/lib/types";
+import { useLaunchWarnings, WORD_OF_MOUTH } from "@/lib/launch";
+import { useTeam } from "@/lib/team";
+import type { FormState, Launch, Retro, Traction as TractionT } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Simple per-sale arithmetic. Traction itself always comes from the engine (ADR-0001). */
@@ -19,14 +24,14 @@ function margin(price: number, feePct: number, variable: number) {
 
 function LaunchPicker({ launches, value, onChange }: { launches: Launch[]; value: number; onChange: (n: number) => void }) {
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {launches.map((l) => (
         <button
           key={l.launch_no}
           onClick={() => onChange(l.launch_no)}
           aria-pressed={value === l.launch_no}
           className={cn(
-            "h-9 rounded-full border px-4 text-sm font-medium transition-colors",
+            "h-9 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors",
             value === l.launch_no ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted",
           )}
         >
@@ -60,19 +65,64 @@ function ChartCard({ title, note, children }: { title: string; note: string; chi
   );
 }
 
-function Traction({ l, prev }: { l: Launch; prev?: Launch }) {
+/** CAC is 0 when nobody bought (engine `cac_defined`); that means "no CAC", not "free". */
+const cacDefined = (t: TractionT) => t.cac_defined ?? (t.buyers > 0 && t.cac > 0);
+
+function Warnings({ items }: { items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <Panel className="space-y-2 border-warning/40" role="status">
+      <p className="flex items-center gap-2 font-medium">
+        <AlertTriangle className="size-4 shrink-0 text-warning" /> Avisos del lanzamiento
+      </p>
+      <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+        {items.map((w) => (
+          <li key={w}>{w}</li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: string[] }) {
   const t = l.traction;
   const p = prev?.traction;
+  const engine = t.pmf_pct != null || t.referrals != null;
+  // CAC needs spend and buyers: word of mouth and channels nobody bought from are listed in Canales
+  const cacRows = (t.by_channel ?? []).filter((c) => c.channel !== WORD_OF_MOUTH && c.spend_usd > 0 && c.buyers > 0);
+  const wom = t.by_channel?.find((c) => c.channel === WORD_OF_MOUTH);
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground">
-        Corrió el {dateTime(l.ran_at)} con la versión {l.form_version} del producto y un presupuesto de {usd(l.budget_usd)}.
+        Corrió el {dateTime(l.ran_at)} con la versión {l.form_version} del producto. Pagaste {usd(l.budget_usd)}.
       </p>
+      <Warnings items={warnings} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Alcance" value={num(t.reach)} hint={<Delta now={t.reach} before={p?.reach} />} />
         <Stat label="Compradores" value={num(t.buyers)} hint={<Delta now={t.buyers} before={p?.buyers} />} />
         <Stat label="Conversión" value={pct(t.conversion)} hint={<Delta now={t.conversion} before={p?.conversion} />} />
         <Stat label="Ingresos" value={usd(t.revenue_usd)} hint={<Delta now={t.revenue_usd} before={p?.revenue_usd} />} />
+        {engine && (
+          <>
+            <Stat
+              label="CAC"
+              value={cacDefined(t) ? usd(t.cac, true) : "—"}
+              hint={cacDefined(t) ? <Delta now={t.cac} before={p && cacDefined(p) ? p.cac : undefined} invert /> : "Nadie compró"}
+            />
+            <Stat
+              label="PMF"
+              value={pct(t.pmf_pct)}
+              tone={t.pmf_pct == null || !t.buyers ? undefined : t.pmf_pct >= 40 ? "success" : undefined}
+              hint="Compradores que lo extrañarían mucho"
+            />
+            <Stat
+              label="Boca a boca"
+              value={num(t.referrals?.buyers ?? 0)}
+              hint={`compraron de ${num(t.referrals?.referred ?? 0)} recomendados`}
+            />
+            <Stat label="Gasto" value={usd(t.spend_usd ?? l.budget_usd)} hint={t.clicks ? `${num(t.clicks)} clics en anuncios` : "A precio de lista"} />
+          </>
+        )}
       </div>
 
       {((t.by_zone?.length ?? 0) > 0 || (t.by_channel?.length ?? 0) > 0) && (
@@ -83,8 +133,15 @@ function Traction({ l, prev }: { l: Launch; prev?: Launch }) {
             </ChartCard>
           )}
           {t.by_channel && t.by_channel.length > 0 && (
-            <ChartCard title="CAC por canal" note="Cuánto te costó cada comprador, según de dónde vino">
-              <ChannelChart rows={t.by_channel} />
+            <ChartCard
+              title="CAC por canal"
+              note={`Cuánto te costó cada comprador, según de dónde vino${wom ? `. Boca a boca: ${num(wom.buyers)} gratis` : ""}`}
+            >
+              {cacRows.length ? (
+                <ChannelChart rows={cacRows} />
+              ) : (
+                <p className="pt-6 text-muted-foreground">Ningún canal pago trajo compradores.</p>
+              )}
             </ChartCard>
           )}
         </div>
@@ -93,6 +150,7 @@ function Traction({ l, prev }: { l: Launch; prev?: Launch }) {
       {t.reasons && t.reasons.length > 0 && (
         <div className="space-y-2">
           <p className="font-medium">Por qué no compraron</p>
+          <p className="text-sm text-muted-foreground">Cada persona puede tener más de un motivo.</p>
           <Panel className="space-y-3">
             {t.reasons.map((r) => {
               const max = Math.max(...t.reasons!.map((x) => x.count));
@@ -124,14 +182,15 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
 
   const base = margin(f.price_usd ?? 0, f.card_fee_pct ?? 0, f.variable_cost_usd ?? 0);
   const what = margin(Number(price) || 0, Number(fee) || 0, Number(variable) || 0);
-  const ratio = t.ltv_usd && t.cac ? t.ltv_usd / t.cac : null;
-  const payback = (m: number) => (m > 0 && t.cac ? Math.ceil(t.cac / m) : null);
+  const defined = cacDefined(t);
+  const ratio = t.ltv_cac !== undefined ? t.ltv_cac : t.ltv_usd && t.cac ? t.ltv_usd / t.cac : null;
+  const payback = (m: number) => (m > 0 && defined && t.cac ? Math.ceil(t.cac / m) : null);
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="CAC" value={usd(t.cac, true)} hint="Gasto ÷ compradores" />
-        <Stat label="LTV" value={usd(t.ltv_usd)} hint="Del simulador" />
+        <Stat label="CAC" value={defined ? usd(t.cac, true) : "—"} hint={defined ? "Gasto ÷ compradores" : "Nadie compró"} />
+        <Stat label="LTV" value={usd(t.ltv_usd)} hint="Precio × 12 meses" />
         <Stat
           label="LTV / CAC"
           value={ratio ? `${num(ratio)}×` : "—"}
@@ -256,46 +315,51 @@ function RetroCard({ launchNo, retro, onSaved }: { launchNo: number; retro?: Ret
 
 export default function Metricas() {
   const state = useApi<Launch[]>("/launches");
+  return (
+    <div>
+      <MarketNav />
+      <Load state={state}>{(launches) => <Results launches={launches} />}</Load>
+    </div>
+  );
+}
+
+function Results({ launches }: { launches: Launch[] }) {
+  const { session } = useTeam();
   const form = useApi<FormState>("/form");
   const retros = useApi<Retro[]>("/retros");
   const [sel, setSel] = useState<number | null>(null);
+  const n = sel ?? launches[launches.length - 1]?.launch_no ?? 0;
+  const warnings = useLaunchWarnings(session?.team_id, n);
 
+  if (!launches.length)
+    return (
+      <Empty title="Todavía no lanzaste">
+        <p>Cuando lances, acá vas a ver alcance, compradores, conversión por zona y por canal, CAC y PMF.</p>
+        <Button className="mt-4" asChild>
+          <Link href="/equipo/lanzar">
+            <Rocket /> Armar el lanzamiento
+          </Link>
+        </Button>
+      </Empty>
+    );
+  const l = launches.find((x) => x.launch_no === n)!;
+  const prev = launches.find((x) => x.launch_no === n - 1);
+  const retro = retros.data?.find((r) => r.launch_no === n);
   return (
-    <Load state={state}>
-      {(launches) => {
-        if (!launches.length)
-          return (
-            <Empty title="Todavía no corrió ningún lanzamiento">
-              Cuando cierre el primer lanzamiento, acá vas a ver alcance, compradores, conversión por zona y por canal.
-            </Empty>
-          );
-        const n = sel ?? launches[launches.length - 1].launch_no;
-        const l = launches.find((x) => x.launch_no === n)!;
-        const prev = launches.find((x) => x.launch_no === n - 1);
-        const retro = retros.data?.find((r) => r.launch_no === n);
-        return (
-          <div className="space-y-10">
-            <LaunchPicker launches={launches} value={n} onChange={setSel} />
-            <Section title={`Lanzamiento ${n}`}>
-              <Traction l={l} prev={prev} />
-            </Section>
-            <Section title="Unit economics" description="Lo que te deja cada cliente contra lo que te cuesta conseguirlo.">
-              <UnitEconomics key={`${n}-${form.data?.version}`} l={l} form={form.data} />
-            </Section>
-            <Section
-              title="Retro del lanzamiento"
-              action={!retro && retros.data && <Pill tone="warning">Pendiente</Pill>}
-            >
-              <RetroCard key={n} launchNo={n} retro={retro} onSaved={retros.reload} />
-            </Section>
-            <Section title="Opiniones de compradores">
-              <NotYet title="Reseñas y quejas">
-                Cuando el simulador devuelva los motivos de cada persona, acá vas a leer qué dicen los que compraron y los que no.
-              </NotYet>
-            </Section>
-          </div>
-        );
-      }}
-    </Load>
+    <div className="space-y-10">
+      <LaunchPicker launches={launches} value={n} onChange={setSel} />
+      <Section title={`Lanzamiento ${n}`}>
+        <Traction l={l} prev={prev} warnings={warnings} />
+      </Section>
+      <Section title="Unit economics" description="Lo que te deja cada cliente contra lo que te cuesta conseguirlo.">
+        <UnitEconomics key={`${n}-${form.data?.version}`} l={l} form={form.data} />
+      </Section>
+      <Section
+        title="Retro del lanzamiento"
+        action={!retro && retros.data && <Pill tone="warning">Pendiente</Pill>}
+      >
+        <RetroCard key={n} launchNo={n} retro={retro} onSaved={retros.reload} />
+      </Section>
+    </div>
   );
 }

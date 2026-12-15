@@ -22,7 +22,9 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
   const span = end - start || 1;
   // The container only needs to grow past its usual height once a cluster needs a 3rd+ row.
   const maxRow = pins.reduce((m, p) => Math.max(m, p.row), 0);
-  const trackHeight = Math.max(MIN_HEIGHT_PX, ROW_0_HEIGHT_PX + maxRow * ROW_HEIGHT_PX);
+  const trackHeight =
+    Math.max(MIN_HEIGHT_PX, ROW_0_HEIGHT_PX + maxRow * ROW_HEIGHT_PX) +
+    (maxRow > 0 ? LABEL_SLACK_PX : 0);
   const nowMs = now ? Math.floor(now.getTime() / 60000) * 60000 : null;
   // On narrow screens the strip scrolls sideways; start with "now" in view
   useEffect(() => {
@@ -129,7 +131,8 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
               />
               <span
                 className={cn(
-                  "flex flex-col items-center text-center leading-tight",
+                  // z-10 + bg: deeper pins' connector lines pass behind shallower labels
+                  "relative z-10 flex flex-col items-center bg-background text-center leading-tight",
                   done
                     ? "text-faint"
                     : isNext
@@ -195,6 +198,9 @@ const GAP = ((LABEL_MAX_PX + LABEL_MARGIN_PX) / STRIP_MIN_PX) * 100;
 const BASE_CONNECTOR_PX = 8; // h-2
 const ROW_HEIGHT_PX = 64 - BASE_CONNECTOR_PX; // h-16 - h-2
 const MIN_HEIGHT_PX = 176; // h-44
+// Labels wrap to 2-3 lines (max-w-28), so the deepest one runs past the one-line estimate above;
+// without this slack it is clipped and the scroller gains a vertical scrollbar.
+const LABEL_SLACK_PX = 32;
 const ROW_0_HEIGHT_PX = MIN_HEIGHT_PX - ROW_HEIGHT_PX; // so row 1 reproduces MIN_HEIGHT_PX exactly
 
 const DEADLINE = new Set(["checkpoint", "launch_close"]);

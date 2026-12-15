@@ -46,7 +46,7 @@ def summary(
     interests = Counter(i for p in personas for i in p.interests)
     band_w = {b.id: b.weight for b in cfg.age_bands}
     lines = [
-        f"Mercado sintético: {n} personas · seed {seed} · generado en {secs:.2f} s",
+        f"Mercado sintético: {n} personas, seed {seed}, generado en {secs:.2f} s",
         f"config_hash  {cfg.config_hash}",
         f"dataset_hash {dataset_hash(personas)}",
     ]
@@ -58,7 +58,9 @@ def summary(
     for x in cfg.nse:
         budgets = [p.budget_usd for p in personas if p.nse == x.id]
         avg = mean(budgets) if budgets else 0.0
-        lines.append(f"  {x.id:<26}{x.budget_min:>8.0f}–{x.budget_max:<6.0f} promedio {avg:>7.2f}")
+        lines.append(
+            f"  {x.id:<26}{x.budget_min:>8.0f} a {x.budget_max:<6.0f} promedio {avg:>7.2f}"
+        )
     lines += _table(
         "Adoptantes (Rogers)", [(a.id, a.share, adopters[a.id] / n) for a in cfg.adopters]
     )
@@ -108,13 +110,13 @@ def budget_from_yaml(doc: dict[str, Any]) -> ch.Budget:
 
 
 def _money(v: float | None) -> str:
-    return "—" if v is None else f"USD {v:,.2f}"
+    return "s/d" if v is None else f"USD {v:,.2f}"
 
 
 def traction_sheet(t: dict[str, Any], warnings: Sequence[str] = ()) -> str:
     """The traction sheet as plain text, Spanish labels (plan B, design §2.9)."""
-    cac = _money(t["cac"]) if t.get("cac_defined", True) else "— (sin compradores)"
-    ltv_cac = "—" if t.get("ltv_cac") is None else f"{t['ltv_cac']:.2f}"
+    cac = _money(t["cac"]) if t.get("cac_defined", True) else "s/d (sin compradores)"
+    ltv_cac = "s/d" if t.get("ltv_cac") is None else f"{t['ltv_cac']:.2f}"
     lines = [
         "Hoja de tracción",
         f"  {'Alcance':<24}{t['reach']:>12,}",
@@ -146,8 +148,8 @@ def traction_sheet(t: dict[str, Any], warnings: Sequence[str] = ()) -> str:
     lines += [f"  {r['count']:>7,}  {r['label_es']}" for r in t["reasons"]] or ["  (nadie)"]
     if warnings:
         lines.append("\nOjo")
-        lines += [f"  · {w}" for w in warnings]
-    lines.append(f"\nmotor {t['engine_version']} · inputs_hash {t['inputs_hash']}")
+        lines += [f"  - {w}" for w in warnings]
+    lines.append(f"\nmotor {t['engine_version']}, inputs_hash {t['inputs_hash']}")
     return "\n".join(lines)
 
 
@@ -210,7 +212,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.summary:
         print(summary(cfg, personas, seed, secs))
     else:
-        print(f"{len(personas)} personas · seed {seed} · dataset_hash {dataset_hash(personas)}")
+        print(f"{len(personas)} personas, seed {seed}, dataset_hash {dataset_hash(personas)}")
     return 0
 
 

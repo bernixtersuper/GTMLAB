@@ -34,7 +34,7 @@ CANVAS = {
     "card_fee_pct": 6,
     "variable_cost_usd": 18,
     "zones": ["CABA", "GBA Sur"],
-    "channels": ["Anuncios en Instagram", "Tincho Arregui · inglés sin vueltas"],
+    "channels": ["Anuncios en Instagram", "Tincho Arregui, inglés sin vueltas"],
 }
 # Launch 1 stays small enough that the ads reach mostly the ICP, so the CABA vs GBA Sur price
 # gap shows (zona-fria fires; checked against the calibrated engine, spec 003 NFR-04).
@@ -148,7 +148,7 @@ def main() -> None:
     hi, lo = zones_of(t1)
     by_channel = {ch["channel"]: ch for ch in t1["by_channel"]}
     ads = by_channel.get("Anuncios en Instagram", {}).get("cac", 0)
-    inf = by_channel.get("Tincho Arregui · inglés sin vueltas", {}).get("cac", 0)
+    inf = by_channel.get("Tincho Arregui, inglés sin vueltas", {}).get("cac", 0)
     print(
         f"Lanzamiento 1: {t1['buyers']} compradores, conversión {pct(t1['conversion'])},"
         f" {hi['zone']} {pct(hi['conversion'])} vs {lo['zone']} {pct(lo['conversion'])}"
@@ -156,7 +156,7 @@ def main() -> None:
 
     new_fields = {
         "zones": [hi["zone"]],
-        "channels": ["Tincho Arregui · inglés sin vueltas", "Eventos universitarios"],
+        "channels": ["Tincho Arregui, inglés sin vueltas", "Eventos universitarios"],
     }
     rationale = (
         f"{hi['zone']} convierte {pct(hi['conversion'])} contra {pct(lo['conversion'])} en"

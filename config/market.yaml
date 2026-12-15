@@ -180,22 +180,22 @@ channel_buys:
   # Fictitious roster: invented names, never real accounts (propuesta §"Influencers ficticios").
   # interest: an interest id from `verticals`; zones: list of zone ids or "all".
   influencers:
-    - {id: inf-ingles-sin-vueltas, name: "Tincho Arregui · inglés sin vueltas", interest: idiomas, followers: 8200, tier: nano, zones: all}
-    - {id: inf-codea-con-mica, name: "Mica Lorenzatti · codeá con Mica", interest: programacion, followers: 24000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
-    - {id: inf-cbc-sin-drama, name: "Facu Ibarlucía · CBC sin drama", interest: ingreso_universitario, followers: 6400, tier: nano, zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]}
-    - {id: inf-tareas-en-casa, name: "Caro Etchevers · tareas en casa", interest: apoyo_escolar, followers: 31000, tier: micro, zones: all}
-    - {id: inf-guita-clara, name: "Nico Barrenechea · guita clara", interest: educacion_financiera, followers: 42000, tier: micro, zones: all}
-    - {id: inf-cuotas-o-contado, name: "Sofi Larrañaga · ¿cuotas o contado?", interest: compras_cuotas, followers: 9100, tier: nano, zones: [GBA Sur, GBA Oeste]}
-    - {id: inf-cripto-de-barrio, name: "Rami Echagüe · cripto de barrio", interest: cripto, followers: 18500, tier: micro, zones: [CABA, Rosario, Córdoba]}
-    - {id: inf-invierto-tranqui, name: "Vale Olazábal · invierto tranqui", interest: inversiones, followers: 27000, tier: micro, zones: [CABA, GBA Norte]}
-    - {id: inf-ahorro-en-verde, name: "Gonza Pereyra Lucena · ahorro en verde", interest: ahorro_dolares, followers: 7300, tier: nano, zones: [Mendoza, Córdoba]}
-    - {id: inf-mente-en-orden, name: "Juli Ruzzante · mente en orden", interest: salud_mental, followers: 21000, tier: micro, zones: all}
-    - {id: inf-fuerza-y-pasos, name: "Flor Cattáneo · fuerza y pasos", interest: actividad_fisica, followers: 34000, tier: micro, zones: all}
-    - {id: inf-comer-sin-dramas, name: "Agus Moyano · comer sin dramas", interest: nutricion, followers: 8400, tier: nano, zones: [GBA Sur, GBA Oeste, La Plata]}
-    - {id: inf-dormir-bien, name: "Mora Quiroga Paz · dormir bien", interest: sueno, followers: 6200, tier: nano, zones: all}
-    - {id: inf-piel-simple, name: "Lauti Bustos · piel simple", interest: cuidado_personal, followers: 26000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
-    - {id: inf-salud-del-barrio, name: "Ema Garrido · salud del barrio", interest: consultas_medicas, followers: 5200, tier: nano, zones: [GBA Sur, GBA Oeste]}
-    - {id: inf-correr-en-rosario, name: "Bruno Sosa Carrizo · correr en Rosario", interest: correr_aire_libre, followers: 4700, tier: nano, zones: [Rosario]}
+    - {id: inf-ingles-sin-vueltas, name: "Tincho Arregui, inglés sin vueltas", interest: idiomas, followers: 8200, tier: nano, zones: all}
+    - {id: inf-codea-con-mica, name: "Mica Lorenzatti, codeá con Mica", interest: programacion, followers: 24000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-cbc-sin-drama, name: "Facu Ibarlucía, CBC sin drama", interest: ingreso_universitario, followers: 6400, tier: nano, zones: [CABA, GBA Norte, GBA Sur, GBA Oeste]}
+    - {id: inf-tareas-en-casa, name: "Caro Etchevers, tareas en casa", interest: apoyo_escolar, followers: 31000, tier: micro, zones: all}
+    - {id: inf-guita-clara, name: "Nico Barrenechea, guita clara", interest: educacion_financiera, followers: 42000, tier: micro, zones: all}
+    - {id: inf-cuotas-o-contado, name: "Sofi Larrañaga, ¿cuotas o contado?", interest: compras_cuotas, followers: 9100, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-cripto-de-barrio, name: "Rami Echagüe, cripto de barrio", interest: cripto, followers: 18500, tier: micro, zones: [CABA, Rosario, Córdoba]}
+    - {id: inf-invierto-tranqui, name: "Vale Olazábal, invierto tranqui", interest: inversiones, followers: 27000, tier: micro, zones: [CABA, GBA Norte]}
+    - {id: inf-ahorro-en-verde, name: "Gonza Pereyra Lucena, ahorro en verde", interest: ahorro_dolares, followers: 7300, tier: nano, zones: [Mendoza, Córdoba]}
+    - {id: inf-mente-en-orden, name: "Juli Ruzzante, mente en orden", interest: salud_mental, followers: 21000, tier: micro, zones: all}
+    - {id: inf-fuerza-y-pasos, name: "Flor Cattáneo, fuerza y pasos", interest: actividad_fisica, followers: 34000, tier: micro, zones: all}
+    - {id: inf-comer-sin-dramas, name: "Agus Moyano, comer sin dramas", interest: nutricion, followers: 8400, tier: nano, zones: [GBA Sur, GBA Oeste, La Plata]}
+    - {id: inf-dormir-bien, name: "Mora Quiroga Paz, dormir bien", interest: sueno, followers: 6200, tier: nano, zones: all}
+    - {id: inf-piel-simple, name: "Lauti Bustos, piel simple", interest: cuidado_personal, followers: 26000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-salud-del-barrio, name: "Ema Garrido, salud del barrio", interest: consultas_medicas, followers: 5200, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-correr-en-rosario, name: "Bruno Sosa Carrizo, correr en Rosario", interest: correr_aire_libre, followers: 4700, tier: nano, zones: [Rosario]}
 
   # University events: fixed cost and reach, drawn from personas aged 18–25 who use
   # university_events and live in the event's zone. Estimates: about 60 % of that audience

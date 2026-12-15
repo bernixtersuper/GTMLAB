@@ -17,6 +17,7 @@ from gtmlab_agent.engine.interview import (
     InterviewError,
     Question,
     ask,
+    check_askable,
     icp_profile,
     load_interview_config,
     match,
@@ -172,7 +173,8 @@ def settings() -> Iterator[Settings]:
     with psycopg.connect(s.database_url, autocommit=True) as conn:
         conn.execute(
             "insert into team (id, code, name) values ('team-a','AAA111','Equipo A'),"
-            " ('team-b','BBB222','Equipo B'), ('team-c','CCC333','Equipo C')"
+            " ('team-b','BBB222','Equipo B'), ('team-c','CCC333','Equipo C'),"
+            " ('team-d','DDD444','Equipo D')"
         )
     yield s
     with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
@@ -270,7 +272,7 @@ def test_003_fr13_http_cap_per_window_then_409_and_next_window_opens(c, settings
             "interviews": {
                 "cap_per_window": 2,
                 "profile_size": 5,
-                "questions": [{"id": "x", "kind": "interest", "text_es": "¿Te interesa?"}],
+                "questions": [{"id": "x", "kind": "hypothetical", "text_es": "¿Te interesa?"}],
             }
         }
     )
@@ -316,3 +318,25 @@ def test_003_fr13_http_interviews_are_append_only(settings):
             conn.execute("update interview set wording = 'x'")
         with pytest.raises(psycopg.Error):
             conn.execute("delete from interview")
+
+
+def test_003_fr13_interview_past_question_needs_an_interest(cfg, form, icfg):
+    bare = resolve_profile(cfg, zone="CABA")
+    no_interests = ClassifiedForm(**{**form.__dict__, "interests": frozenset()})
+    with pytest.raises(InterviewError, match="interés"):
+        check_askable(bare, q(icfg, "past_paid"), no_interests)
+    with pytest.raises(InterviewError):
+        check_askable(bare, q(icfg, "past_interest"), None)
+    check_askable(bare, q(icfg, "hyp_buy"), no_interests)  # about the product, not an interest
+    check_askable(resolve_profile(cfg, interest="idiomas"), q(icfg, "past_paid"), no_interests)
+    check_askable(bare, q(icfg, "past_paid"), form)
+
+
+def test_003_fr13_http_past_question_without_any_interest_is_422_not_all_no(c, settings):
+    h = auth(c, "DDD444")  # no canvas: the product has no interests
+    r = post(c, h, {"zone": "CABA"}, "past_paid")
+    assert r.status_code == 422, r.text
+    assert "interés" in r.json()["detail"]
+    assert rows(settings, "team-d") == 0
+    ok = post(c, h, {"zone": "CABA", "interest": "idiomas"}, "past_paid")
+    assert ok.status_code == 201, ok.text

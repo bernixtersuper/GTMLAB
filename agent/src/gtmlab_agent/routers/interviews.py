@@ -20,6 +20,7 @@ from gtmlab_agent.engine.interview import (
     Profile,
     Question,
     ask,
+    check_askable,
     icp_profile,
     load_interview_config,
     match,
@@ -206,6 +207,7 @@ async def interview(
                     interest=p.interest,
                 )
             )
+            check_askable(profile, question, cf)
         except InterviewError as e:
             raise HTTPException(422, str(e)) from e
         if not match(personas, profile):

@@ -44,6 +44,7 @@ __all__ = [
     "profile_key",
     "resolve_profile",
     "sample",
+    "check_askable",
 ]
 
 KINDS = ("interest", "behaviour", "hypothetical")  # survey kinds an interview can reuse
@@ -193,6 +194,18 @@ def match(personas: Sequence[Persona], profile: Profile) -> list[Persona]:
             continue
         out.append(p)
     return out
+
+
+def check_askable(profile: Profile, question: Question, form: ClassifiedForm | None) -> None:
+    """A past question needs an interest to ask about: the profile's, or the product's. Without
+    one every answer would be a silent «no», so refuse it."""
+    if question.kind == "hypothetical" or profile.interests:
+        return
+    if form is None or not form.interests:
+        raise InterviewError(
+            "Para preguntar por lo que ya hicieron necesitamos un interés. Elegí uno en el perfil"
+            " o completá el producto en el Lab para que lo tomemos de ahí."
+        )
 
 
 def sample(personas: Sequence[Persona], team_id: str, key: str, n: int) -> list[Persona]:

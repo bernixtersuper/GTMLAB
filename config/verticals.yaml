@@ -1,10 +1,13 @@
 # Spec 004 FR-01, BR-01: exactly 3 verticals. Reload with POST /organizer/verticals/reload.
-# Names are placeholders until the organisers pick them (OQ-01). max_teams: null = no cap (OQ-02).
-# icon: lucide icon name. accent: glow colour on the picker card, chosen to read on near-black.
+# Names confirmed by Bernardo 2026-12-13 (OQ-01): edtech, fintech, salud y bienestar — the three
+# most consistently popular, real customer-segment verticals in AR/LatAm student ideathons (unlike
+# a cross-cutting technology like AI, each has its own market and real INDEC data to back it).
+# max_teams: null = no cap (OQ-02). icon: lucide icon name (web/components/vertical-card.tsx).
+# accent: glow colour on the picker card, chosen to read on near-black.
 version: 1
 verticals:
   - id: a
-    name_es: "Vertical A"
+    name_es: "Edtech"
     tagline_es: "Aprender cambia todo"
     description_es: >-
       Productos para que la gente aprenda más y mejor: cursos, tutorías, apps de estudio o
@@ -14,7 +17,7 @@ verticals:
     accent: "#7c9cff"
     max_teams: null
   - id: b
-    name_es: "Vertical B"
+    name_es: "Fintech"
     tagline_es: "La plata, más simple"
     description_es: >-
       Servicios para cobrar, pagar, ahorrar o invertir sin vueltas. Acá la confianza se gana
@@ -23,11 +26,12 @@ verticals:
     accent: "#34d399"
     max_teams: null
   - id: c
-    name_es: "Vertical C"
-    tagline_es: "Cosas que se conectan"
+    name_es: "Salud y bienestar"
+    tagline_es: "Cuidarse, sin que sea un dolor de cabeza"
     description_es: >-
-      Dispositivos y sensores conectados para la casa, el campo o la ciudad. Tenés hardware,
-      logística y costo por unidad: hacé bien las cuentas antes de salir a vender.
-    icon: cpu
+      Productos para la salud física o mental, el descanso, el ejercicio o la prevención: desde
+      turnos y seguimiento hasta hábitos del día a día. Acá la confianza también se gana despacio
+      — pensá bien a quién le estás hablando y qué le vas a pedir que confíe en vos.
+    icon: heart-pulse
     accent: "#f472b6"
     max_teams: null

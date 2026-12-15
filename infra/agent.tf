@@ -4,7 +4,11 @@ data "aws_caller_identity" "me" {}
 
 locals {
   account = data.aws_caller_identity.me.account_id
-  cors    = concat(["https://${aws_cloudfront_distribution.api.domain_name}"], var.extra_cors_origins)
+  cors = concat(
+    ["https://${aws_cloudfront_distribution.api.domain_name}"],
+    local.web ? ["https://${local.web_host}"] : [],
+    var.extra_cors_origins,
+  )
 }
 
 resource "aws_ecr_repository" "agent" {

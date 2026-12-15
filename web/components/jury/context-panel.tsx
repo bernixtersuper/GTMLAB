@@ -114,6 +114,10 @@ function TeamTab({
   const list = useRef<HTMLOListElement>(null);
   const fields = (company.data?.workspace?.fields ?? {}) as Record<string, unknown>;
   const str = (k: string) => (typeof fields[k] === "string" && fields[k] ? String(fields[k]) : null);
+  const formFields = (company.data?.form?.fields ?? {}) as Record<string, unknown>;
+  const valueProp = typeof formFields.value_prop === "string" && formFields.value_prop.trim() ? formFields.value_prop : null;
+  const headline = str("tagline");
+  const body = str("description") ?? (headline ? null : valueProp);
   const landing = str("landing_url");
   const hasDeck = company.data?.workspace?.has_deck;
 
@@ -148,9 +152,9 @@ function TeamTab({
           <Skeleton rows={2} />
         ) : (
           <div className="space-y-3">
-            {str("tagline") && <p className="font-medium">{str("tagline")}</p>}
-            {str("description") && <p className="line-clamp-6 text-sm text-muted-foreground">{str("description")}</p>}
-            {!str("tagline") && !str("description") && <p className="text-sm text-muted-foreground">Sin descripción cargada.</p>}
+            {headline && <p className="font-medium">{headline}</p>}
+            {body && <p className="line-clamp-6 text-sm text-muted-foreground">{body}</p>}
+            {!headline && !body && <p className="text-sm text-muted-foreground">Sin descripción cargada.</p>}
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"

@@ -21,7 +21,7 @@ from tests.conftest import ADMIN_DSN
 ROOT = Path(__file__).parents[2]
 MARKET = ROOT / "config" / "market.yaml"
 
-# Ten realistic canvases across the three verticals (a: aprender, b: la plata, c: IoT).
+# Ten realistic canvases across the three verticals (a: aprender, b: la plata, c: salud y bienestar).
 CANVASES: list[tuple[str, dict[str, Any]]] = [
     (
         "a",
@@ -515,3 +515,15 @@ def test_003_fr18_staff_endpoint_guards(c):
     assert c.get("/organizer/teams/cl-b/classification", headers=h).status_code == 404  # no form
     r = c.get("/organizer/teams/cl-a/classification?vertical=z", headers=h)
     assert r.status_code == 422
+
+
+def test_003_fr18_generic_salud_canvas_gets_interests(cfg):
+    fields = {
+        "problem": "Cuidar la salud cuesta tiempo y plata.",
+        "value_prop": "Una app de salud y bienestar para el día a día.",
+        "icp": "Jóvenes de 18 a 30 años.",
+        "price_usd": 10,
+    }
+    out = clf.classify_keywords(clf.canvas_input(fields, "c"), cfg)
+    assert {"consultas_medicas", "cuidado_personal"} <= out.interests
+    assert out.interests <= cfg.interest_ids("c")

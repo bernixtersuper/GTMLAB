@@ -379,6 +379,7 @@ def test_003_br03_jury_qa_prompt_has_the_no_score_rule():
 
 def test_003_br03_brief_prompt_cites_launches_and_surveys_without_scoring():
     version, text = prompts.load("brief")
-    assert version == "brief-v3"
+    assert version == "brief-v4"
     assert "[l:" in text and "[s:" in text
+    assert "[case:" in text and "[form:v" in text
     assert "Nunca des un puntaje, una nota ni un ranking" in text

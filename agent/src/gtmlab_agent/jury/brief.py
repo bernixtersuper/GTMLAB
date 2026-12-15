@@ -19,7 +19,7 @@ from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.timeline import team_timeline
 
-CITE = re.compile(r"\[([dcls]:[A-Za-z0-9-]+)\]")
+CITE = re.compile(r"\[((?:[dcls]|case):[A-Za-z0-9-]+|form:v\d+)\]")
 # Sentences that tell a decision need a citation even without a number.
 DECISION_WORDS = re.compile(
     r"\b(decidi|decidier|eligi|eligier|pivote|cambi|descart|optaron|apostaron)", re.IGNORECASE
@@ -48,19 +48,30 @@ def cite_key(row: dict[str, Any]) -> str:
         return f"l:{row['ref']}"
     if row["kind"] == "survey":
         return f"s:{row['ref']}"
+    if row["kind"] == "case_resolved":  # one per case instance, the newest resolution
+        return f"case:{row['ref']}"
+    if row["kind"] == "form_version":
+        return f"form:v{row['ref']}"
     return f"c:{row['ref']}"
 
 
 # Traction-sheet fields the brief cites per launch (spec 003 T-24): the timeline view only carries
 # buyers and CAC, so these are read from the launch table.
 LAUNCH_FIELDS = ("reach", "buyers", "conversion", "cac", "ltv_cac", "pmf_pct", "revenue_usd")
+CASE_FIELDS = ("case_id", "title", "chosen", "diagnosis", "rationale", "late", "form_version")
 SURVEY_FIELDS = ("question_kind", "target", "wording", "sample_size", "yes", "share", "gap")
 
 
 async def brief_rows(pool: Pool, ctx: Ctx, team_id: str) -> list[dict[str, Any]]:
     """The deterministic pull: the timeline, with each launch's traction sheet (conversion, CAC,
-    PMF) and one row per encuesta, in time order. Its hash keys the cache."""
-    rows = await team_timeline(pool, ctx, team_id)
+    PMF), one row per encuesta, one per resolved case (newest resolution per instance) and one per
+    form version, in time order. Its hash keys the cache."""
+    # Cases and form versions are pulled below with their content; the timeline's thin rows go.
+    rows = [
+        r
+        for r in await team_timeline(pool, ctx, team_id)
+        if r["kind"] not in ("case_resolved", "form_version")
+    ]
     async with scoped_tx(pool, ctx) as conn:
         sheets = {
             str(r["launch_no"]): r["traction"] or {}
@@ -71,6 +82,24 @@ async def brief_rows(pool: Pool, ctx: Ctx, team_id: str) -> list[dict[str, Any]]
             ).fetchall()
         }
         surveys = await team_surveys(conn, team_id)
+        resolutions = await (
+            await conn.execute(
+                "select distinct on (r.instance_id) r.instance_id, r.created_at, r.chosen,"
+                " r.diagnosis, r.rationale, r.late, r.form_version, i.case_id, d.title_es as title"
+                " from case_resolution r"
+                " join case_instance i on i.id = r.instance_id"
+                " join case_def d on d.id = i.case_id and d.version = i.case_version"
+                " where r.team_id = %s order by r.instance_id, r.created_at desc, r.id desc",
+                (team_id,),
+            )
+        ).fetchall()
+        forms = await (
+            await conn.execute(
+                "select version, created_at, fields, case_instance_id, decision_id"
+                " from form_version where team_id = %s order by version",
+                (team_id,),
+            )
+        ).fetchall()
     for r in rows:
         if r["kind"] == "launch":
             sheet = sheets.get(r["ref"], {})
@@ -84,6 +113,30 @@ async def brief_rows(pool: Pool, ctx: Ctx, team_id: str) -> list[dict[str, Any]]
             "detail": {k: s[k] for k in SURVEY_FIELDS if k in s},
         }
         for s in surveys
+    ]
+    rows += [
+        {
+            "team_id": team_id,
+            "at": c["created_at"].isoformat(),
+            "kind": "case_resolved",
+            "ref": str(c["instance_id"]),
+            "detail": {k: c[k] for k in CASE_FIELDS if k in c},
+        }
+        for c in resolutions
+    ]
+    rows += [
+        {
+            "team_id": team_id,
+            "at": f["created_at"].isoformat(),
+            "kind": "form_version",
+            "ref": str(f["version"]),
+            "detail": {
+                "fields": f["fields"],
+                "case_instance_id": f["case_instance_id"],
+                "decision_id": f["decision_id"],
+            },
+        }
+        for f in forms
     ]
     rows.sort(key=lambda r: (datetime.fromisoformat(r["at"]), r["kind"]))
     return rows

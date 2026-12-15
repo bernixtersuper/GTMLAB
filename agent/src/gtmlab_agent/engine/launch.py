@@ -37,6 +37,7 @@ from typing import Any, NamedTuple
 from gtmlab_agent.engine.affinity import REASONS, AffinityConfig, affinity, buys, reachable, refers
 from gtmlab_agent.engine.channels import Budget, ChannelConfig, ChannelKind, ReachResult, reach
 from gtmlab_agent.engine.config import MarketConfig
+from gtmlab_agent.engine.feedback import build_feedback
 from gtmlab_agent.engine.market import Persona, hash01
 from gtmlab_agent.engine.types import Affinity, ClassifiedForm, Reason
 
@@ -55,7 +56,7 @@ __all__ = [
     "run_launch",
 ]
 
-ENGINE_VERSION = "003-launch-2"  # bump when a change to the engine can change a traction sheet
+ENGINE_VERSION = "003-launch-3"  # bump when a change to the engine can change a traction sheet
 LTV_MONTHS = 12  # propuesta: LTV = price × 12, no churn
 PMF_THRESHOLD = 85  # Sean Ellis proxy: share of buyers who'd be "very disappointed" without it
 REFERRALS_PER_BUYER = 2  # roadmap C3
@@ -294,24 +295,30 @@ def run_launch(
         )
 
     counts: dict[str, int] = defaultdict(int)
+    persona_reasons: dict[str, list[str]] = {}  # non-buyer id -> every code that explains them
     for pid in all_reached:
         if pid in buyer_set:
             continue
         a = score(by_id[pid])
         if buys(a.score, affinity_cfg):  # would have bought: the channel lost them
             counts[NO_CLICK.code] += 1
+            persona_reasons[pid] = [NO_CLICK.code]
         else:
             for r in a.reasons:
                 counts[r.code] += 1
-    not_reached = sum(
-        p.id not in reached
+            persona_reasons[pid] = [r.code for r in a.reasons]
+    not_reached_ids = [
+        p.id
+        for p in personas
+        if p.id not in reached
         and reachable(p, cf)
         and bool(p.interests & cf.interests)
         and cf.target_age_min <= p.age <= cf.target_age_max
-        for p in personas
-    )
-    if not_reached:
-        counts[NOT_REACHED.code] = not_reached
+    ]
+    if not_reached_ids:
+        counts[NOT_REACHED.code] = len(not_reached_ids)
+        for pid in not_reached_ids:
+            persona_reasons[pid] = [NOT_REACHED.code]
     labels = {
         **{c: r.label_es for c, r in REASONS.items()},
         NO_CLICK.code: NO_CLICK.label_es,
@@ -321,6 +328,22 @@ def run_launch(
         {"code": code, "label_es": labels.get(code, code), "count": n}
         for code, n in sorted(counts.items(), key=lambda kv: (-kv[1], _REASON_ORDER.get(kv[0], 99)))
     ]
+
+    # each non-buyer speaks for the most common of their reason codes
+    complaints = {
+        pid: min(codes, key=lambda c: (-counts[c], _REASON_ORDER.get(c, 99)))
+        for pid, codes in persona_reasons.items()
+        if codes
+    }
+    feedback = build_feedback(
+        team_id=team_id,
+        launch_no=launch_no,
+        price_usd=price,
+        personas=by_id,
+        buyers=buyer_ids,
+        complaints=complaints,
+        code_counts=counts,
+    )
 
     pmf = (
         round(100 * sum(score(by_id[pid]).score >= PMF_THRESHOLD for pid in buyer_ids) / n_buyers)
@@ -343,6 +366,7 @@ def run_launch(
         "by_zone": by_zone,
         "by_channel": by_channel,
         "reasons": reasons,
+        "feedback": feedback,
         "referrals": {"buyers": len(referral_buyers), "referred": len(referred)},
         "engine_version": ENGINE_VERSION,
         "inputs_hash": inputs_hash(

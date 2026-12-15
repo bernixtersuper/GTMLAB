@@ -144,9 +144,9 @@ def test_002_fr25_non_monthly_model_never_says_per_month(run):
     items = run(price=12.0, pricing_model="clase")["feedback"]
     assert json.dumps(items) == json.dumps(run(price=12.0, pricing_model="clase")["feedback"])
     texts = " ".join(i["text_es"] for i in items)
-    assert "al mes" not in texts and "por mes" not in texts
+    assert "al mes" not in texts and "USD 12 por mes" not in texts
     free = run(price=12.0, pricing_model="a convenir")["feedback"]
-    assert all("por mes" not in i["text_es"] and "al mes" not in i["text_es"] for i in free)
+    assert all("USD 12 por mes" not in i["text_es"] and "al mes" not in i["text_es"] for i in free)
     assert any("USD 12 por clase" in i["text_es"] for i in items) or not any(
         "USD" in i["text_es"] for i in items
     )

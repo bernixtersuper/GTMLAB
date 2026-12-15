@@ -177,10 +177,10 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
   const f = form?.fields ?? {};
   const t = l.traction;
   const [price, setPrice] = useState(String(f.price_usd ?? ""));
-  const [fee, setFee] = useState(String(f.card_fee_pct ?? 0));
-  const [variable, setVariable] = useState(String(f.variable_cost_usd ?? 0));
+  const [fee, setFee] = useState(String(form?.card_fee_pct ?? 0));
+  const [variable, setVariable] = useState(String(form?.variable_cost_usd ?? 0));
 
-  const base = margin(f.price_usd ?? 0, f.card_fee_pct ?? 0, f.variable_cost_usd ?? 0);
+  const base = margin(f.price_usd ?? 0, form?.card_fee_pct ?? 0, form?.variable_cost_usd ?? 0);
   const what = margin(Number(price) || 0, Number(fee) || 0, Number(variable) || 0);
   const defined = cacDefined(t);
   const ratio = t.ltv_cac !== undefined ? t.ltv_cac : t.ltv_usd && t.cac ? t.ltv_usd / t.cac : null;

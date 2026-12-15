@@ -46,6 +46,8 @@ def parse_game(doc: dict[str, Any]) -> Game:
     return Game(
         starting_cash_usd=Decimal(str(g.get("starting_cash_usd", 10000))),
         expansion_cost_usd=Decimal(str(g.get("expansion_cost_usd", 500))),
+        card_fee_pct=Decimal(str(g.get("card_fee_pct", 6))),
+        variable_cost_usd=Decimal(str(g.get("variable_cost_usd", 5))),
         launch_closes=[datetime.fromisoformat(t) for t in g.get("launch_closes", [])],
         zones=list(g.get("zones", [])),
     )
@@ -161,7 +163,7 @@ async def publish_live(
 # ---- per-team state ----
 
 
-async def snapshot(conn: Conn, team_id: str) -> Snapshot:
+async def snapshot(conn: Conn, team_id: str, game: Game) -> Snapshot:
     forms = await (
         await conn.execute(
             "select fields from form_version where team_id = %s order by version", (team_id,)
@@ -191,6 +193,7 @@ async def snapshot(conn: Conn, team_id: str) -> Snapshot:
         launches=[dict(x) for x in launches],
         resolutions={r["case_id"]: dict(r) for r in res},
         cash_usd=float(await balance(conn, team_id)),
+        card_fee_pct=float(game.card_fee_pct),
     )
 
 
@@ -223,7 +226,7 @@ async def sync(conn: Conn, team_id: str, now: datetime, game: Game) -> None:
         ).fetchall()
     }
     closes = await _launch_closes(conn, game)
-    snap = await snapshot(conn, team_id)
+    snap = await snapshot(conn, team_id, game)
     candidates = [d for d, _ in defs.values() if d.id not in existing]
     fired = evaluate(candidates, snap, now)
     values = {f.case_id: f.values for f in fired}

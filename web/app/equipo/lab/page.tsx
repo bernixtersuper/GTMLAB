@@ -72,8 +72,6 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
   }
 
   const numOrUndef = (v: string) => (v === "" ? undefined : Number(v.replace(",", ".")));
-  const price = f.price_usd ?? 0;
-  const margin = price ? price - (price * (f.card_fee_pct ?? 0)) / 100 - (f.variable_cost_usd ?? 0) : null;
   const done = PARTS.filter((p) => (p.key === "price" ? has(f.price_usd) : has(f[p.key]))).length;
   const missing = PARTS.filter((p) => !(p.key === "price" ? has(f.price_usd) : has(f[p.key])));
 
@@ -156,31 +154,8 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
               width="12ch"
               onSave={(v) => save({ pricing_model: v })}
             />
-            . La tarjeta se queda con el{" "}
-            <InlineValue
-              type="number"
-              ariaLabel="Comisión de tarjeta en %"
-              value={f.card_fee_pct != null ? String(f.card_fee_pct) : ""}
-              display={`${num(f.card_fee_pct)}%`}
-              placeholder="?%"
-              onSave={(v) => save({ card_fee_pct: numOrUndef(v) })}
-            />{" "}
-            y cada venta nos cuesta{" "}
-            <InlineValue
-              type="number"
-              ariaLabel="Costo variable por venta en USD"
-              value={f.variable_cost_usd != null ? String(f.variable_cost_usd) : ""}
-              display={usd(f.variable_cost_usd, true)}
-              placeholder="USD ?"
-              onSave={(v) => save({ variable_cost_usd: numOrUndef(v) })}
-            />
             .
           </p>
-          {margin != null && (
-            <p className={cn("mt-1 text-sm", margin <= 0 ? "text-danger" : "text-muted-foreground")}>
-              Te quedan <span className="num text-foreground">{usd(margin, true)}</span> por venta.
-            </p>
-          )}
         </Block>
         <Block label="Dónde y cómo">
           <p className="text-lg leading-loose">

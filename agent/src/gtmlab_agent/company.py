@@ -33,6 +33,9 @@ FORM_FIELDS = (
 class Game:
     starting_cash_usd: Decimal = Decimal("10000")
     expansion_cost_usd: Decimal = Decimal("500")
+    # Market-wide unit economics the teams no longer type in (issue #80): config/cases.yaml game.
+    card_fee_pct: Decimal = Decimal("6")
+    variable_cost_usd: Decimal = Decimal("5")
     launch_closes: list[datetime] = field(default_factory=list)
     zones: list[str] = field(default_factory=list)
     # spec 002 FR-30: config/schedule.yaml, used until an organizer saves a schedule

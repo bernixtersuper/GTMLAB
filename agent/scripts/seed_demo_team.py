@@ -31,8 +31,6 @@ CANVAS = {
     "icp": "Jóvenes de 22 a 35 que trabajan y necesitan inglés para conseguir un mejor trabajo.",
     "price_usd": 40,
     "pricing_model": "suscripción mensual",
-    "card_fee_pct": 6,
-    "variable_cost_usd": 18,
     "zones": ["CABA", "GBA Sur"],
     "channels": ["Anuncios en Instagram", "Tincho Arregui, inglés sin vueltas"],
 }

@@ -22,7 +22,7 @@ export const CHANNEL_SUGGESTIONS = [
 ];
 
 const LONG = new Set(["problem", "value_prop", "icp"]);
-const NUMERIC = new Set(["price_usd", "card_fee_pct", "variable_cost_usd"]);
+const NUMERIC = new Set(["price_usd"]);
 
 export const ALL_FIELDS: (keyof FormFields)[] = [
   "name",
@@ -31,8 +31,6 @@ export const ALL_FIELDS: (keyof FormFields)[] = [
   "icp",
   "price_usd",
   "pricing_model",
-  "card_fee_pct",
-  "variable_cost_usd",
   "zones",
   "channels",
 ];

@@ -94,6 +94,8 @@ async def form(ctx: TeamCtx, request: Request) -> dict[str, Any]:
             "versions": await company.form_versions(conn, ctx.team_id),
             "zones": request.app.state.game.zones,
             "expansion_cost_usd": request.app.state.game.expansion_cost_usd,
+            "card_fee_pct": request.app.state.game.card_fee_pct,
+            "variable_cost_usd": request.app.state.game.variable_cost_usd,
         }
 
 

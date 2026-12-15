@@ -101,8 +101,8 @@ function UnitMargin({ form }: { form: FormState }) {
   const f = form.fields;
   const price = f.price_usd ?? 0;
   if (!price) return null;
-  const fee = (price * (f.card_fee_pct ?? 0)) / 100;
-  const variable = f.variable_cost_usd ?? 0;
+  const fee = (price * form.card_fee_pct) / 100;
+  const variable = form.variable_cost_usd;
   const margin = price - fee - variable;
   const parts = [
     { k: "Comisión", v: fee, c: "var(--destructive)" },

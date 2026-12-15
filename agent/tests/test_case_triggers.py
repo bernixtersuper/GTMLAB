@@ -59,16 +59,15 @@ def test_002_fr02_zone_gap_silent_without_a_gap():
 
 def test_002_br02_same_data_same_cases():
     defs = [d("a", {"type": "after_launch", "n": 1}), d("b", {"type": "fee_share", "min_pct": 4})]
-    s = snap(
-        launches=[launch(1, ZONES)], form={"zones": ["CABA"], "price_usd": 10, "card_fee_pct": 6}
-    )
+    s = snap(launches=[launch(1, ZONES)], card_fee_pct=6.0)
     assert evaluate(defs, s, NOW) == evaluate(defs, s, NOW)
 
 
 def test_002_fr02_fee_share():
     defs = [d("comision", {"type": "fee_share", "min_pct": 4})]
-    assert evaluate(defs, snap(form={"price_usd": 10, "card_fee_pct": 3}), NOW) == []
-    fired = evaluate(defs, snap(form={"price_usd": 10, "card_fee_pct": 6}), NOW)
+    assert evaluate(defs, snap(card_fee_pct=3.0), NOW) == []
+    assert evaluate(defs, snap(form={"zones": ["CABA"]}, card_fee_pct=6.0), NOW) == []  # no price
+    fired = evaluate(defs, snap(card_fee_pct=6.0), NOW)
     assert fired[0].values == {"fee_pct": 6, "price_usd": 10, "fee_usd": 0.6}
 
 
@@ -128,9 +127,9 @@ def test_002_fr02_all_combines():
             },
         )
     ]
-    s = snap(launches=[launch(1, ZONES)], form={"price_usd": 10, "card_fee_pct": 6})
+    s = snap(launches=[launch(1, ZONES)], card_fee_pct=6.0)
     assert evaluate(defs, s, NOW)[0].values["fee_pct"] == 6
-    assert evaluate(defs, snap(form={"price_usd": 10, "card_fee_pct": 6}), NOW) == []
+    assert evaluate(defs, snap(card_fee_pct=6.0), NOW) == []
 
 
 def test_002_fr04_wave_shows_one_required_and_two_optional():

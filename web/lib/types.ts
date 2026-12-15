@@ -26,6 +26,9 @@ export type FormState = {
   versions: FormVersion[];
   zones: string[];
   expansion_cost_usd: number;
+  /** Market-wide defaults from the config; teams do not enter them. */
+  card_fee_pct: number;
+  variable_cost_usd: number;
 };
 
 export type Evidence = { type: string; id: string };

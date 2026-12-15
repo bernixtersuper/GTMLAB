@@ -5,6 +5,8 @@
 
 game:
   starting_cash_usd: 10000          # BR-10, OQ-10 (default, confirm)
+  card_fee_pct: 6                   # market-wide card processor fee; teams do not enter it (issue #80)
+  variable_cost_usd: 5              # default cost per sale, same
   expansion_cost_usd: 500           # per new zone, charged on the resolution or form that adds it
   launch_closes:                    # run of show (001 BR-05)
     - "2026-12-18T22:30:00-03:00"
@@ -52,7 +54,7 @@ cases:
       - {key: unit_economics, label_es: "¿Cuánto te queda por venta después de comisiones y cuánto te cuesta conseguir un cliente?"}
       - {key: levers, label_es: "¿Qué palancas tenés? (precio, medio de pago, plan anual, costo variable)"}
     options_hint: ["Subir el precio", "Incentivar transferencia o débito", "Pasar a suscripción anual", "Absorberlo y bajar el CAC"]
-    form_fields: [price_usd, card_fee_pct, pricing_model]
+    form_fields: [price_usd, pricing_model]
     rubric_hints:
       - "Calcula el margen por venta con números"
       - "Considera el efecto del cambio en la conversión"

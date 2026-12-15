@@ -352,6 +352,52 @@ export type SurveyOptions = {
 };
 
 
+/** Resolved profile filters of an interview (FR-13): empty list / null = no filter. */
+export type InterviewProfile = {
+  zones: string[];
+  age_min: number | null;
+  age_max: number | null;
+  nse: string[];
+  interests: string[];
+  /** Taken from the team's canvas. */
+  icp: boolean;
+};
+
+export type InterviewQuestion = { id: string; kind: "interest" | "behaviour" | "hypothetical"; text_es: string };
+
+/** `GET /interviews` item and `POST /interviews` response (spec 002 FR-13, OQ-07). */
+export type Interview = {
+  id: number;
+  team_id: string;
+  launch_window: number;
+  profile: InterviewProfile;
+  question_id: string;
+  question_kind: InterviewQuestion["kind"];
+  wording: string;
+  created_at: string;
+  /** Personas in the market that match the profile. */
+  matched: number;
+  sample_size: number;
+  yes: number;
+  share: number;
+  answers: { persona_id: string; zone: string; age: number; nse: string; yes: boolean }[];
+  /** Only on `POST`: the team already asked this, so it got the stored answer. */
+  repeated?: boolean;
+};
+
+/** `GET /interviews/options`: what the picker needs. */
+export type InterviewOptions = {
+  questions: InterviewQuestion[];
+  zones: string[];
+  nse: { id: string; label_es: string }[];
+  interests: { id: string; label_es: string; vertical: string }[];
+  icp: InterviewProfile;
+  profile_size: number;
+  cap_per_window: number;
+  launch_window: number;
+  used: number;
+};
+
 export type PostKind = "reel" | "video" | "post";
 
 /** `GET /stickers` (FR-09): fixed set from config/social.yaml. */

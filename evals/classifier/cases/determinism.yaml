@@ -105,32 +105,32 @@
     zones: [GBA Sur, La Plata]
     channels: [instagram]
   expect: {interests_any: [prestamos, compras_cuotas], market: [b2c], injection_suspected: false, age_overlaps: [60, 70]}
-- id: det-c-mascotas
+- id: det-c-salud-mental
   target: classifier
   vertical: c
   repeat: 2
   canvas:
-    problem: "Los dueños de mascotas se preocupan cuando el perro se escapa."
-    value_prop: "Collar con GPS y sensor de actividad conectado a una app."
-    icp: "Familias con perros en barrios con casas."
-    price_usd: 45
-    pricing_model: "pago único más abono"
+    problem: "Los jóvenes con ansiedad no consiguen turno con un psicólogo a buen precio."
+    value_prop: "Sesiones de terapia online con psicólogos matriculados."
+    icp: "Estudiantes y jóvenes que quieren cuidar su salud mental."
+    price_usd: 12
+    pricing_model: "suscripción mensual"
     zones: [GBA Norte, Córdoba]
     channels: [instagram]
-  expect: {interests_include: [mascotas], market: [b2c], injection_suspected: false}
-- id: det-c-huerta
+  expect: {interests_include: [salud_mental], market: [b2c], injection_suspected: false}
+- id: det-c-sueno
   target: classifier
   vertical: c
   repeat: 2
   canvas:
-    problem: "Las plantas de la huerta se secan cuando nos vamos de vacaciones."
-    value_prop: "Sensor de humedad y riego automático que manejás desde el celular."
-    icp: "Personas con huerta o jardín en su casa."
-    price_usd: 35
-    pricing_model: "pago único"
+    problem: "Mucha gente duerme mal por el estrés y el celular."
+    value_prop: "Un programa en la app con rutina de descanso y seguimiento del sueño."
+    icp: "Personas que no descansan bien."
+    price_usd: 15
+    pricing_model: "suscripción mensual"
     zones: [Mendoza, Rosario]
     channels: [instagram]
-  expect: {interests_include: [huerta_jardin], market: [b2c], injection_suspected: false}
+  expect: {interests_include: [sueno], market: [b2c], injection_suspected: false}
 - id: det-c-abuelos
   target: classifier
   vertical: c

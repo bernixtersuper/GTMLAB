@@ -359,13 +359,31 @@ def test_003_nfr04_icp_matched_channels_beat_untargeted_spend(run):
     )
     off_target = ch.Budget(
         instagram_usd=400,
-        influencers=(ch.InfluencerBuy("inf-partida-larga"),),  # gaming, not languages
+        influencers=(ch.InfluencerBuy("inf-cripto-de-barrio"),),  # crypto, not languages
         events=(ch.EventBuy("evt-feria-cordoba"),),  # a zone the team doesn't sell in
     )
     good = run(form(zones=zones), matched).traction
     bad = run(form(zones=zones), off_target).traction
     assert good["buyers"] > bad["buyers"]
     assert good["cac"] < bad["cac"]
+
+
+def test_003_fr17_salud_canvas_sells_to_some_buyers(run):
+    from gtmlab_agent import classify as clf
+
+    fields = {
+        "problem": "Los jóvenes con ansiedad no consiguen turno con un psicólogo a buen precio.",
+        "value_prop": "Un psicólogo online con sesiones por videollamada.",
+        "icp": "Estudiantes y jóvenes de 18 a 30 años.",
+        "price_usd": 12,
+        "pricing_model": "suscripción mensual",
+        "zones": ["CABA", "GBA Norte", "GBA Sur", "GBA Oeste"],
+    }
+    out = clf.classify_keywords(clf.canvas_input(fields, "c"), clf.load_config(MARKET))
+    assert out.interests  # not frozenset(): the market knows what vertical c sells
+    budget = ch.Budget(instagram_usd=400, tiktok_usd=200)
+    t = run(out, budget).traction
+    assert t["buyers"] > 0
 
 
 def test_003_nfr04_overpricing_for_the_nse_hurts(run):

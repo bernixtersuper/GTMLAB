@@ -118,12 +118,12 @@ CANVASES: list[tuple[str, dict[str, Any]]] = [
     (
         "c",
         {
-            "name": "Huellita",
-            "problem": "Los dueños de mascotas se preocupan cuando el perro se escapa.",
-            "value_prop": "Collar con GPS y sensor de actividad conectado a una app.",
-            "icp": "Familias con perros en barrios con casas.",
-            "price_usd": 45,
-            "pricing_model": "pago único más abono",
+            "name": "Mente Clara",
+            "problem": "Los jóvenes con ansiedad no consiguen turno de terapia a un precio razonable.",
+            "value_prop": "Sesiones de psicología online con psicólogos matriculados.",
+            "icp": "Estudiantes y jóvenes que quieren cuidar su salud mental.",
+            "price_usd": 12,
+            "pricing_model": "suscripción mensual",
             "zones": ["GBA Norte", "Córdoba"],
             "channels": ["instagram"],
         },
@@ -131,12 +131,12 @@ CANVASES: list[tuple[str, dict[str, Any]]] = [
     (
         "c",
         {
-            "name": "Riego Simple",
-            "problem": "Las plantas de la huerta se secan cuando nos vamos de vacaciones.",
-            "value_prop": "Sensor de humedad y riego automático que manejás desde el celular.",
-            "icp": "Personas con huerta o jardín en su casa.",
-            "price_usd": 35,
-            "pricing_model": "pago único",
+            "name": "Dormí Mejor",
+            "problem": "Mucha gente duerme mal por el estrés y el celular.",
+            "value_prop": "Un programa en la app con rutina de descanso y seguimiento del sueño.",
+            "icp": "Personas de 20 a 45 años que no descansan bien.",
+            "price_usd": 15,
+            "pricing_model": "suscripción mensual",
             "zones": ["Mendoza", "Rosario"],
             "channels": ["instagram"],
         },
@@ -234,17 +234,30 @@ def test_003_fr18_keywords_map_canvas_to_expected_categories(cfg):
 
 def test_003_fr18_interests_limited_to_the_team_vertical(cfg):
     fields = {
-        "problem": "Los dueños de mascotas gastan mucho en el veterinario.",
-        "value_prop": "Un seguro para tu perro y control de gastos.",
-        "icp": "Familias con perros.",
+        "problem": "Los jóvenes con ansiedad gastan mucho en psicólogos.",
+        "value_prop": "Un seguro para tu terapia y control de gastos.",
+        "icp": "Estudiantes y jóvenes.",
     }
     in_b = clf.classify_keywords(clf.canvas_input(fields, "b"), cfg)
     assert in_b.interests and in_b.interests <= cfg.interest_ids("b")
-    assert "mascotas" not in in_b.interests
+    assert "salud_mental" not in in_b.interests
     in_c = clf.classify_keywords(clf.canvas_input(fields, "c"), cfg)
-    assert "mascotas" in in_c.interests and in_c.interests <= cfg.interest_ids("c")
+    assert "salud_mental" in in_c.interests and in_c.interests <= cfg.interest_ids("c")
     unknown = clf.classify_keywords(clf.canvas_input(fields, None), cfg)
-    assert {"mascotas", "seguros"} <= unknown.interests
+    assert {"salud_mental", "seguros"} <= unknown.interests
+
+
+def test_003_fr18_salud_canvas_classifies_under_vertical_c(cfg):
+    fields = {
+        "problem": "Los jóvenes con ansiedad no consiguen turno con un psicólogo a buen precio.",
+        "value_prop": "Un psicólogo online con sesiones por videollamada.",
+        "icp": "Estudiantes y jóvenes de 18 a 30 años.",
+        "price_usd": 12,
+    }
+    out = clf.classify_keywords(clf.canvas_input(fields, "c"), cfg)
+    assert "salud_mental" in out.interests
+    assert out.interests <= cfg.interest_ids("c")
+    assert out.market == "b2c"
 
 
 def test_003_fr18_accents_and_case_are_ignored(cfg):
@@ -405,7 +418,7 @@ async def test_003_fr18_cache_hit_skips_the_llm(cfg, cpool, settings):
 
 
 async def test_003_fr18_llm_failure_falls_back_to_keywords(cfg, cpool):
-    inp = clf.canvas_input({**CANVASES[8][1], "problem": "otra huerta"}, "c")
+    inp = clf.canvas_input({**CANVASES[8][1], "problem": "otro insomnio"}, "c")
     out = await clf.classify_with_meta(cpool, inp, cfg, team_id="cl-c", llm=BrokenLLM())
     assert out.method == "keywords" and out.model is None
     assert out.form == clf.classify_keywords(inp, cfg)

@@ -1,20 +1,23 @@
 "use client";
 
+import { LogOut } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Empty, Load } from "@/components/kit";
+import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/jury/markdown";
-import { useApi } from "@/lib/api";
+import { setSession, useApi } from "@/lib/api";
 import type { Consigna } from "@/lib/types";
 
 /** Spec 003 FR-07: "Cómo se juega", the same text read at apertura (requirements §6). */
 export default function ComoSeJuega() {
+  const router = useRouter();
   const state = useApi<Consigna>("/consigna");
   return (
     <Load state={state}>
       {(c) => (
         <div className="mx-auto max-w-3xl space-y-8">
           <div>
-            <p className="eyebrow">La consigna</p>
-            <h1 className="mt-2 text-3xl sm:text-4xl">{c.title_es}</h1>
+            <h1 className="text-3xl sm:text-4xl">{c.title_es}</h1>
             <p className="mt-3 text-muted-foreground">
               Lo mismo que te contaron en la apertura. Volvé acá cuando quieras repasar las reglas de la noche.
             </p>
@@ -33,6 +36,15 @@ export default function ComoSeJuega() {
               ))}
             </ol>
           )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSession(null);
+              router.replace("/");
+            }}
+          >
+            <LogOut /> Salir
+          </Button>
         </div>
       )}
     </Load>

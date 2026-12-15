@@ -72,7 +72,7 @@ function Composer({ launches, onSaved }: { launches: Launch[]; onSaved: () => vo
         className="block w-full resize-none bg-transparent px-4 pt-3.5 pb-2 text-lg outline-none placeholder:text-faint"
       />
       <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
-        {launches.length > 0 && <span className="eyebrow pl-1">Basado en</span>}
+        {launches.length > 0 && <span className="pl-1 text-sm text-muted-foreground">Basado en</span>}
         {launches.map((l) => {
           const on = ev.includes(l.launch_no);
           return (
@@ -112,7 +112,7 @@ function CaseEntry({ d, c, launches }: { d: Decision; c?: Case; launches: Launch
     <>
       <p className="text-sm text-muted-foreground">Respuesta a «{c?.title ?? "un caso"}»</p>
       <p className="mt-1 text-lg">{chosen}</p>
-      {others.length > 0 && <p className="mt-1 text-sm text-faint">Descartaron: {others.join(" · ")}</p>}
+      {others.length > 0 && <p className="mt-1 text-sm text-faint">Descartaron: {others.join(", ")}</p>}
       {(v != null || next) && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           {v != null && <span className="num text-foreground">→ producto v{v}</span>}
@@ -150,7 +150,7 @@ function Journal({ decisions, cases, launches }: { decisions: Decision[]; cases:
         const launchEv = d.evidence.filter((e) => e.type === "launch").map((e) => e.id);
         return (
           <li key={d.id}>
-            {showDay && <p className="eyebrow pt-2 pb-3 first:pt-0">{day}</p>}
+            {showDay && <p className="pt-2 pb-3 text-sm font-medium text-muted-foreground first:pt-0">{day}</p>}
             <div className={cn("grid grid-cols-[3.5rem_1fr] gap-4 border-t py-4", replaced.has(d.id) && "opacity-50")}>
               <span className="num pt-0.5 text-sm text-muted-foreground" title={dateTime(d.created_at)}>
                 {time(d.created_at)}

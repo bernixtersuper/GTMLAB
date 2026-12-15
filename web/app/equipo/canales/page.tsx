@@ -24,7 +24,7 @@ function Performance({ launches }: { launches: Launch[] }) {
   const paid = rows.filter((r) => r.buyers > 0 && r.spend_usd > 0 && r.channel !== WORD_OF_MOUTH);
   const best = paid.length ? Math.min(...paid.map((r) => r.cac)) : null;
   const cac = (r: (typeof rows)[number]) =>
-    r.channel === WORD_OF_MOUTH || r.spend_usd === 0 ? "Gratis" : r.buyers > 0 ? usd(r.cac) : "—";
+    r.channel === WORD_OF_MOUTH || r.spend_usd === 0 ? "Gratis" : r.buyers > 0 ? usd(r.cac) : "-";
   return (
     <Panel className="overflow-x-auto p-0">
       <Table>
@@ -69,7 +69,7 @@ function Roster({ cat, zones }: { cat: ChannelCatalogue; zones: string[] }) {
               <div className="min-w-0 flex-1 basis-56">
                 <p className="font-medium">{i.name}</p>
                 <p className="text-sm text-muted-foreground">
-                  {i.interest_label_es} · {num(i.followers)} seguidores · {i.zones == null ? "todo el país" : i.zones.join(", ")}
+                  {i.interest_label_es}, {num(i.followers)} seguidores, {i.zones == null ? "todo el país" : i.zones.join(", ")}
                 </p>
               </div>
               <div className="flex items-center gap-3 text-sm">

@@ -32,7 +32,7 @@ const PARTS: { key: keyof FormFields | "price"; label: string }[] = [
 function Block({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-1 py-5 sm:grid-cols-[9rem_1fr] sm:gap-6">
-      <h3 className="eyebrow pt-1.5">{label}</h3>
+      <h3 className="pt-1.5 text-sm font-medium text-muted-foreground">{label}</h3>
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -80,8 +80,8 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
   return (
     <article className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="eyebrow">{form.version ? `Producto v${form.version}` : "Sin guardar todavía"}</span>
-        <span className="eyebrow text-faint">
+        <span className="text-sm font-medium text-muted-foreground">{form.version ? `Producto v${form.version}` : "Sin guardar todavía"}</span>
+        <span className="text-sm text-faint">
           {saving ? "Guardando…" : savedAt ? `Guardado ${time(savedAt)}` : "Se guarda solo al salir de cada parte"}
         </span>
       </div>
@@ -235,7 +235,7 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
     <div className="divide-y rounded-xl border">
       <section className="p-4">
         <div className="flex items-baseline justify-between">
-          <h3 className="eyebrow">Te escribieron</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Te escribieron</h3>
           <Link href="/equipo/casos" className="text-sm text-muted-foreground hover:text-foreground">
             {open.length ? `${open.length} sin responder` : "Ver casos"}
           </Link>
@@ -263,14 +263,14 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
       </section>
       {cp && (
         <section className="p-4">
-          <h3 className="eyebrow">Próxima entrega</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">Próxima entrega</h3>
           <p className="mt-1.5 text-sm font-medium">{cp.title.replace(/^Checkpoint \d+: /, "")}</p>
           <ul className="mt-2 space-y-1">
             {cp.deliverables.map((d) => {
               const ok = d.key === "riskiest_hypothesis" ? !!bet : false;
               return (
                 <li key={d.key} className={cn("flex gap-2 text-sm", ok ? "text-faint line-through" : "text-muted-foreground")}>
-                  <span aria-hidden>{ok ? "✓" : "·"}</span>
+                  <span aria-hidden>{ok ? "✓" : "-"}</span>
                   {d.label_es}
                 </li>
               );
@@ -282,7 +282,7 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
         </section>
       )}
       <section className="p-4">
-        <h3 className="eyebrow">Apuesta principal</h3>
+        <h3 className="text-sm font-medium text-muted-foreground">Apuesta principal</h3>
         {bet ? (
           <p className="mt-1.5 text-sm">{bet.statement}</p>
         ) : (
@@ -305,7 +305,7 @@ function Launches({ launches }: { launches: Launch[] | null }) {
   return (
     <section className="rounded-xl border p-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="eyebrow">Compradores por lanzamiento</h3>
+        <h3 className="text-sm font-medium text-muted-foreground">Compradores por lanzamiento</h3>
         <Link href="/equipo/metricas" className="text-sm text-muted-foreground hover:text-foreground">
           Mercado →
         </Link>
@@ -326,7 +326,7 @@ function Launches({ launches }: { launches: Launch[] | null }) {
         })}
       </div>
       <p className="mt-3 text-sm text-muted-foreground">
-        Último: <span className="num text-foreground">{pct(last.traction.conversion)}</span> conversión · CAC{" "}
+        Último: <span className="num text-foreground">{pct(last.traction.conversion)}</span> conversión, CAC{" "}
         <span className="num text-foreground">{usd(last.traction.cac)}</span>
       </p>
     </section>

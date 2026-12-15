@@ -60,7 +60,6 @@ export function TeamSheet({
           <SheetTitle className="font-heading text-lg">{team?.name}</SheetTitle>
           <SheetDescription className="flex flex-wrap items-center gap-2">
             <span className="num">{team?.id}</span>
-            <span>·</span>
             {vertical ? (
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2 rounded-full" style={{ background: vertical.accent }} aria-hidden />

@@ -9,7 +9,7 @@ import { Empty, Failed, Field, Loading, Panel, Section } from "@/components/kit"
 import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogConfirmFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ApiError, post, useApi } from "@/lib/api";
@@ -40,7 +40,7 @@ function WindowCard({ w }: { w: LaunchWindow }) {
       <div>
         <p className="text-sm text-muted-foreground">Próximo lanzamiento</p>
         <p className="num mt-0.5 font-heading text-2xl">
-          {w.next_launch_no ?? "—"}
+          {w.next_launch_no ?? "-"}
           <span className="text-base text-muted-foreground"> de {w.max_launches}</span>
         </p>
         {w.window_no != null && <p className="mt-0.5 text-sm text-muted-foreground">Ventana {w.window_no} de {w.max_launches}</p>}
@@ -48,7 +48,7 @@ function WindowCard({ w }: { w: LaunchWindow }) {
       <div>
         <p className="text-sm text-muted-foreground">{w.closes_at ? `Cierra a las ${time(w.closes_at)}` : "Cierre"}</p>
         <p className={cn("num mt-0.5 font-heading text-2xl", ms != null && ms < 15 * 60_000 && "text-warning")}>
-          {ms == null ? "—" : ms > 0 ? clock(ms) : "Cerrada"}
+          {ms == null ? "-" : ms > 0 ? clock(ms) : "Cerrada"}
         </p>
       </div>
       <div className="col-span-2 sm:col-span-1">
@@ -183,7 +183,7 @@ function Influencers({
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{i.name}</p>
                   <p className="text-sm text-muted-foreground">
-                    {i.interest_label_es} · {i.tier === "nano" ? "Nano" : "Micro"} · {num(i.followers)} seguidores
+                    {i.interest_label_es}, {i.tier === "nano" ? "Nano" : "Micro"}, {num(i.followers)} seguidores
                   </p>
                 </div>
                 <PickButton on={!!buy} onClick={() => onChange(toggleBuy(picked, i.id))} />
@@ -249,7 +249,7 @@ function Events({
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{e.label_es}</p>
                 <p className="text-sm text-muted-foreground">
-                  {e.zone} · {usd(e.cost_usd)} · {num(e.reach)} personas de 18 a 25
+                  {e.zone}, {usd(e.cost_usd)}, {num(e.reach)} personas de 18 a 25
                 </p>
               </div>
               <PickButton on={!!buy} onClick={() => onChange(toggleBuy(picked, e.id))} />
@@ -337,7 +337,7 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
     if (!ad) return null;
     const clicks = Math.floor(toUsd(value) / ad.cpc_usd);
     return (
-      <Field label={`${ad.label_es} (USD)`} htmlFor={`ad-${id}`} hint={`USD ${num(ad.cpc_usd)} por clic${clicks ? ` · ≈ ${num(clicks)} clics` : ""}`}>
+      <Field label={`${ad.label_es} (USD)`} htmlFor={`ad-${id}`} hint={`USD ${num(ad.cpc_usd)} por clic${clicks ? `, ≈ ${num(clicks)} clics` : ""}`}>
         <Input id={`ad-${id}`} type="number" inputMode="decimal" min={0} step="10" className="num" placeholder="0" value={value} onChange={(e) => set(e.target.value)} />
       </Field>
     );
@@ -428,7 +428,7 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
             <p className="font-medium">{form.fields.name || "Tu producto"}</p>
             <p className="text-muted-foreground">
               {form.fields.price_usd != null ? `${usd(form.fields.price_usd, true)}` : "Sin precio"}
-              {form.fields.pricing_model ? ` · ${form.fields.pricing_model}` : ""} · {zones.length ? zones.join(", ") : "sin zonas"}
+              {form.fields.pricing_model ? `, ${form.fields.pricing_model}` : ""}, {zones.length ? zones.join(", ") : "sin zonas"}
             </p>
             {form.fields.icp && <p className="line-clamp-2 text-muted-foreground">ICP: {form.fields.icp}</p>}
           </div>
@@ -456,15 +456,15 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
               {error}
             </p>
           )}
-          <DialogFooter className="-mx-6 -mb-6 bg-transparent px-6 pb-6">
-            <Button variant="outline" onClick={() => setConfirm(false)} disabled={busy}>
-              Volver
-            </Button>
-            <Button onClick={launch} disabled={busy || !!why}>
-              <Rocket />
-              {busy ? "Lanzando…" : "Lanzar"}
-            </Button>
-          </DialogFooter>
+          <DialogConfirmFooter
+            className="-mx-6 -mb-6 bg-transparent px-6 pb-6"
+            onCancel={() => setConfirm(false)}
+            onConfirm={launch}
+            cancelDisabled={busy}
+            confirmDisabled={busy || !!why}
+            confirmIcon={<Rocket />}
+            confirmLabel={busy ? "Lanzando…" : "Lanzar"}
+          />
         </DialogContent>
       </Dialog>
     </div>

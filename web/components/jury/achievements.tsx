@@ -69,7 +69,7 @@ function NodeRow({ n, action }: { n: AchievementNode; action?: ReactNode }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className={cn("font-medium", !on && "text-muted-foreground")}>{n.title_es}</span>
-          {n.kind === "staff" && <span className="eyebrow text-[0.875rem]">staff</span>}
+          {n.kind === "staff" && <span className="text-sm text-muted-foreground">staff</span>}
           {!on && n.progress && (
             <span className="num text-sm text-muted-foreground">
               {n.progress.current}/{n.progress.target}
@@ -79,7 +79,7 @@ function NodeRow({ n, action }: { n: AchievementNode; action?: ReactNode }) {
         <p className="text-sm text-muted-foreground">{on ? n.description_es : n.how_es || n.description_es}</p>
         {on && (n.awarded_by || n.unlocked_at || n.note) && (
           <p className="mt-0.5 text-sm text-faint">
-            {[n.awarded_by && `Otorgado por ${n.awarded_by}`, n.unlocked_at && dateTime(n.unlocked_at)].filter(Boolean).join(" · ")}
+            {[n.awarded_by && `Otorgado por ${n.awarded_by}`, n.unlocked_at && dateTime(n.unlocked_at)].filter(Boolean).join(", ")}
             {n.note && <span className="block italic">“{n.note}”</span>}
           </p>
         )}
@@ -108,7 +108,7 @@ export function AchievementsView({
       <div className="rounded-xl border bg-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="eyebrow">Especialización</p>
+            <p className="text-sm font-medium text-muted-foreground">Especialización</p>
             <p className="mt-1 flex items-center gap-2 font-heading text-lg font-semibold">
               {spec ? (
                 <>
@@ -121,7 +121,7 @@ export function AchievementsView({
             </p>
           </div>
           <div className="text-right">
-            <p className="eyebrow">Logros</p>
+            <p className="text-sm font-medium text-muted-foreground">Logros</p>
             <p className="num mt-1 text-lg font-semibold">
               {tree.unlocked_count}
               <span className="text-muted-foreground">/{tree.nodes.length}</span>

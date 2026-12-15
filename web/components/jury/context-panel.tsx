@@ -74,9 +74,7 @@ function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) =>
       <Markdown text={r.data.body_md} onCite={onCite} className="text-[0.9375rem]" />
       <p className="mt-5 flex flex-wrap items-center gap-x-2 border-t pt-3 text-sm text-faint">
         <span>Generado {dateTime(r.data.generated_at)}</span>
-        <span>·</span>
         <span>{r.data.citations.length} citas</span>
-        <span>·</span>
         <span>Tocá una cita para verla en la línea de tiempo</span>
       </p>
     </div>
@@ -130,7 +128,6 @@ function TeamTab({
   return (
     <div className="space-y-6">
       <section className="rounded-xl border bg-surface p-4">
-        <p className="eyebrow">Vertical</p>
         {vertical ? (
           <>
             <p className="mt-1 flex items-center gap-2 font-heading text-lg font-semibold">
@@ -145,7 +142,7 @@ function TeamTab({
       </section>
 
       <section>
-        <p className="eyebrow mb-2">Startup</p>
+        <p className="mb-2 text-sm font-medium text-muted-foreground">Startup</p>
         {company.error ? (
           <p className="text-sm text-muted-foreground">{company.error.message}</p>
         ) : !company.data ? (
@@ -190,7 +187,7 @@ function TeamTab({
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">
-          <p className="eyebrow">Línea de tiempo</p>
+          <p className="text-sm font-medium text-muted-foreground">Línea de tiempo</p>
           {timeline.data && <span className="num text-sm text-faint">{timeline.data.length}</span>}
         </div>
         {timeline.error ? (

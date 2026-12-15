@@ -9,7 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
+  DialogConfirmFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 const POLL_MS = 10_000;
 
 const twoDp = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const score = (n: number | null | undefined) => (n == null ? "—" : twoDp.format(n));
+const score = (n: number | null | undefined) => (n == null ? "-" : twoDp.format(n));
 
 /** Column header for a criterion: drops the parenthetical and the part after " y ", so it fits on one line. */
 const shortTitle = (t: string) => t.replace(/\s*\(.*?\)/g, "").split(/\s+y\s+/)[0].trim() || t;
@@ -171,7 +171,7 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
               const flag = unresolved.has(t.id);
               return (
                 <TableRow key={t.id} className={cn(flag && "bg-warning-soft/60 hover:bg-warning-soft")}>
-                  <TableCell className="num pl-4 text-right text-muted-foreground">{scored ? rank : "—"}</TableCell>
+                  <TableCell className="num pl-4 text-right text-muted-foreground">{scored ? rank : "-"}</TableCell>
                   <TableCell>
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{t.name}</span>
@@ -251,9 +251,9 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
               {tiebreaks.data.map((tb) => (
                 <li key={tb.id} className="rounded-lg border px-3 py-2.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{tb.teams.map(nameOf).join(" · ")}</span>
+                    <span className="font-medium">{tb.teams.map(nameOf).join(", ")}</span>
                     <span className="text-sm text-faint">
-                      {dateTime(tb.created_at)} · {tb.created_by}
+                      {dateTime(tb.created_at)}, {tb.created_by}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -278,14 +278,13 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
                     : "El jurado ya no va a poder cargar ni cambiar notas hasta que lo reabras. Las notas cargadas quedan como están."}
                 </DialogDescription>
               </DialogHeader>
-              <DialogFooter>
-                <Button variant="ghost" onClick={() => setConfirm(false)}>
-                  Cancelar
-                </Button>
-                <Button variant={data.closed ? "default" : "destructive"} onClick={toggleClosed} disabled={busy}>
-                  {busy ? "Guardando…" : data.closed ? "Reabrir" : "Cerrar puntaje"}
-                </Button>
-              </DialogFooter>
+              <DialogConfirmFooter
+                cancelLabel="Cancelar"
+                onCancel={() => setConfirm(false)}
+                onConfirm={toggleClosed}
+                confirmDisabled={busy}
+                confirmLabel={busy ? "Guardando…" : data.closed ? "Reabrir" : "Cerrar puntaje"}
+              />
             </DialogContent>
           </Dialog>
           <TiebreakDialog
@@ -365,7 +364,7 @@ function TiebreakDialog({
         <div className="space-y-4">
           <p>
             <span className="text-muted-foreground">Equipos: </span>
-            <span className="font-medium">{selected.map(name).join(" · ")}</span>
+            <span className="font-medium">{selected.map(name).join(", ")}</span>
           </p>
           {candidates.length > 0 && (
             <div className="space-y-1.5">
@@ -399,14 +398,13 @@ function TiebreakDialog({
             />
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button onClick={submit} disabled={!can}>
-            {busy ? "Guardando…" : "Registrar desempate"}
-          </Button>
-        </DialogFooter>
+        <DialogConfirmFooter
+          cancelLabel="Cancelar"
+          onCancel={onClose}
+          onConfirm={submit}
+          confirmDisabled={!can}
+          confirmLabel={busy ? "Guardando…" : "Registrar desempate"}
+        />
       </DialogContent>
     </Dialog>
   );

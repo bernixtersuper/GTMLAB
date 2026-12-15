@@ -69,7 +69,6 @@ function Item({ item, onJump }: { item: EvidenceItem; onJump: (t: EvidenceJump) 
       </span>
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-faint">
         <span>{label}</span>
-        <span>·</span>
         <time dateTime={item.at} className="num">
           {dateTime(item.at)}
         </time>
@@ -177,9 +176,8 @@ export function EvidenceDrawer({
         {criterion && (
           <>
             <SheetHeader className="border-b pr-12">
-              <p className="eyebrow">Evidencia · {teamName}</p>
               <SheetTitle className="text-lg font-semibold">{criterion.title_es}</SheetTitle>
-              <SheetDescription>{criterion.question_es}</SheetDescription>
+              <SheetDescription>{teamName}: {criterion.question_es}</SheetDescription>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               {criterion.evidence.length ? (

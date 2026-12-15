@@ -19,8 +19,7 @@ export default function Logros() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0 max-w-2xl">
-          <p className="eyebrow">Logros</p>
-          <h2 className="mt-1">
+          <h2>
             {special ? (
               <>
                 Tu especialización: <span className="text-foreground">{special.title_es}</span>

@@ -31,7 +31,7 @@ const intFmt = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 const pctFmt = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 });
 const int = (n: number) => intFmt.format(n);
 /** `part / whole` as a percentage string. */
-const share = (part: number, whole: number) => (whole ? `${pctFmt.format((part / whole) * 100)}%` : "—");
+const share = (part: number, whole: number) => (whole ? `${pctFmt.format((part / whole) * 100)}%` : "-");
 /** A 0–1 prevalence as a percentage string. */
 const prev = (p: number) => `${pctFmt.format(p * 100)}%`;
 
@@ -142,13 +142,13 @@ export function MarketPanel({
                       {SEGMENT_ES[dim as SegmentDim] ?? dim}:{" "}
                       {Object.entries(o ?? {})
                         .map(([id, p]) => `${id} ${prev(p)}`)
-                        .join(" · ")}
+                        .join(", ")}
                     </p>
                   ))}
                   <p className="text-sm text-faint">
                     Fuente: {a.source}
-                    {a.added_at && ` · ${dateTime(a.added_at)}`}
-                    {a.added_by && ` · ${a.added_by}`}
+                    {a.added_at && `, ${dateTime(a.added_at)}`}
+                    {a.added_by && `, ${a.added_by}`}
                   </p>
                 </li>
               ))}
@@ -234,7 +234,7 @@ function QueryTool({
     setError(null);
     try {
       const r = await post<MarketQueryResult>("/organizer/market/query", q);
-      setResult({ q, r, summary: parts.length ? parts.join(" · ") : "Todo el mercado" });
+      setResult({ q, r, summary: parts.length ? parts.join(", ") : "Todo el mercado" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo consultar.");
     } finally {
@@ -453,7 +453,7 @@ function Gaps({
             <TableRow key={`${g.team_id}-${g.asked_at}-${i}`}>
               <TableCell className="pl-3">{teamNames[g.team_id] ?? g.team_id}</TableCell>
               <TableCell className="max-w-md whitespace-normal">{g.question}</TableCell>
-              <TableCell className="num text-sm text-muted-foreground">{g.target ?? "—"}</TableCell>
+              <TableCell className="num text-sm text-muted-foreground">{g.target ?? "-"}</TableCell>
               <TableCell className="text-muted-foreground">{dateTime(g.asked_at)}</TableCell>
               <TableCell className="pr-3 text-right">
                 {g.filled ? (

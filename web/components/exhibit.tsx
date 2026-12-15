@@ -23,7 +23,7 @@ function Frame({ title, note, children }: { title: string; note?: string; childr
   return (
     <figure className="rounded-xl border bg-background p-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="eyebrow">Evidencia · {title}</span>
+        <span className="text-sm font-medium text-muted-foreground">Evidencia: {title}</span>
         {note && <span className="text-sm text-muted-foreground">{note}</span>}
       </figcaption>
       <div className="mt-3 h-56">{children}</div>
@@ -41,7 +41,7 @@ export function ZoneChart({ zones, total, low }: { zones: ZoneRow[]; total: numb
           <YAxis tick={AXIS} axisLine={false} tickLine={false} unit="%" />
           <Tooltip
             {...TIP}
-            formatter={(v, _n, p) => [`${num(Number(v))}% · ${num(p.payload.buyers)} de ${num(p.payload.reached)}`, "Conversión"]}
+            formatter={(v, _n, p) => [`${num(Number(v))}%, ${num(p.payload.buyers)} de ${num(p.payload.reached)}`, "Conversión"]}
           />
           <Bar dataKey="conversion" radius={[6, 6, 0, 0]} maxBarSize={72} isAnimationActive={false}>
             {zones.map((z) => (
@@ -76,7 +76,7 @@ export function ChannelChart({ rows }: { rows: ChannelRow[] }) {
           <YAxis type="category" dataKey="channel" tick={AXIS} axisLine={false} tickLine={false} width={140} />
           <Tooltip
             {...TIP}
-            formatter={(v, _n, p) => [`${usd(Number(v))} · ${num(p.payload.buyers)} compradores con ${usd(p.payload.spend_usd)}`, "CAC"]}
+            formatter={(v, _n, p) => [`${usd(Number(v))}, ${num(p.payload.buyers)} compradores con ${usd(p.payload.spend_usd)}`, "CAC"]}
           />
           <Bar dataKey="cac" fill="var(--primary)" radius={[0, 6, 6, 0]} maxBarSize={28} isAnimationActive={false}>
             <LabelList dataKey="cac" position="right" formatter={(v) => usd(Number(v))} style={{ ...AXIS, fill: "var(--foreground)" }} />

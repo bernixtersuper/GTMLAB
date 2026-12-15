@@ -41,15 +41,14 @@ export default function Login() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-16">
-      <p className="num text-sm font-semibold tracking-widest text-primary">TECH TREK · GTM LAB</p>
-      <h1 className="mt-4 text-4xl">Tu startup arranca en blanco.</h1>
+      <h1 className="text-4xl">Tu startup arranca en blanco.</h1>
       <p className="mt-3 text-lg text-muted-foreground">
         Esta noche la armás pieza por pieza, la lanzás a un mercado simulado y respondés a lo que pase.
         Todo lo que decidas queda registrado para el jurado.
       </p>
       <form onSubmit={submit} className="mt-10 space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="code" className="eyebrow">
+          <Label htmlFor="code">
             Código de acceso
           </Label>
           <Input

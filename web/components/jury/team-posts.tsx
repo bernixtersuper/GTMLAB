@@ -15,7 +15,7 @@ export function TeamPosts({ teamId, vertical }: { teamId: string; vertical: Vert
   return (
     <section>
       <div className="mb-2 flex items-baseline justify-between">
-        <p className="eyebrow">Contenido (color, no puntaje)</p>
+        <p className="text-sm font-medium text-muted-foreground">Contenido (color, no puntaje)</p>
         {posts.data && <span className="num text-sm text-faint">{posts.data.length}</span>}
       </div>
       {posts.error ? (

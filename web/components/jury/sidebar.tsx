@@ -105,7 +105,7 @@ export function JurySidebar({
       </div>
 
       <div className="flex items-baseline justify-between gap-2 px-4 pt-2 pb-1.5">
-        <p className="eyebrow">Equipos{teams ? ` · ${teams.length}` : ""}</p>
+        <p className="text-sm font-medium text-muted-foreground">Equipos{teams ? ` (${teams.length})` : ""}</p>
         {teams && progress && criteriaCount > 0 && (
           <p className="text-sm text-muted-foreground" title="Equipos con los criterios completos en tu planilla">
             Puntuaste <span className="num">{teams.filter((t) => progress[t.id] === criteriaCount).length}/{teams.length}</span>
@@ -146,7 +146,6 @@ export function JurySidebar({
                       {v ? <VerticalChip vertical={v} /> : <span className="text-faint">Sin vertical</span>}
                       {spec && (
                         <>
-                          <span className="text-faint">·</span>
                           <span className="truncate">{spec}</span>
                         </>
                       )}

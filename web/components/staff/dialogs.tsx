@@ -7,6 +7,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogConfirmFooter,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -156,14 +157,13 @@ export function AwardDialog({
             placeholder={award ? "Ej.: grabaron el reel en el stand de BOTR" : "Ej.: se otorgó al equipo equivocado"}
           />
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button variant={award ? "default" : "destructive"} onClick={submit} disabled={busy}>
-            {busy ? "Guardando…" : award ? "Otorgar" : "Revocar"}
-          </Button>
-        </DialogFooter>
+        <DialogConfirmFooter
+          cancelLabel="Cancelar"
+          onCancel={onClose}
+          onConfirm={submit}
+          confirmDisabled={busy}
+          confirmLabel={busy ? "Guardando…" : award ? "Otorgar" : "Revocar"}
+        />
       </DialogContent>
     </Dialog>
   );

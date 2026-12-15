@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogConfirmFooter,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -89,7 +90,7 @@ export function AlliancesPanel({ canWrite, teams }: { canWrite: boolean; teams: 
                       {a.teams[0].name} <span className="text-muted-foreground">+</span> {a.teams[1].name}
                     </span>
                     <span className="num block text-sm text-faint">
-                      {a.teams[0].id} · {a.teams[1].id}
+                      {a.teams[0].id}, {a.teams[1].id}
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{dateTime(a.created_at)}</TableCell>
@@ -267,14 +268,14 @@ function DissolveDialog({ alliance, onClose, onDone }: { alliance: Alliance | nu
           />
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancelar
-          </Button>
-          <Button variant="destructive" onClick={submit} disabled={!can}>
-            {busy ? "Disolviendo…" : "Disolver"}
-          </Button>
-        </DialogFooter>
+        <DialogConfirmFooter
+          cancelLabel="Cancelar"
+          onCancel={onClose}
+          onConfirm={submit}
+          cancelDisabled={busy}
+          confirmDisabled={!can}
+          confirmLabel={busy ? "Disolviendo…" : "Disolver"}
+        />
       </DialogContent>
     </Dialog>
   );

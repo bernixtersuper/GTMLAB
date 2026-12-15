@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Empty, Failed, Field, Loading, Panel, Section } from "@/components/kit";
 import { POST_KIND_ES, PostCard } from "@/components/social-post";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogConfirmFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, post, useApi } from "@/lib/api";
@@ -214,14 +214,14 @@ export default function Social() {
               Deja de verse para todos los equipos y se pierden sus reacciones. No se puede deshacer.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="-mx-6 -mb-6 bg-transparent px-6 pb-6">
-            <Button variant="outline" onClick={() => setWithdraw(null)} disabled={withdrawing}>
-              Volver
-            </Button>
-            <Button variant="destructive" onClick={confirmWithdraw} disabled={withdrawing}>
-              {withdrawing ? "Retirando…" : "Retirar"}
-            </Button>
-          </DialogFooter>
+          <DialogConfirmFooter
+            className="-mx-6 -mb-6 bg-transparent px-6 pb-6"
+            onCancel={() => setWithdraw(null)}
+            onConfirm={confirmWithdraw}
+            cancelDisabled={withdrawing}
+            confirmDisabled={withdrawing}
+            confirmLabel={withdrawing ? "Retirando…" : "Retirar"}
+          />
         </DialogContent>
       </Dialog>
     </div>

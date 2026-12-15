@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, CircleHelp, LogOut, Rocket, Trophy, X } from "lucide-react";
+import { Bell, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -9,10 +9,9 @@ import { useLaunchOpen } from "@/components/market-nav";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { setSession } from "@/lib/api";
 import { dateTime } from "@/lib/format";
-import { clock, currentItem, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
-import type { AchievementTree, StaffMessage, Vertical } from "@/lib/types";
+import { clock, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
+import type { AchievementTree, StaffMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** FR-15 rev 2 + 004 FR-08: horizontal tabs. Mercado and Pitch reuse the earlier pages until they're redone. */
@@ -27,6 +26,7 @@ const TABS = [
   { href: "/equipo/decisiones", label: "Decisiones" },
   { href: "/equipo/logros", label: "Logros" },
   { href: "/equipo/demo", label: "Pitch", also: ["/equipo/entregas", "/equipo/resumen"] },
+  { href: "/equipo/consigna", label: "Reglas" },
 ] as const;
 
 const URGENT_SOON_MS = 15 * 60_000; // FR-31: emphasis in the last 15 minutes
@@ -76,7 +76,7 @@ function useUnlockToasts(teamId: string | null | undefined, tree: AchievementTre
     const branch = (id: string) => tree.branches.find((b) => b.id === id)?.title_es ?? id;
     for (const n of fresh)
       toast(n.title_es, {
-        description: `Logro desbloqueado · ${branch(n.branch)}`,
+        description: `Logro desbloqueado: ${branch(n.branch)}`,
         icon: <Trophy className="size-4 text-brand" />,
         action: { label: "Ver", onClick: () => router.push("/equipo/logros") },
       });
@@ -89,25 +89,10 @@ function useUnlockToasts(teamId: string | null | undefined, tree: AchievementTre
   }, [teamId, tree, router]);
 }
 
-function VerticalChip({ vertical }: { vertical: Vertical | null }) {
-  if (!vertical) return null;
-  return (
-    <span
-      className="flex h-7 max-w-40 shrink-0 items-center gap-2 rounded-full border bg-surface px-2.5 text-sm text-muted-foreground"
-      title={`Vertical: ${vertical.name_es}`}
-      aria-label={`Vertical: ${vertical.name_es}`}
-    >
-      <span className="size-2 shrink-0 rounded-full" style={{ background: vertical.accent, boxShadow: `0 0 8px ${vertical.accent}` }} />
-      <span className="hidden truncate md:inline">{vertical.name_es}</span>
-    </span>
-  );
-}
-
 function Countdown({ onOpen }: { onOpen: () => void }) {
   const { schedule } = useTeam();
   const now = useNow();
   const due = nextDeadline(schedule, now);
-  const cur = currentItem(schedule, now);
   const soon = due != null && due.ms < URGENT_SOON_MS;
   return (
     <button
@@ -118,17 +103,12 @@ function Countdown({ onOpen }: { onOpen: () => void }) {
       )}
       aria-label="Ver el cronograma de la noche"
     >
-      <span className="hidden min-w-0 flex-col leading-tight sm:flex">
-        <span className="eyebrow">Ahora</span>
-        <span className="max-w-56 truncate text-sm font-medium">{cur?.title_es ?? (schedule?.started ? "Entre etapas" : "Todavía no empezó")}</span>
-      </span>
-      <span className="hidden h-8 w-px bg-border sm:block" />
       <span className="flex min-w-0 flex-col leading-tight">
-        <span className="eyebrow whitespace-nowrap sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
-        <span className="eyebrow hidden sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
+        <span className="text-sm whitespace-nowrap text-muted-foreground sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
+        <span className="hidden text-sm text-muted-foreground sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
         <span className="flex items-center gap-2">
           {soon && <span className="size-1.5 rounded-full bg-brand" aria-label="Quedan menos de 15 minutos" />}
-          <span className={cn("num text-lg whitespace-nowrap", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "—"}</span>
+          <span className={cn("num text-lg whitespace-nowrap", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "-"}</span>
         </span>
       </span>
     </button>
@@ -147,8 +127,8 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
         {messages.map((m) => (
           <div key={m.id} className={cn("rounded-xl border p-4", m.level === "urgent" ? "border-input bg-surface-2" : "bg-surface")}>
             <div className="flex items-center gap-2">
-              <span className="eyebrow">{{ organizer: "Organización", mentor: "Mentores", juror: "Jurado" }[m.from_role]}</span>
-              {m.level === "urgent" && <span className="eyebrow text-foreground">Urgente</span>}
+              <span className="text-sm font-medium text-muted-foreground">{{ organizer: "Organización", mentor: "Mentores", juror: "Jurado" }[m.from_role]}</span>
+              {m.level === "urgent" && <span className="text-sm font-medium text-foreground">Urgente</span>}
               <span className="num ml-auto text-sm text-muted-foreground">{dateTime(m.created_at)}</span>
             </div>
             <p className="mt-1.5">{m.body}</p>
@@ -165,8 +145,7 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages, vertical, achievements, launchWindow } = useTeam();
-  const router = useRouter();
+  const { session, cash, schedule, messages, achievements, launchWindow } = useTeam();
   const path = usePathname();
   const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar";
   const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
@@ -180,11 +159,9 @@ function EventBar() {
     <>
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 lg:px-6">
-          <Link href="/equipo/lab" className="mr-1 hidden shrink-0 flex-col leading-none sm:flex">
-            <span className="num text-sm font-semibold tracking-widest text-brand">GTM LAB</span>
-            <span className="mt-1 max-w-32 truncate text-sm text-muted-foreground">{session?.name ?? "\u00a0"}</span>
+          <Link href="/equipo/lab" className="mr-1 hidden max-w-40 shrink-0 truncate font-medium sm:block">
+            {session?.name ?? "\u00a0"}
           </Link>
-          <VerticalChip vertical={vertical} />
           <div className="flex min-w-0 flex-1 sm:justify-center">
             <Countdown onOpen={() => setPanel("schedule")} />
           </div>
@@ -192,11 +169,10 @@ function EventBar() {
             href="/equipo/caja"
             className="flex shrink-0 flex-col items-end rounded-lg px-3 py-1.5 leading-tight hover:bg-white/[0.04]"
           >
-            <span className="eyebrow hidden sm:block">Caja</span>
             <span className={cn("num font-semibold", low ? "text-warning" : "text-foreground")}>
               <span className="sm:hidden">$</span>
               <span className="hidden sm:inline">USD </span>
-              {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "—"}
+              {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "-"}
             </span>
           </Link>
           {/* spec 003 FR-17: the launch builder, one tap away while the window is open */}
@@ -208,12 +184,6 @@ function EventBar() {
               </Link>
             </Button>
           )}
-          {/* spec 003 FR-07: the consigna, one tap away from every tab */}
-          <Button variant="ghost" size="icon" className="shrink-0" asChild>
-            <Link href="/equipo/consigna" aria-label="Cómo se juega" title="Cómo se juega">
-              <CircleHelp />
-            </Link>
-          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -229,26 +199,12 @@ function EventBar() {
               <span className="absolute top-2 right-2 size-2 rounded-full bg-foreground" />
             )}
           </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Salir"
-            title="Salir"
-            className="hidden shrink-0 lg:inline-flex"
-            onClick={() => {
-              setSession(null);
-              router.replace("/");
-            }}
-          >
-            <LogOut />
-          </Button>
         </div>
         <Tabs />
         {urgent && (
           <div className="border-t bg-surface">
             <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-6">
               <span className="size-1.5 shrink-0 rounded-full bg-brand" />
-              <span className="eyebrow shrink-0 text-foreground">Aviso</span>
               <p className="min-w-0 flex-1">{urgent.body}</p>
               <button aria-label="Cerrar aviso" onClick={() => mark([urgent.id])} className="rounded p-1 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
                 <X className="size-4" />

@@ -66,7 +66,7 @@ export function PostCard({
             {vertical.name_es}
           </span>
         )}
-        {own && <span className="text-sm text-muted-foreground">· Tu equipo</span>}
+        {own && <span className="text-sm text-muted-foreground">Tu equipo</span>}
         <span className="ml-auto flex items-center gap-2">
           <span className="num text-sm text-faint">{dateTime(post.created_at)}</span>
           {action}

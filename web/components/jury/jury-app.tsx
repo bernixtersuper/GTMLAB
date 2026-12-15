@@ -270,7 +270,7 @@ export function JuryApp() {
                 <VerticalChip vertical={vertical} className="hidden sm:inline-flex" />
                 {team.specialization && (
                   <span className="hidden truncate text-sm text-muted-foreground lg:inline">
-                    · {branchTitle(branches, team.specialization)}
+                    {branchTitle(branches, team.specialization)}
                   </span>
                 )}
               </>

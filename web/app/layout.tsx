@@ -8,7 +8,7 @@ const grotesk = Space_Grotesk({ variable: "--font-grotesk", subsets: ["latin"], 
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], weight: ["400", "500", "600"] });
 
 export const metadata: Metadata = {
-  title: "GTM Lab · Tech Trek",
+  title: "GTM Lab, Tech Trek",
   description: "Simulador de go-to-market del Ideathon de Tech Trek",
 };
 

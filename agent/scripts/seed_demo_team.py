@@ -31,11 +31,13 @@ CANVAS = {
     "icp": "Jóvenes de 22 a 35 que trabajan y necesitan inglés para conseguir un mejor trabajo.",
     "price_usd": 40,
     "pricing_model": "suscripción mensual",
-    "zones": ["CABA", "GBA Sur"],
+    "zones": ["CABA", "GBA Oeste"],
     "channels": ["Anuncios en Instagram", "Tincho Arregui, inglés sin vueltas"],
 }
-# Launch 1 stays small enough that the ads reach mostly the ICP, so the CABA vs GBA Sur price
-# gap shows (zona-fria fires; checked against the calibrated engine, spec 003 NFR-04).
+# Launch 1 stays small enough that the ads reach mostly the ICP, so the CABA vs GBA Oeste price
+# gap shows: CABA converts about 2,4% and GBA Oeste about 0,3%, well under the 0.5 zone ratio of
+# zona-fria (checked against the calibrated engine, spec 003 NFR-04, issue #70). GBA Sur sat at
+# 0.56 after the persona reshuffle of #53, too close to the threshold to rely on.
 BUDGET_1 = {"instagram_usd": 400, "influencers": [{"id": "inf-ingles-sin-vueltas"}]}
 BUDGET_2 = {
     "instagram_usd": 600,
@@ -163,49 +165,50 @@ def main() -> None:
     )
     inbox = ok(c.get("/cases", headers=h))
     zona = next((x for x in inbox if x["case_id"] == "zona-fria"), None)
-    if zona:
-        ok(
-            c.post(
-                f"/cases/{zona['id']}/resolution",
-                headers=h,
-                json={
-                    "diagnosis": f"En {lo['zone']} la conversión fue {pct(lo['conversion'])} y"
-                    f" en {hi['zone']} {pct(hi['conversion'])}. Sospechamos que USD 40 por mes"
-                    f" pesa mucho más sobre el ingreso en {lo['zone']}.",
-                    "answers": {
-                        "hypotheses": "1) Precio vs ingreso. 2) El anuncio no llegó al ICP."
-                        " 3) Menos gente que necesita inglés para trabajar.",
-                        "test": f"Encuesta de comportamiento en {lo['zone']} sobre cuánto pagan"
-                        " hoy por aprender inglés.",
-                    },
-                    "evidence": [{"type": "launch", "id": "1"}],
-                    "options": [
-                        {
-                            "label": f"Bajar precio en {lo['zone']}",
-                            "pros": "Más volumen",
-                            "cons": "Margen ya ajustado por los profes",
-                        },
-                        {
-                            "label": f"Concentrarse en {hi['zone']}",
-                            "pros": "Convierte el doble",
-                            "cons": "Mercado más chico",
-                        },
-                        {
-                            "label": "Cambiar el canal",
-                            "pros": "Puede llegar mejor al ICP",
-                            "cons": "No explica la diferencia de precio",
-                        },
-                    ],
-                    "chosen": f"Concentrarse en {hi['zone']}",
-                    "rationale": rationale,
-                    "form_changes": new_fields,
-                },
-            )
+    if zona is None:  # engine or market calibration moved: fail instead of papering over it
+        sys.exit(
+            "El caso zona-fria no se disparó con el canvas de la demo"
+            f" ({hi['zone']} {pct(hi['conversion'])} vs {lo['zone']} {pct(lo['conversion'])})."
+            " Ajustá CANVAS o BUDGET_1 en seed_demo_team.py (issue #70)."
         )
-    else:  # engine calibration moved: no zone gap, so the change goes through the Lab form
-        print("El caso zona-fria no se disparó; cambio el canvas desde el Lab.")
-        ok(c.post("/form", headers=h, json={"fields": new_fields, "rationale": rationale}))
-
+    ok(
+        c.post(
+            f"/cases/{zona['id']}/resolution",
+            headers=h,
+            json={
+                "diagnosis": f"En {lo['zone']} la conversión fue {pct(lo['conversion'])} y"
+                f" en {hi['zone']} {pct(hi['conversion'])}. Sospechamos que USD 40 por mes"
+                f" pesa mucho más sobre el ingreso en {lo['zone']}.",
+                "answers": {
+                    "hypotheses": "1) Precio vs ingreso. 2) El anuncio no llegó al ICP."
+                    " 3) Menos gente que necesita inglés para trabajar.",
+                    "test": f"Encuesta de comportamiento en {lo['zone']} sobre cuánto pagan"
+                    " hoy por aprender inglés.",
+                },
+                "evidence": [{"type": "launch", "id": "1"}],
+                "options": [
+                    {
+                        "label": f"Bajar precio en {lo['zone']}",
+                        "pros": "Más volumen",
+                        "cons": "Margen ya ajustado por los profes",
+                    },
+                    {
+                        "label": f"Concentrarse en {hi['zone']}",
+                        "pros": "Convierte el doble",
+                        "cons": "Mercado más chico",
+                    },
+                    {
+                        "label": "Cambiar el canal",
+                        "pros": "Puede llegar mejor al ICP",
+                        "cons": "No explica la diferencia de precio",
+                    },
+                ],
+                "chosen": f"Concentrarse en {hi['zone']}",
+                "rationale": rationale,
+                "form_changes": new_fields,
+            },
+        )
+    )
     hyps = ok(c.get("/hypotheses", headers=h))
     ok(
         c.post(

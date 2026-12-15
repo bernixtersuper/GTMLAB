@@ -35,6 +35,15 @@ export type Evidence = { type: string; id: string };
 
 export type CaseQuestion = { key: string; label_es: string };
 
+/** A juror ruling on a case resolution (spec 002 FR-10). Teams get it only after the event, without `juror_id`. */
+export type CaseRuling = {
+  id: string;
+  verdict: "approved" | "needs_work" | "rejected";
+  comment: string | null;
+  created_at: string;
+  juror_id?: string;
+};
+
 export type Resolution = {
   id: string;
   created_at: string;
@@ -47,6 +56,8 @@ export type Resolution = {
   evidence: Evidence[];
   form_version: number | null;
   form_changes: FormFields;
+  /** Missing while the event runs (teams) and for mentors. */
+  rulings?: CaseRuling[];
 };
 
 export type Case = {

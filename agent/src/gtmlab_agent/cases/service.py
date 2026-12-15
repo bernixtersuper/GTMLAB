@@ -311,7 +311,67 @@ def fill(text: str, values: dict[str, Any]) -> str:
     return text.format_map(_SafeDict({k: fmt(v) for k, v in values.items()}))
 
 
-async def list_cases(conn: Conn, team_id: str, now: datetime) -> list[dict[str, Any]]:
+async def event_over(conn: Conn, game: Game, now: datetime) -> bool:
+    """FR-10, OQ-08: teams see juror rulings only once the schedule has finished."""
+    _, items = await schedule.current(conn, game.schedule_default)
+    return bool(schedule.position(items, now)["finished"])
+
+
+async def rulings_for(conn: Conn, team_id: str, *, staff: bool) -> dict[str, list[dict[str, Any]]]:
+    """Rulings per resolution id, oldest first (FR-10). Teams get no juror ID."""
+    rows = await (
+        await conn.execute(
+            "select id::text, resolution_id::text, juror_id, verdict, comment, created_at"
+            " from case_ruling where team_id = %s order by created_at, id",
+            (team_id,),
+        )
+    ).fetchall()
+    out: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        item: dict[str, Any] = {
+            "id": r["id"],
+            "verdict": r["verdict"],
+            "comment": r["comment"],
+            "created_at": r["created_at"].isoformat(),
+        }
+        if staff:
+            item["juror_id"] = r["juror_id"]
+        out.setdefault(r["resolution_id"], []).append(item)
+    return out
+
+
+class CaseRulingIn(BaseModel):
+    verdict: Literal["approved", "needs_work", "rejected"]
+    comment: str | None = Field(default=None, max_length=2000)
+
+
+async def rule(
+    conn: Conn, resolution_id: str, body: CaseRulingIn, juror_id: str
+) -> tuple[str, dict[str, Any]]:
+    """Append a ruling on a resolution (FR-10). Returns the team id and the stored row."""
+    res = await (
+        await conn.execute(
+            "select team_id from case_resolution where id::text = %s", (resolution_id,)
+        )
+    ).fetchone()
+    if res is None:
+        raise CaseNotFound(resolution_id)
+    row = await (
+        await conn.execute(
+            "insert into case_ruling (resolution_id, team_id, juror_id, verdict, comment)"
+            " values (%s, %s, %s, %s, %s)"
+            " returning id::text, resolution_id::text, team_id, juror_id, verdict, comment,"
+            " created_at",
+            (resolution_id, res["team_id"], juror_id, body.verdict, body.comment),
+        )
+    ).fetchone()
+    assert row is not None
+    return res["team_id"], {**row, "created_at": row["created_at"].isoformat()}
+
+
+async def list_cases(
+    conn: Conn, team_id: str, now: datetime, *, rulings: Literal["staff", "team", "hide"] = "hide"
+) -> list[dict[str, Any]]:
     rows = await (
         await conn.execute(
             """
@@ -337,6 +397,7 @@ async def list_cases(conn: Conn, team_id: str, now: datetime) -> list[dict[str, 
             (team_id,),
         )
     ).fetchall()
+    ruled = await rulings_for(conn, team_id, staff=rulings == "staff") if rulings != "hide" else {}
     out = []
     for r in rows:
         if r["resolution_id"]:
@@ -360,6 +421,8 @@ async def list_cases(conn: Conn, team_id: str, now: datetime) -> list[dict[str, 
                 "form_version": r["form_version"],
                 "form_changes": r["form_changes"],
             }
+            if rulings != "hide":
+                resolution["rulings"] = ruled.get(r["resolution_id"], [])
         out.append(
             {
                 "id": r["id"],

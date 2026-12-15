@@ -62,7 +62,9 @@ async def list_cases(ctx: TeamCtx, request: Request) -> list[dict[str, Any]]:
     now = app.state.clock()
     async with scoped_tx(app.state.pool, ctx) as conn:
         await cases.sync(conn, ctx.team_id, now, app.state.game)
-        return await cases.list_cases(conn, ctx.team_id, now)
+        # FR-10, OQ-08: rulings stay hidden from the team until the event is over
+        over = await cases.event_over(conn, app.state.game, now)
+        return await cases.list_cases(conn, ctx.team_id, now, rulings="team" if over else "hide")
 
 
 @router.post("/cases/{instance_id}/resolution", status_code=201)
@@ -359,7 +361,9 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
         ws = await company.workspace(conn, team_id)
         ws.pop("deck_path", None)
         return {
-            "cases": await cases.list_cases(conn, team_id, now),
+            "cases": await cases.list_cases(
+                conn, team_id, now, rulings="staff" if ctx.role != "mentor" else "hide"
+            ),
             "form": await company.current_form(conn, team_id),
             "versions": await company.form_versions(conn, team_id),
             "launches": await company.launches(conn, team_id),
@@ -368,6 +372,33 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
             "retros": await company.retros(conn, team_id),
             "workspace": ws,
         }
+
+
+@router.post("/jury/case-resolutions/{resolution_id}/ruling", status_code=201)
+async def rule_resolution(
+    resolution_id: str, body: cases.CaseRulingIn, ctx: Publisher, request: Request
+) -> dict[str, Any]:
+    """A human juror or organizer rules on a case resolution (FR-10, ADR-0004). Append-only."""
+    try:
+        async with scoped_tx(request.app.state.pool, ctx) as conn:
+            team_id, row = await cases.rule(conn, resolution_id, body, ctx.actor_id)
+            await conn.execute(
+                "insert into audit_event (actor_role, actor_id, team_id, kind, input, output_ref)"
+                " values (%s, %s, %s, 'case_ruling', %s, %s)",
+                (ctx.role, ctx.actor_id, team_id, body.model_dump_json(), row["id"]),
+            )
+    except cases.CaseNotFound as e:
+        raise HTTPException(404, "Esa resolución no existe.") from e
+    return row
+
+
+@router.get("/jury/teams/{team_id}/case-rulings")
+async def team_case_rulings(
+    team_id: str, ctx: Publisher, request: Request
+) -> dict[str, list[dict[str, Any]]]:
+    """Rulings per resolution id, oldest first (FR-10)."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        return await cases.rulings_for(conn, team_id, staff=True)
 
 
 @router.get("/jury/teams/{team_id}/deck")

@@ -1,6 +1,6 @@
 # 001 — GTM Lab agent: plan
 
-Status: **approved 2026-12-01** · T-19 deployed 2026-12-01 to sa-east-1 for a light demo (Terraform, ADR-0008/0009), running the fake model until Bedrock access is granted · Current state: [handoff](../../handoff.md) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
+Status: **approved 2026-12-01; T-02 to T-08, T-12 to T-19 built on main; T-06, T-09, T-10, T-11 changed or dropped by 004 FR-10; T-20 to T-23 open (#68, #69)** · T-19 deployed 2026-12-01 to sa-east-1 for a light demo (Terraform, ADR-0008/0009), running the fake model until Bedrock access is granted · Current state: [handoff](../../handoff.md) · Inputs: [requirements.md](requirements.md), [design.md](design.md), ADRs 0001–0007, [roadmap](../../hoja-de-ruta-gtm-lab.md)
 
 Calendar (C-05): requirements frozen 3 Dec · cloud resources no earlier than 4 Dec (§7) · engine functions stable 7 Dec (A-01) · agent end-to-end 12 Dec · feature freeze 14 Dec · dry run 15–16 Dec · code freeze 17 Dec · event 18–19 Dec.
 
@@ -33,6 +33,23 @@ Slicing: tracer bullet first (T-06 is a thin coach turn through every layer, dep
 | T-21 | **Dry run:** 6 teams + 5 jurors; measure p95 first token / tool turn, cost per team, cache hits (`cache_read_input_tokens > 0`), mobile | NFR-02, NFR-07, NFR-10 | T-20 | Numbers recorded in the spec; fix list triaged before 17 Dec | 15–16 Dec |
 | T-22 | **Event ops:** runbook (kill switch, plan B forms), scale to 2 tasks on 18 Dec, RDS snapshot 19:30 | NFR-01, NFR-11 | T-21 | Runbook rehearsed once | 17–18 Dec |
 | T-23 | **Teardown + retention:** scale to 0, delete ALB, final snapshot, delete RDS; anonymize logs after 30 days | NFR-12, NFR-07, OQ-08 | T-22 | AWS spend stops on 20 Dec; anonymization script tested on a copy | 20 Dec |
+
+## Status on main (2026-12-15)
+
+| Task | State | Evidence |
+| --- | --- | --- |
+| T-01 to T-05 | Built | `agent/src/gtmlab_agent/llm/`, `auth.py`, migrations 001 to 005, `test_nfr05_*`, `test_nfr07_*` |
+| T-06 | Changed | The chat tracer bullet went away with the coach (004 FR-10); the SSE path now serves the jury (`POST /jury/teams/{id}/ask`) |
+| T-07, T-08 | Built, forms only | `test_fr05_*`, `test_fr06_*`, `test_fr16_*`, `test_fr19_manual_decision_with_agent_disabled`; the `log_decision` and `draft_submission` interrupts are gone |
+| T-09 | Obsolete | No `kb/` and no `search_kb` on main; 004 FR-10 removed the team chatbot that was going to cite it |
+| T-10 | Superseded | The engine is a package called by the platform routers (003 FR-17); no team-facing engine tools |
+| T-11 | Obsolete | `prompts/coach.md` removed (004 FR-10); `test_004_fr10_coach_removed` |
+| T-12 to T-17 | Built | `test_fr09_*`, `test_fr11_*` to `test_fr14_*`, `test_fr18_*`, `test_br08_*` |
+| T-18 | Built, reduced | Suites `classifier`, `injection`, `voseo` in `evals/`; `coach-socratic` removed. Running them against Bedrock is #66 |
+| T-19 | Built | `infra/*.tf`, deployed 2026-12-01 |
+| T-20, T-21 | Open | #68 |
+| T-22 | Open | `infra/RUNBOOK-003.md` exists, not rehearsed; #68 |
+| T-23 | Open | #69 |
 
 FR-15 (C, cross-team comparison) is not planned. The timeline view supports it if time is left after T-20.
 

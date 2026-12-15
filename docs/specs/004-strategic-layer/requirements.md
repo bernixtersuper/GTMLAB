@@ -1,8 +1,8 @@
 # 004 — Strategic layer: verticals, achievements, roles and views
 
-Status: **draft, approved to build by Uriel 2026-12-08** (OQs marked `(default, confirm)`) · Owner: Uriel · Target: same calendar as 001–003 (feature freeze 14 Dec, dry run 15–16 Dec, event 18–19 Dec)
+Status: **approved to build by Uriel 2026-12-08; built on main (PR #6, merged 2026-12-11)** (OQs marked `(default, confirm)` stay as defaults) · Owner: Uriel · Target: same calendar as 001–003 (feature freeze 14 Dec, dry run 15–16 Dec, event 18–19 Dec)
 
-Builds on [001](../001-gtm-lab-agent/requirements.md), [002](../002-startup-cases-and-workspace/requirements.md) and [003](../003-event-dynamic-v2/requirements.md) (PR #5, draft). IDs here are new and permanent; earlier IDs are cited as `002/BR-13`.
+Builds on [001](../001-gtm-lab-agent/requirements.md), [002](../002-startup-cases-and-workspace/requirements.md) and [003](../003-event-dynamic-v2/requirements.md) (PR #5, merged). IDs here are new and permanent; earlier IDs are cited as `002/BR-13`.
 
 ## 1. Purpose
 
@@ -87,3 +87,4 @@ It also fixes the role model and the view each role gets, keeping access-code lo
 
 - 2026-12-08: first draft from Uriel's 2026-12-08 decisions: chatbot removed for teams, kept for jury as a full-screen chat; 3 verticals with a power-up style picker; achievements as recognition only; access-code login kept.
 - 2026-12-13: resolved OQ-01. Verticals named edtech, fintech, salud y bienestar (BR-01); `config/verticals.yaml` updated with real name/tagline/description/icon per vertical.
+- 2026-12-15: synced with `main`. PR #6 (merged 2026-12-11) built every FR: FR-01 to FR-07, FR-09 to FR-11 have tests `test_004_*`, FR-13 has one (`test_004_fr13_mentor_reads_panel_but_cannot_switch_agent`) and FR-14 is the 10-team `agent/scripts/seed_dev.sql`; the web parts (the picker in `web/app/vertical`, FR-08 in `web/app/equipo/logros`, FR-12 in `web/lib/session.ts` `homeFor`, FR-13 in `web/components/staff`) are verified in code only, with no automated test. FR-10 is confirmed: `/coach/*` returns 404, no `coach` code or prompt remains, and `evals/` keeps `classifier`, `injection` and `voseo`. OQ-02 stays as no cap (`max_teams: null` in `config/verticals.yaml`). OQ-03 closed: `config/achievements.yaml` has 4 branches and 22 nodes, aligned with the 003 roster (003 FR-20). OQ-04 stays as one conversation per team; there is no cross-team chat. OQ-05 closed: rubric scoring was built in 003 (FR-02 to FR-05, PR #44). The Logros tree redesign is open as #77. Dropped here: the team coach, which also retires 001 FR-02, FR-03, FR-08 and FR-17 and plan T-09 (knowledge base).

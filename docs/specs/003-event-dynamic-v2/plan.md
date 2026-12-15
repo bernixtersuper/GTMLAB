@@ -1,6 +1,6 @@
 # 003 — Event dynamic v2: plan
 
-Status: **approved 2026-12-11** · Inputs: [requirements.md](requirements.md), [design.md](design.md), [004](../004-strategic-layer/requirements.md) (PR #6), [roadmap](../../hoja-de-ruta-gtm-lab.md)
+Status: **approved 2026-12-11; T-00 to T-40 merged on main (PR #44 and later PRs); T-41 (#42) and T-50 (#43) open** · Inputs: [requirements.md](requirements.md), [design.md](design.md), [004](../004-strategic-layer/requirements.md) (PR #6), [roadmap](../../hoja-de-ruta-gtm-lab.md)
 
 Calendar (C-01): today 11 Dec · feature freeze 14 Dec · dry run 15–16 Dec · code freeze 17 Dec · event 18–19 Dec.
 

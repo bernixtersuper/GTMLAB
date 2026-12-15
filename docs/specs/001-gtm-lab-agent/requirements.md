@@ -1,6 +1,6 @@
 # 001 — GTM Lab agent: requirements
 
-Status: **approved 2026-12-01** (pending spike T-01 facts) · Owner: Uriel · Target: ready for the dry run (15–16 Dec 2026), frozen 17 Dec, event 18–19 Dec
+Status: **approved 2026-12-01; built on main, with the team coach dropped by [004](../004-strategic-layer/requirements.md) FR-10 (see changelog 2026-12-15)** · Owner: Uriel · Target: ready for the dry run (15–16 Dec 2026), frozen 17 Dec, event 18–19 Dec
 
 ## 1. Purpose
 
@@ -43,13 +43,13 @@ The agent never decides market outcomes. Purchases, traction and survey data com
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
 | FR-01 | M | A team logs in with its team code and gets a chat with the agent, in Spanish. | Given a valid code, the chat opens scoped to that team. An invalid code is rejected. |
-| FR-02 | M | The agent answers questions on rules, frameworks (Mom Test, Bullseye, Disciplined Entrepreneurship, Sean Ellis PMF, LTV/CAC) and the team's own traction data, citing the knowledge base. | Answers on rules cite the KB entry. A question about "my CAC" uses the team's actual traction sheet. |
-| FR-03 | M | The agent can call engine tools on the team's behalf: read form, read launches and traction sheet, run survey. Running a launch stays a UI action the team confirms. | Tool calls appear in the conversation. A launch is never executed without explicit team confirmation. |
+| ~~FR-02~~ (dropped 2026-12-15: see changelog) | M | The agent answers questions on rules, frameworks (Mom Test, Bullseye, Disciplined Entrepreneurship, Sean Ellis PMF, LTV/CAC) and the team's own traction data, citing the knowledge base. | Answers on rules cite the KB entry. A question about "my CAC" uses the team's actual traction sheet. |
+| ~~FR-03~~ (dropped 2026-12-15: see changelog) | M | The agent can call engine tools on the team's behalf: read form, read launches and traction sheet, run survey. Running a launch stays a UI action the team confirms. | Tool calls appear in the conversation. A launch is never executed without explicit team confirmation. |
 | FR-04 | M | When a team makes a decision (ICP chosen, channel change, price change, pivot, drop hypothesis), the agent records it via a `log_decision` tool: decision, alternatives considered, rationale, evidence refs (launch/survey IDs), author (team/agent), timestamp. | After a conversation where the team says "we're switching from Instagram to university events because…", one decision entry exists with those fields filled in. |
 | FR-05 | M | The agent asks the team to confirm a decision entry before it's saved, and the team can correct it. | The entry is saved only after confirmation. A correction creates the corrected entry. |
 | FR-06 | M | Teams see their checkpoint list (task, deliverables, deadline, status) and submit deliverables via chat or form. | A submission is stored with a timestamp and linked evidence. Status changes to `submitted`. |
 | FR-07 | S | On submission, the agent produces a preliminary assessment for the juror: which deliverables are present, gaps, and evidence links, with a rationale. | The assessment is stored separately from the submission and labelled advisory. |
-| FR-08 | S | The agent proactively reminds a team of an upcoming checkpoint deadline when they chat within 30 min of it. | Simulated clock at T-20 min: the next agent reply mentions the deadline. |
+| ~~FR-08~~ (dropped 2026-12-15: see changelog) | S | The agent proactively reminds a team of an upcoming checkpoint deadline when they chat within 30 min of it. | Simulated clock at T-20 min: the next agent reply mentions the deadline. |
 | FR-09 | M | Teams can view their own decision timeline. | Timeline view lists entries in order, with author and evidence links. |
 
 ### Jury-facing
@@ -68,7 +68,7 @@ The agent never decides market outcomes. Purchases, traction and survey data com
 | ID | Pri | Requirement | Acceptance criteria |
 | --- | --- | --- | --- |
 | FR-16 | M | Checkpoint definitions (name, deliverables, deadline, rubric hints) live in versioned config that organizers can edit. | Changing a deadline in config shows up in the team and jury views without a redeploy. |
-| FR-17 | M | The organizer knowledge base (rules, rubric, frameworks, FAQ, checkpoint defs) is loaded as files the agent retrieves from. | Adding a markdown file and re-indexing makes it citable. |
+| ~~FR-17~~ (dropped 2026-12-15: see changelog) | M | The organizer knowledge base (rules, rubric, frameworks, FAQ, checkpoint defs) is loaded as files the agent retrieves from. | Adding a markdown file and re-indexing makes it citable. |
 | FR-18 | S | Organizer panel: per team, last activity, checkpoint status, flagged injection attempts. | Overlaps roadmap E4. Merge with it rather than duplicating. |
 | FR-19 | M | Manual decision-log entry and checkpoint submission via plain form, without the agent (fallback). | With the LLM API key disabled, a team can still submit a checkpoint and a decision entry. |
 
@@ -138,3 +138,4 @@ All resolved 2026-12-01. IDs are kept so references stay valid.
 - 2026-12-01: first draft (grill rounds 1–3). Same day: working answers added for OQ-01–05, 08, 09. Mentor role added under OQ-03.
 - 2026-12-01: round 4. All OQs resolved. 12 → 6 teams. AWS + Bedrock (C-03). NFR-07 set to USD 100 total. Status approved.
 - 2026-12-05: 6 → 10 teams, actual headcount is 30–40 participants (see [003](../003-event-dynamic-v2/requirements.md) BR-01). NFR-02 updated.
+- 2026-12-15: synced with what is on `main` (PR #6, PR #44 and later). Dropped when 004 FR-10 removed the team chatbot: FR-02 (rules and frameworks answers citing the knowledge base), FR-03 (team engine tools through the agent), FR-08 (deadline reminders in chat) and FR-17 (organizer knowledge base). BR-02 and BR-03 now apply to nothing: no agent talks to teams and no code path writes `author: agent`. FR-04 and FR-05 stay only through the manual forms (FR-19); there is no `log_decision` interrupt. FR-01 stays as login only. Still built: FR-06, FR-07, FR-09 to FR-14, FR-16, FR-18, FR-19 (tests `test_fr06_*` to `test_fr19_*` in `agent/tests`). FR-15 was never planned. Plan T-09 (knowledge base) is obsolete, so no reader of KB citations exists. Plan T-20 to T-23 are tracked in #68 (feature freeze, dry run, event ops) and #69 (teardown and retention).

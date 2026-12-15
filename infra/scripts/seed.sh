@@ -15,6 +15,8 @@ LINES=()
 for i in $(seq 1 10); do  # 10 teams (spec 004 FR-14)
   c=$(code); SQL+=" ('team-$i','$c','Equipo $i'),"; LINES+=("Equipo $i: $c")
 done
+# the 11th team is for the dry run (`make cloud-verify`); its data stays, so real teams never use it
+c=$(code); SQL+=" ('team-ensayo','$c','Equipo Ensayo'),"; LINES+=("Equipo Ensayo: $c")
 SQL="${SQL%,} on conflict (id) do update set code = excluded.code; insert into staff (id, role, code, name) values"
 for s in "juror-1 juror Jurado 1" "juror-2 juror Jurado 2" "mentor-1 mentor Mentor 1" "org-1 organizer Organización 1"; do
   read -r id role name <<<"$s"; c=$(code); SQL+=" ('$id','$role','$c','$name'),"; LINES+=("$name ($role): $c")

@@ -32,3 +32,7 @@ output "task_network" {
 output "demo_codes_secret" {
   value = aws_secretsmanager_secret.demo_codes.name
 }
+
+output "web_url" {
+  value = local.web ? "https://${local.web_host}" : null
+}

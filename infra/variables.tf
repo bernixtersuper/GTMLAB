@@ -56,3 +56,24 @@ variable "budget_email" {
   default     = ""
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
 }
+
+# Web hosting (Amplify). Empty repository = no web resources. Pass the token as TF_VAR_web_access_token
+# (a GitHub PAT with repo access; it ends up in Terraform state like the DB password).
+variable "web_repository" {
+  type        = string
+  default     = ""
+  description = "GitHub repo URL for the Amplify app, e.g. https://github.com/bernixtersuper/GTMLAB. Empty = no web app."
+}
+
+variable "web_branch" {
+  type        = string
+  default     = "main"
+  description = "Branch Amplify builds and serves as the production site."
+}
+
+variable "web_access_token" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "GitHub personal access token Amplify uses to clone and set up the webhook."
+}

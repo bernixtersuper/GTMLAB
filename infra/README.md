@@ -41,7 +41,7 @@ After that, `make deploy` builds, pushes and rolls a new image. Migrations run o
 ## Operations
 
 - **Pause the agent (keep forms):** organizer panel kill switch, or `-var llm_backend=fake`.
-- **Event night:** `terraform apply -var desired_count=2 -var spend_cap_usd=25`.
+- **Event night:** `make deploy ARGS='-var desired_count=2 -var spend_cap_usd=25'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
 - **Logs:** `aws logs tail /gtmlab/agent --follow`.
 - **Teardown (20 Dec, T-23):** set `deletion_protection = false` on the DB and apply, then `terraform -chdir=infra destroy`. RDS leaves a final snapshot `gtmlab-final`.
 
@@ -49,4 +49,4 @@ After that, `make deploy` builds, pushes and rolls a new image. Migrations run o
 
 - CloudFront → ALB is plain HTTP inside the VPC origin (no domain, so no ALB certificate). Viewer traffic is HTTPS.
 - DB password and JWT secret live in Terraform state (S3, encrypted, private, versioned).
-- No web front end yet: the API (and FastAPI's `/docs`) is what's served.
+- The web app is off until `web_repository` is set (`amplify.tf`). Spec 003 deploy: [`RUNBOOK-003.md`](RUNBOOK-003.md).

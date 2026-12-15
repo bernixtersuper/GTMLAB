@@ -131,6 +131,23 @@ def test_003_fr04_aggregate_is_pure_and_counts_only_complete_sheets():
     assert out["ties"] == []
 
 
+def test_003_fr04_unranked_teams_sort_in_natural_order():
+    rubric = load_rubric(RUBRIC_YAML)
+    teams = [(f"equipo-{n}", f"Equipo {n}") for n in (10, 4, 1, 2)]
+    teams += [("zeta", "Zeta"), ("alfa", "Alfa"), ("t3", "Sin número")]
+    rows = [("j1", "equipo-10", k, 3) for k in IDS]
+    out = aggregate(rubric, teams, rows)
+    assert [t["id"] for t in out["teams"]] == [
+        "equipo-10",  # the only scored team goes first
+        "equipo-1",
+        "equipo-2",
+        "t3",  # the number comes from the id, whatever its prefix
+        "equipo-4",
+        "alfa",  # no number anywhere: after the numbered ones, as text
+        "zeta",
+    ]
+
+
 # ---- HTTP ----
 
 

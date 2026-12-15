@@ -106,21 +106,22 @@ verticals:
     - {id: compras_cuotas, label_es: "Comprar en cuotas", prevalence: 0.60, age_skew: neutral, source: estimate}
     - {id: remesas, label_es: "Mandar o recibir plata del exterior", prevalence: 0.05, age_skew: neutral, source: estimate}
     - {id: educacion_financiera, label_es: "Educación financiera", prevalence: 0.15, age_skew: young, source: estimate}
-  c:  # cosas que se conectan: IoT
-    - {id: domotica, label_es: "Casa inteligente", prevalence: 0.08, age_skew: mid, source: estimate}
-    - {id: seguridad_hogar, label_es: "Seguridad en casa (alarmas, cámaras)", prevalence: 0.25, age_skew: old, source: estimate}
-    - {id: mascotas, label_es: "Mascotas", prevalence: 0.45, age_skew: neutral, source: estimate}
-    - {id: huerta_jardin, label_es: "Huerta y jardín", prevalence: 0.20, age_skew: old, source: estimate}
-    - {id: ahorro_energia, label_es: "Ahorro de energía", prevalence: 0.30, age_skew: neutral, source: estimate}
-    - {id: movilidad_bici, label_es: "Bici y movilidad urbana", prevalence: 0.15, age_skew: young, source: estimate}
-    - {id: wearables_fitness, label_es: "Wearables y fitness", prevalence: 0.20, age_skew: young, source: estimate}
-    - {id: gaming, label_es: "Videojuegos", prevalence: 0.30, age_skew: young, source: estimate}
+  c:  # salud y bienestar (spec 004 FR-01: vertical c was "cosas que se conectan" until PR #46)
+    # Prevalence = share of adults 18-70 who would care about the topic as a paying customer.
+    # All `estimate`: organiser guesses for young Argentine B2C buyers, directionally informed by
+    # public health surveys (e.g. ENFR, Ministerio de Salud) but not measured or looked up.
+    - {id: salud_mental, label_es: "Salud mental y terapia", prevalence: 0.18, age_skew: young, source: estimate}
+    - {id: actividad_fisica, label_es: "Actividad física y gimnasio", prevalence: 0.35, age_skew: young, source: estimate}
+    - {id: nutricion, label_es: "Alimentación y nutrición", prevalence: 0.25, age_skew: neutral, source: estimate}
+    - {id: sueno, label_es: "Dormir mejor", prevalence: 0.20, age_skew: neutral, source: estimate}
+    - {id: estres_meditacion, label_es: "Estrés, meditación y mindfulness", prevalence: 0.12, age_skew: young, source: estimate}
+    - {id: cuidado_personal, label_es: "Cuidado personal y de la piel", prevalence: 0.20, age_skew: young, source: estimate}
+    - {id: consultas_medicas, label_es: "Turnos y consultas médicas", prevalence: 0.40, age_skew: old, source: estimate}
+    - {id: monitoreo_salud, label_es: "Seguimiento de la salud (presión, glucosa, wearables)", prevalence: 0.12, age_skew: old, source: estimate}
+    - {id: salud_sexual, label_es: "Salud sexual y reproductiva", prevalence: 0.10, age_skew: young, source: estimate}
+    - {id: correr_aire_libre, label_es: "Running y deporte al aire libre", prevalence: 0.15, age_skew: young, source: estimate}
+    - {id: suplementos, label_es: "Suplementos y vitaminas", prevalence: 0.12, age_skew: young, source: estimate}
     - {id: cuidado_mayores, label_es: "Cuidado de adultos mayores", prevalence: 0.10, age_skew: parents, source: estimate}
-    - {id: campo_agro, label_es: "Campo y agro", prevalence: 0.04, age_skew: mid, source: estimate}
-    - {id: autos, label_es: "Autos", prevalence: 0.30, age_skew: neutral, source: estimate}
-    - {id: electrodomesticos, label_es: "Electrodomésticos y cocina", prevalence: 0.25, age_skew: neutral, source: estimate}
-    - {id: monitoreo_salud, label_es: "Monitoreo de salud", prevalence: 0.12, age_skew: old, source: estimate}
-
 
 # Affinity (design §2.3, FR-17; roadmap C1/C3): points per component, summed and clamped to
 # 0–100. Parsed by engine/affinity.py. Calibrated so that an interested persona of the right
@@ -188,13 +189,13 @@ channel_buys:
     - {id: inf-cripto-de-barrio, name: "Rami Echagüe · cripto de barrio", interest: cripto, followers: 18500, tier: micro, zones: [CABA, Rosario, Córdoba]}
     - {id: inf-invierto-tranqui, name: "Vale Olazábal · invierto tranqui", interest: inversiones, followers: 27000, tier: micro, zones: [CABA, GBA Norte]}
     - {id: inf-ahorro-en-verde, name: "Gonza Pereyra Lucena · ahorro en verde", interest: ahorro_dolares, followers: 7300, tier: nano, zones: [Mendoza, Córdoba]}
-    - {id: inf-casa-conectada, name: "Juli Ruzzante · casa conectada", interest: domotica, followers: 15000, tier: micro, zones: [CABA, GBA Norte]}
-    - {id: inf-patitas-del-oeste, name: "Agus Moyano · patitas del oeste", interest: mascotas, followers: 5600, tier: nano, zones: [GBA Oeste]}
-    - {id: inf-huerta-en-el-balcon, name: "Mora Quiroga Paz · huerta en el balcón", interest: huerta_jardin, followers: 3900, tier: nano, zones: [La Plata, Mendoza]}
-    - {id: inf-pedaleando, name: "Bruno Sosa Carrizo · pedaleando", interest: movilidad_bici, followers: 4800, tier: nano, zones: [Rosario]}
-    - {id: inf-partida-larga, name: "Lauti Bustos · partida larga", interest: gaming, followers: 38000, tier: micro, zones: all}
-    - {id: inf-pulso-y-pasos, name: "Flor Cattáneo · pulso y pasos", interest: wearables_fitness, followers: 12500, tier: micro, zones: [CABA, GBA Sur, La Plata]}
-    - {id: inf-la-luz-que-no-pagas, name: "Ema Garrido · la luz que no pagás", interest: ahorro_energia, followers: 9800, tier: nano, zones: all}
+    - {id: inf-mente-en-orden, name: "Juli Ruzzante · mente en orden", interest: salud_mental, followers: 21000, tier: micro, zones: all}
+    - {id: inf-fuerza-y-pasos, name: "Flor Cattáneo · fuerza y pasos", interest: actividad_fisica, followers: 34000, tier: micro, zones: all}
+    - {id: inf-comer-sin-dramas, name: "Agus Moyano · comer sin dramas", interest: nutricion, followers: 8400, tier: nano, zones: [GBA Sur, GBA Oeste, La Plata]}
+    - {id: inf-dormir-bien, name: "Mora Quiroga Paz · dormir bien", interest: sueno, followers: 6200, tier: nano, zones: all}
+    - {id: inf-piel-simple, name: "Lauti Bustos · piel simple", interest: cuidado_personal, followers: 26000, tier: micro, zones: [CABA, GBA Norte, Córdoba]}
+    - {id: inf-salud-del-barrio, name: "Ema Garrido · salud del barrio", interest: consultas_medicas, followers: 5200, tier: nano, zones: [GBA Sur, GBA Oeste]}
+    - {id: inf-correr-en-rosario, name: "Bruno Sosa Carrizo · correr en Rosario", interest: correr_aire_libre, followers: 4700, tier: nano, zones: [Rosario]}
 
   # University events: fixed cost and reach, drawn from personas aged 18–25 who use
   # university_events and live in the event's zone. Estimates: about 60 % of that audience
@@ -241,19 +242,18 @@ classifier:
     compras_cuotas: [cuota*, sin interes, comprar en cuotas]
     remesas: [remesa*, plata del exterior, mandar plata, giro*, familia afuera]
     educacion_financiera: [educacion financiera, aprender a invertir, finanzas para jovenes, aprender de plata]
-    domotica: [casa inteligente, domotica, enchufe* inteligente*, luces inteligentes, alexa, google home]
-    seguridad_hogar: [alarma*, camara*, seguridad, robo*, sensor de puerta]
-    mascotas: [mascota*, perro*, gato*, collar, comedero, veterinari*]
-    huerta_jardin: [huerta, jardin, planta*, riego, maceta*, sensor de humedad]
-    ahorro_energia: [energia, consumo electrico, factura de luz, ahorro de luz, paneles solares, gas]
-    movilidad_bici: [bici*, bicicleta*, monopatin*, movilidad urbana, ciclista*]
-    wearables_fitness: [wearable*, reloj inteligente, smartwatch, pulsera, fitness, entrenamiento, gimnasio, running]
-    gaming: [videojuego*, gamer*, gaming, juego*, consola*, esports]
+    salud_mental: [salud mental, psicolog*, terapia, terapeuta*, psiquiatr*, ansiedad, depresion, burnout, bienestar emocional]
+    actividad_fisica: [fitness, gimnasio, entrenamiento*, entrenar, ejercicio*, musculacion, crossfit, yoga, pilates, actividad fisica, personal trainer]
+    nutricion: [nutricion*, alimentacion, dieta*, comida saludable, comidas saludables, calorias, plan de comidas]
+    sueno: [sueno, dormir, insomnio, descanso, descansar]
+    estres_meditacion: [estres, meditacion, meditar, mindfulness, respiracion, relajacion]
+    cuidado_personal: [skincare, cuidado personal, cuidado de la piel, piel, cosmetica, dermatolog*, autocuidado]
+    consultas_medicas: [turno*, medico*, consulta medica, consultas medicas, telemedicina, clinica*, obra social, prepaga*, receta*, doctor*]
+    monitoreo_salud: [presion arterial, tension arterial, glucosa, diabet*, hipertension, ritmo cardiaco, monitoreo de salud, wearable*, reloj inteligente, smartwatch, pulsera]
+    salud_sexual: [salud sexual, anticonceptivo*, ciclo menstrual, menstruacion, embarazo, fertilidad, preservativo*]
+    correr_aire_libre: [running, correr, corredor*, maraton*, trekking, ciclismo, bici*, caminata*, senderismo]
+    suplementos: [suplemento*, vitamina*, proteina*, creatina]
     cuidado_mayores: [adultos mayores, abuel*, cuidado de mayores, caida*, boton antipanico]
-    campo_agro: [campo, agro, productor* rural*, ganado, cosecha, tambo]
-    autos: [auto, autos, vehiculo*, nafta, taller mecanico, estacionamiento]
-    electrodomesticos: [electrodomestico*, heladera, lavarropas, cocina, horno, aire acondicionado]
-    monitoreo_salud: [salud, presion arterial, glucosa, diabet*, ritmo cardiaco, monitoreo]
   # BR-07: words that read as selling to companies. B2B and no B2C words → b2b; both → unclear.
   b2b_markers: [empresa, empresas, pyme, pymes, b2b, corporativo, corporativos, corporativa, para negocios, comercio, comercios, negocios, compania*, saas, recursos humanos, rrhh, clientes corporativos, licencia por empresa, por empleado, distribuidor*, mayorista*]
   b2c_markers: [personas, persona, usuarios, usuarias, consumidor*, familias, familia, estudiantes, jovenes, padres, madres, chicos, adultos, jubilados, vecinos, duenos de mascotas, particulares]

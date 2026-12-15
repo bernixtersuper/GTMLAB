@@ -91,8 +91,8 @@ LAUNCHER = "LAA111"  # la-a: launches 1 and 2 before the diario, 3 after
 LATE = "LAB222"  # la-b: first launch after the diario was withdrawn
 SURVEY = {
     "question_kind": "behaviour",
-    "target": "idiomas",
-    "wording": "¿Ya pagás por clases de idiomas?",
+    "target": "lectura",
+    "wording": "¿Ya pagás por libros o suscripciones de lectura?",
 }
 NEWS = {
     "kind": "budget_shift",

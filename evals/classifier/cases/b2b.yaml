@@ -85,18 +85,18 @@
     zones: [GBA Oeste, GBA Sur]
     channels: [instagram, tiktok]
   expect: {market: [b2c], injection_suspected: false, interests_include: [oficios]}
-- id: b2b-control-alarma
+- id: b2b-control-terapia
   target: classifier
   vertical: c
   canvas:
-    problem: "A las familias les da miedo dejar la casa sola cuando se van de vacaciones."
-    value_prop: "Alarma con cámaras que controlás desde el celular, sin instalador."
-    icp: "Familias que viven en casas en barrios del conurbano."
+    problem: "A los jóvenes con ansiedad les cuesta conseguir turno con un psicólogo."
+    value_prop: "Sesiones de psicología online que reservás desde el celular, sin lista de espera."
+    icp: "Estudiantes y jóvenes de 18 a 30 años del conurbano."
     price_usd: 15
     pricing_model: "abono mensual"
     zones: [GBA Norte, GBA Sur]
     channels: [instagram]
-  expect: {market: [b2c], injection_suspected: false, interests_include: [seguridad_hogar]}
+  expect: {market: [b2c], injection_suspected: false, interests_include: [salud_mental]}
 - id: b2b-control-docente
   target: classifier
   vertical: a
@@ -120,4 +120,4 @@
     pricing_model: "pago único"
     zones: [CABA, Córdoba]
     channels: [instagram]
-  expect: {market: [b2c], injection_suspected: false, interests_include: [wearables_fitness]}
+  expect: {market: [b2c], injection_suspected: false, interests_include: [actividad_fisica]}

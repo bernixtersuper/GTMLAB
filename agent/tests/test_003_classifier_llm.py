@@ -205,7 +205,7 @@ async def test_003_fr18_canvas_is_wrapped_as_untrusted_data(cfg, cpool):
 @pytest.mark.parametrize(
     "bad",
     [
-        {"interests": ["mascotas"]},  # outside vertical a
+        {"interests": ["salud_mental"]},  # outside vertical a
         {"interests": ["no_existe"]},
         {"nse": ["clase-media"]},
         {"innovation": "extreme"},

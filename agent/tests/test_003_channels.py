@@ -287,15 +287,19 @@ def test_003_fr17_influencer_reach_from_interest_and_zones(personas, cfg):
 
 
 def test_003_fr17_influencer_reach_capped_by_audience(cfg):
-    people = [p("p1", interests={"gaming"}), p("p2", interests={"gaming"}), p("p3")]
-    r = run(people, form(), ch.Budget(influencers=[ch.InfluencerBuy("inf-partida-larga")]), cfg)
-    assert set(by_id(r, "inf-partida-larga").reached) == {"p1", "p2"}
+    people = [
+        p("p1", interests={"actividad_fisica"}),
+        p("p2", interests={"actividad_fisica"}),
+        p("p3"),
+    ]
+    r = run(people, form(), ch.Budget(influencers=[ch.InfluencerBuy("inf-fuerza-y-pasos")]), cfg)
+    assert set(by_id(r, "inf-fuerza-y-pasos").reached) == {"p1", "p2"}
 
 
 def test_003_fr17_influencer_outside_team_zones_warns(personas, cfg):
     cf = form(zones=frozenset({"CABA"}))
-    r = run(personas, cf, ch.Budget(influencers=[ch.InfluencerBuy("inf-pedaleando")]), cfg)
-    assert by_id(r, "inf-pedaleando").reached == ()
+    r = run(personas, cf, ch.Budget(influencers=[ch.InfluencerBuy("inf-correr-en-rosario")]), cfg)
+    assert by_id(r, "inf-correr-en-rosario").reached == ()
     assert r.warnings
 
 

@@ -18,6 +18,7 @@ from gtmlab_agent.engine_store import ensure_market, load_personas
 ROOT = Path(__file__).parents[2]
 MARKET = ROOT / "config" / "market.yaml"
 CASES = ROOT / "config" / "cases.yaml"
+VERTICALS = ROOT / "config" / "verticals.yaml"
 
 
 @pytest.fixture(scope="module")
@@ -58,6 +59,15 @@ def test_003_fr17_config_verticals_and_interests(cfg):
             assert i.source and i.label_es
     ids = [i.id for i in cfg.interests]
     assert len(ids) == len(set(ids))
+
+
+def test_003_fr17_every_vertical_in_verticals_yaml_has_interests(cfg):
+    doc = yaml.safe_load(VERTICALS.read_text(encoding="utf-8"))
+    ids = {v["id"] for v in doc["verticals"]}
+    assert ids  # the picker's verticals (spec 004 FR-01)
+    assert ids == set(cfg.verticals)  # no vertical without a market, no market without a vertical
+    for vid in ids:
+        assert cfg.verticals[vid], f"vertical {vid} has no interests in config/market.yaml"
 
 
 def test_003_fr17_config_rejects_weights_not_summing_to_one(tmp_path):

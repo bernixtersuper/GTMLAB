@@ -39,6 +39,7 @@ Good to know:
   - [`adr/`](docs/adr/): architecture decision records (the source of truth for stack decisions)
 - [`GLOSSARY.md`](GLOSSARY.md): domain terms
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): repo rules (commits, branches, testing and eval flows)
+- [`docs/COLLABORATING.md`](docs/COLLABORATING.md): quickstart for picking up or reviewing a GitHub issue
 - [`agent/`](agent/): the coaching agent service (Python, FastAPI + LangGraph + Postgres). `make up` runs it locally with Docker and a fake LLM; `make test` runs offline
 - [`web/`](web/README.md): the team app (Next.js + shadcn/ui), talking to the agent API
 - [`infra/`](infra/README.md): Terraform + AWS CLI scripts for sa-east-1 (ADR-0008, ADR-0009)

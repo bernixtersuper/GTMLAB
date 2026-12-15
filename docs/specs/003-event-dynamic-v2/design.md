@@ -34,7 +34,7 @@ All numbers below are config defaults in `config/market.yaml`, calibrated in the
 
 ### 2.1 Market generation (roadmap B1–B3)
 
-- `config/market.yaml` holds: zones (from `cases.yaml` `game.zones`) with population weights; age bands; socioeconomic levels (NSE) with monthly disposable budget ranges in USD; Rogers adopter shares (2.5/13.5/34/34/16); channel usage rates by age band (Instagram, TikTok, university events); the **interest list per vertical** (id, label_es, prevalence, age skew, source or `estimate`).
+- `config/market.yaml` holds: zones (from `cases.yaml` `game.zones`) with population weights; age bands; socioeconomic levels (NSE) with monthly disposable budget ranges in USD; Rogers adopter shares (2.5/13.5/34/34/16); channel usage rates by age band (Instagram, TikTok, university events); the **interest list per vertical** (id, label_es, prevalence, age skew, source or `estimate`). The lists follow the vertical names in `config/verticals.yaml` (004/BR-01). Vertical C is **Salud y bienestar** since PR #46 (it was “cosas que se conectan”), so its interests are health and wellbeing ones (list in §11). Without a matching interest the classifier returns an empty set and affinity stays under the buy bar of 70.
 - `engine/market.py::generate(cfg, seed=20261218, n=10_000) -> list[Persona]` is deterministic (`random.Random(seed)`). `Persona = {id, zone, age, nse, budget_usd, adopter, interests: set[str], channels: set[str]}`.
 - Loaded into table `persona` at boot if empty (or by `make market`), with a `market_version` row recording seed and config hash. Personas are immutable.
 
@@ -60,9 +60,12 @@ Each component that pulls the score down adds a reason code (`low_affinity`, `pr
 
 A launch budget is `{instagram_usd, tiktok_usd, influencers: [{id, shared_with?}], events: [{id, shared_with?}]}`.
 
-- **Ads (Instagram/TikTok):** clicks = `budget / cpc`; impressions = clicks / ctr. The engine picks the reached set deterministically: personas who use the channel, live in served zones and match the targeting derived from `cf` (interests, age), ranked by `hash01(team_id, launch_no, channel, persona.id)`; untargeted fill comes from the rest of the channel's users. Defaults: CPC USD 0.40, CTR 1.8 %.
-- **Influencers:** fictitious roster in config (name, interest, followers, zone mix). Cost = followers / 1000 × USD 15; reach = followers × reach rate (nano 1.8 %, micro 0.5 %), drawn from personas with that interest.
-- **University events:** fixed cost and reach, personas 18–25 in the event's zone.
+Two steps: a channel decides who **sees** the product (`reached`) and, among them, who **clicks** (`clicked`). Affinity then decides which clickers buy (§2.5). Every number lives in `channel_buys` of `config/market.yaml`; the funnel constants are under `channel_buys.funnel`.
+
+- **Ads (Instagram/TikTok):** the budget buys real-world media: `clicks_real = budget / cpc`, `impressions_real = clicks_real / ctr`. One persona stands for `people_per_persona` (K = 40) real people, and each reached person sees the ad `ad_frequency` (2.5) times, so `reached = impressions_real / (ad_frequency × K)` personas and `clicked = reached × ctr × ad_frequency` (= `clicks_real / K`). The engine picks the reached set deterministically: personas who use the channel, live in served zones and match the targeting derived from `cf` (interests, age), ranked by `hash01(team_id, launch_no, channel, persona.id)`; untargeted fill comes from the rest of the channel's users, and the count is capped by the channel's users in the served zones (a warning says so). Defaults: CPC USD 0.40, CTR 1.8 %.
+- **Influencers:** fictitious roster in config (name, interest, followers, zone mix). Cost = followers / 1000 × USD 15; `reached = followers × reach_rate` personas (nano 1.8 %, micro 0.5 %), drawn from personas with that interest in the served zones; `clicked = reached × influencer_click_rate` (6 %).
+- **University events:** fixed cost and `reach` personas aged 18–25 in the event's zone; `clicked = reached × event_engage_rate` (15 %, people who stop at the stand).
+- **Who clicks:** `round(reached × rate)` personas, drawn by weighted sampling without replacement on `hash01(team_id, launch_no, channel + "/click", persona.id)`. A persona with one of the product's interests is `interest_click_weight` (3) times as likely to click as one without. Same inputs give the same ids in the same order.
 - **Shared buy:** if `shared_with` names the team's registered ally (`alliance` table), the cash charge is 50 %; reach is computed independently for each team's product. Not allied → 409.
 
 ### 2.5 Purchase, referrals and traction (roadmap C3, C4)
@@ -113,7 +116,7 @@ All JSON. Errors: 403 role/team, 404, 409 rule conflict (`{detail_es}`), 422 val
 | Route | Body / response | FR |
 | --- | --- | --- |
 | `GET /launches` | `[Launch]` (existing shape, §2.5) | FR-17 |
-| `GET /launches/window` | `{next_launch_no, closes_at, open: bool, cash_usd}` | FR-17 |
+| `GET /launches/window` | `{next_launch_no, closes_at, open: bool, cash_usd, launches_done, max_launches}` | FR-17 |
 | `GET /channels` | `{ads: [{id, label_es, cpc_usd, ctr}], influencers: [{id, name, interest, followers, cost_usd}], events: [{id, label_es, zone, cost_usd, reach}]}` | FR-17 |
 | `POST /launches` | `{instagram_usd, tiktok_usd, influencers:[{id, shared_with?}], events:[{id, shared_with?}]}` → `Launch` · 409 window closed / no cash / not allied | FR-17, FR-16 |
 | `GET /surveys` · `POST /surveys` | `{question_kind, target, wording}` → `{id, sample_size, yes, share, by_zone[], by_age[], by_nse[], gap}` | FR-13 |
@@ -226,3 +229,9 @@ What the build changed or pinned down, against the sections above. The code is t
 **LLM roles.** `classifier` and `market_chat` are new gateway roles (Haiku, low effort), widened in `llm_call_role_check` by migrations 017 and 018. Eval suites not yet run on Bedrock: `classifier` (~USD 0.012 per run) and `voseo` after the jury prompt change (~USD 0.05).
 
 **Migrations.** 012 market · 013 rubric · 014 social · 015 classification · 016 market_attribute · 017 survey and llm_call classifier role · 018 market_chat role · 019 launch columns · 020 market_event · 021 alliance.
+
+**Vertical C interests (§2.1, PR #46, PR #53).** `verticals.c` in `config/market.yaml` held the IoT-era interests after the rename to Salud y bienestar. PR #53 replaced them on `urielsv/003-event-dynamic-impl` with twelve health and wellbeing interests, all `source: estimate`: `salud_mental`, `actividad_fisica`, `nutricion`, `sueno`, `estres_meditacion`, `cuidado_personal`, `consultas_medicas`, `monitoreo_salud`, `salud_sexual`, `correr_aire_libre`, `suplementos`, `cuidado_mayores`. The calibration ideas for vertical C need the same update, because `make calibrate` does not catch the mismatch.
+
+**Persona generation and interest counts (§2.1).** `generate()` draws one random number per interest, in config order, for every persona. Changing the number of interests in any vertical therefore shifts the random stream and reshuffles every persona, not only that vertical's. Calibration ideas may then need retuning. When PR #53 changed vertical C, `bootcamp-programacion` in `agent/scripts/calibration_ideas.yaml` was retuned from 35 to 18 for this reason. Rerun `make calibrate` after any change to an interest list.
+
+**Interviews (002/FR-13, issue #41, PR #48).** Backend contract: `GET /interviews/options`, `GET /interviews`, `POST /interviews {profile, question_id}` (201 new, 200 repeated, 409 over cap, 422 bad input), all team-scoped. A profile is `profile_size` personas (10) matching filters (zone, age range, NSE, interest) or, by default, the team's ICP from its classified canvas. The sample is ranked by `hash01(team_id, "interview", profile_key, persona.id)` and answers reuse `engine/survey.answer` (past questions faithful, hypothetical ones inflated). No LLM. Stored in append-only table `interview` (migration 022), config under `interviews:` in `config/market.yaml`. Decisions for the spec owner: (1) sample size 10, with a yes/no per persona plus the share; (2) cap of 30 distinct (profile, question) answers per launch window, repeats free; (3) the ICP profile includes zones, age range, NSE and interests, so a canvas change makes a new profile; (4) closed four-question menu (`past_paid`, `past_interest`, `hyp_buy`, `hyp_recommend`) with wording to review; (5) no cash cost per interview; (6) migration number 022 may need renumbering if parallel branches collide.

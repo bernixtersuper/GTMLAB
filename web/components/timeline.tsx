@@ -45,7 +45,8 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
       <div
-        className="relative mx-14 min-w-[880px] select-none"
+        // isolate: the pins' zIndex stays inside the strip, under sheets and dialogs (z-50)
+        className="relative isolate mx-14 min-w-[880px] select-none"
         style={{ height: trackHeight }}
       >
         {/* now bubble */}

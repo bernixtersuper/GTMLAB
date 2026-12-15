@@ -68,7 +68,7 @@ Solo después del control del 10/12, en este orden y sin pasar del 14/12.
 Los tres frentes del diagrama se pueden repartir entre dos personas, siempre que el esquema de datos quede fijo el 2/12.
 
 - **Frente 1, mercado y motor (camino crítico):** para quien tenga más disponibilidad estas dos semanas. Es la parte que no se puede atrasar.
-- **Frente 2, plataforma:** es lo más delegable. Si Tommy está con exámenes, conviene sumar a alguien más del equipo para la ficha y las vistas.
+- **Frente 2, plataforma:** Uriel, el socio técnico que está codeando toda la app (frentes 2 y 3).
 - **Supuestos de esta hoja de ruta:**
   - Stack: Next.js en Amplify Hosting, Postgres en RDS, servicio Python (motor + agente) en ECS Fargate y Claude vía Amazon Bedrock, todo en AWS us-east-1 (ADR-0002, ADR-0006).
   - Frente 3, agente coach: Uriel, en paralelo, listo para la prueba en seco del 15–16/12 (spec 001).

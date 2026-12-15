@@ -1,6 +1,6 @@
 # 003 — Event dynamic v2: design
 
-Status: **draft 2026-12-11, approved to build** · Requirements: [requirements.md](requirements.md) (approved) · Plan: [plan.md](plan.md)
+Status: **approved 2026-12-11; built on main (PR #44, PR #67 launch windows); deploy #43 and dry run #68 open** · Requirements: [requirements.md](requirements.md) (approved) · Plan: [plan.md](plan.md)
 
 Same service, database, auth and web app as [002 design](../002-startup-cases-and-workspace/design.md), plus the roles, `/jurado` and `/staff` areas from [004 design](../004-strategic-layer/design.md) (PR #6). Everything new is a **platform router** (no LLM, works with the kill switch on) except the classifier (FR-18) and the optional staff market chat (FR-11 S part), which go through the existing LLM gateway.
 

@@ -1,6 +1,6 @@
 # 002 — Startup cases and team workspace: design
 
-Status: **draft 2026-12-02, rev 2 (§9)** · Requirements: [requirements.md](requirements.md) (approved)
+Status: **approved, built (rev 2 §9 and rev 3 §9.5b on main, PR #3, PR #44)** · Requirements: [requirements.md](requirements.md) (approved)
 
 Same service, database and auth as [001 design](../001-gtm-lab-agent/design.md). New code goes into the Python service as **platform routers** (no LLM, never blocked by the kill switch, 001 §4.4), plus a new Next.js app in `web/`.
 
@@ -193,3 +193,7 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 
 - HTTP: schedule save → checkpoint deadline and open case deadline move, a resolved case doesn't (`test_002_fr30_*`). Messages: broadcast vs targeted visibility, withdrawal, 403 for team send (`test_002_fr32_*`).
 - Pure: schedule validation, plus "current stage and next deadline at time t" (`test_002_fr31_*`).
+
+## 10. Changelog
+
+- 2026-12-15: status synced with `main`. §7 "out of this pass" is partly done: interviews (FR-13, PR #48) and the jury and organizer screens (FR-20, FR-21) exist. Still not built: advisory assessment and juror ruling of case resolutions (FR-09, FR-10, `case_ruling` has no code), influencer approach (FR-14), buyer feedback texts (FR-25), the decision tree view (FR-16) and the `resolve_case` agent tool (dropped with the coach, 004 FR-10). The coach router in the §1 diagram no longer exists. See the 002 requirements changelog for the full list.

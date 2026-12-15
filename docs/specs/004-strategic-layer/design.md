@@ -1,6 +1,6 @@
 # 004 — Strategic layer: design
 
-Status: **draft** · Implements [requirements.md](requirements.md). Same architecture as 001/002: Next.js (browser calls the Python service directly with a bearer token), FastAPI service, one Postgres with row-level security (`db.scoped_tx`), config in `config/*.yaml` loaded at boot.
+Status: **approved, built on main (PR #6, PR #46)** · Implements [requirements.md](requirements.md). Same architecture as 001/002: Next.js (browser calls the Python service directly with a bearer token), FastAPI service, one Postgres with row-level security (`db.scoped_tx`), config in `config/*.yaml` loaded at boot.
 
 ## 1. Roles and route map (BR-08, FR-12)
 
@@ -178,3 +178,7 @@ New tool for the Q&A graph: `get_achievements` (read-only, same team scope) so j
 - `test_004_fr06_auto_unlock_deterministic`, `test_004_fr06_requires_gate`, `test_004_fr07_award_staff_only`, `test_004_fr07_revoke`, `test_004_br06_specialization_tie_is_null`.
 - `test_004_fr10_coach_removed` (404).
 - `test_004_fr11_thread_roundtrip` (fake LLM).
+
+## 7. Changelog
+
+- 2026-12-15: status synced with `main`. Migrations 010 and 011, the routes in §4 and the web files in §5 exist; `components/agent-chat.tsx` and `app/equipo/agente/` are gone and `lib/sse.ts` is shared with the jury chat. Tests listed in §6 exist, plus `test_004_fr11_*` for the thread fold and the `get_achievements` tool. The Logros tree redesign is #77.

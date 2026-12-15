@@ -205,6 +205,7 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
 
       <section>
         <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Antes y después</h2>
+        <div className="overflow-x-auto">
         <table className="mt-1 w-full border-collapse">
           <thead>
             <tr className="text-left text-sm text-muted-foreground">
@@ -219,6 +220,7 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
             <Launch label="Después" l={s.after} />
           </tbody>
         </table>
+        </div>
       </section>
 
       <p className="border-t pt-3">{s.reason_es}</p>

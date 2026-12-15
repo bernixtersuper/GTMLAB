@@ -368,7 +368,7 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
             <p className={cn("num text-lg font-semibold", short && "text-danger")}>
               {usd(total)} <span className="text-sm font-normal text-muted-foreground">de {usd(w.cash_usd)}</span>
             </p>
-            <p className={cn("truncate text-sm", why ? (short ? "text-danger" : "text-muted-foreground") : "text-muted-foreground")}>
+            <p className={cn("line-clamp-2 text-sm", why ? (short ? "text-danger" : "text-muted-foreground") : "text-muted-foreground")}>
               {why ?? `Te quedan ${usd(w.cash_usd - total)} en caja`}
             </p>
           </div>

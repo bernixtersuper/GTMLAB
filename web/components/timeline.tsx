@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The night as a horizontal strip (FR-31): stages as segments, moments as pins on the track,
- * a marker at the current time. Labels sit in two staggered rows so close moments don't collide.
- * Built only from the event schedule (BR-12).
+ * a marker at the current time. Labels sit in as many staggered rows as a cluster of close
+ * moments needs, so they never collide. Built only from the event schedule (BR-12).
  */
 export function Timeline({ schedule }: { schedule: Schedule }) {
   const now = useNow();
@@ -20,6 +20,11 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
     [schedule.items],
   );
   const span = end - start || 1;
+  // The container only needs to grow past its usual height once a cluster needs a 3rd+ row.
+  const maxRow = pins.reduce((m, p) => Math.max(m, p.row), 0);
+  const trackHeight =
+    Math.max(MIN_HEIGHT_PX, ROW_0_HEIGHT_PX + maxRow * ROW_HEIGHT_PX) +
+    (maxRow > 0 ? LABEL_SLACK_PX : 0);
   const nowMs = now ? Math.floor(now.getTime() / 60000) * 60000 : null;
   // On narrow screens the strip scrolls sideways; start with "now" in view
   useEffect(() => {
@@ -39,7 +44,11 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
 
   return (
     <div ref={scroller} className="overflow-x-auto overscroll-x-contain">
-      <div className="relative mx-14 h-44 min-w-[640px] select-none">
+      <div
+        // isolate: the pins' zIndex stays inside the strip, under sheets and dialogs (z-50)
+        className="relative isolate mx-14 min-w-[880px] select-none"
+        style={{ height: trackHeight }}
+      >
         {/* now bubble */}
         {live && (
           <div
@@ -103,7 +112,9 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
             <div
               key={p.ids.join()}
               className="absolute top-[31px] flex -translate-x-1/2 flex-col items-center"
-              style={{ left: `${p.at}%` }}
+              // Each pin is its own stacking context (translate), so the label's z-10 only works inside it:
+              // shallower rows sit above deeper ones, so a deeper connector passes behind their labels
+              style={{ left: `${p.at}%`, zIndex: 100 - p.row }}
             >
               <span
                 className={cn(
@@ -117,10 +128,14 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
               >
                 <Icon className="size-3.5" strokeWidth={2.5} />
               </span>
-              <span className={cn("w-px bg-border", p.row ? "h-16" : "h-2")} />
+              <span
+                className="w-px bg-border"
+                style={{ height: BASE_CONNECTOR_PX + p.row * ROW_HEIGHT_PX }}
+              />
               <span
                 className={cn(
-                  "flex flex-col items-center text-center leading-tight",
+                  // z-10 + bg: deeper pins' connector lines pass behind shallower labels
+                  "relative z-10 flex flex-col items-center bg-background text-center leading-tight",
                   done
                     ? "text-faint"
                     : isNext
@@ -163,8 +178,33 @@ type Pin = {
   ids: string[];
 };
 
-/** Minimum distance between labels on the same row, in % of the strip (≥ 640 px wide). */
-const GAP = 14;
+/**
+ * Minimum distance between two pins sharing a row, in % of the strip's width. A label is
+ * centred under its pin and capped at `max-w-28` (112px); the strip itself never gets
+ * narrower than `min-w-[880px]`. So two full-width labels need at least 112px of centre-to-
+ * centre distance to clear each other even at that narrowest width, plus a little breathing
+ * room — derived from the component's own CSS rather than picked to make one repro look fine.
+ */
+const LABEL_MAX_PX = 112; // max-w-28
+const STRIP_MIN_PX = 880; // min-w-[880px]
+const LABEL_MARGIN_PX = 8;
+const GAP = ((LABEL_MAX_PX + LABEL_MARGIN_PX) / STRIP_MIN_PX) * 100;
+
+/**
+ * Connector-line height per row, and the container height that follows from it. Row 0 is the
+ * original `h-2` (8px), row 1 the original `h-16` (64px) — a 56px step — and further rows keep
+ * that same step so a 3rd/4th pin in a tight cluster still reads as clearly separate. The
+ * container height is calibrated off the same numbers: at 1 extra row it reproduces the
+ * component's original fixed height (`h-44`, 176px), which is known to fit 2 rows without
+ * clipping; it only grows past that once a cluster needs a 3rd row or more.
+ */
+const BASE_CONNECTOR_PX = 8; // h-2
+const ROW_HEIGHT_PX = 64 - BASE_CONNECTOR_PX; // h-16 - h-2
+const MIN_HEIGHT_PX = 176; // h-44
+// Labels wrap to 2-3 lines (max-w-28), so the deepest one runs past the one-line estimate above;
+// without this slack it is clipped and the scroller gains a vertical scrollbar.
+const LABEL_SLACK_PX = 32;
+const ROW_0_HEIGHT_PX = MIN_HEIGHT_PX - ROW_HEIGHT_PX; // so row 1 reproduces MIN_HEIGHT_PX exactly
 
 const DEADLINE = new Set(["checkpoint", "launch_close"]);
 
@@ -223,16 +263,18 @@ function layout(items: ScheduleItem[]) {
         ids: [i.id],
       });
   }
-  // Position as % of the night; a pin drops to the second row when it's too close to the
-  // previous pin on the first row, so close moments don't overlap
+  // Position as % of the night, then shelf-pack: each pin goes in the first row whose most
+  // recently placed pin already clears GAP, opening a new row only when none does. That keeps
+  // every row's own pins at least GAP apart no matter how many moments land close together —
+  // unlike a fixed two-row dodge, which only remembers the latest pin per row and falls back
+  // to row 0 (colliding with it) once a 3rd pin lands too close to both rows at once.
   const span = end - start || 1;
-  let lastTop = -100;
-  let lastBottom = -100;
+  const rowEnds: number[] = []; // last pin's `at` placed in each row, indexed by row
   for (const p of pins) {
     p.at = ((p.ms - start) / span) * 100;
-    p.row = p.at - lastTop >= GAP ? 0 : p.at - lastBottom >= GAP ? 1 : 0;
-    if (p.row === 0) lastTop = p.at;
-    else lastBottom = p.at;
+    const row = rowEnds.findIndex((at) => p.at - at >= GAP);
+    p.row = row === -1 ? rowEnds.length : row;
+    rowEnds[p.row] = p.at;
   }
   return { start, end, segments, pins };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { AchievementTree } from "@/components/achievement-tree";
-import { Loading } from "@/components/kit";
+import { Failed, Loading } from "@/components/kit";
 import { useTeam } from "@/lib/team";
 
 /**
@@ -9,8 +9,8 @@ import { useTeam } from "@/lib/team";
  * moves cash, the market or the jury's score. Data comes from the shell's 10 s poll.
  */
 export default function Logros() {
-  const { achievements: tree } = useTeam();
-  if (!tree) return <Loading />;
+  const { achievements: tree, achievementsError, refresh } = useTeam();
+  if (!tree) return achievementsError ? <Failed message={achievementsError} retry={refresh} /> : <Loading />;
 
   const special = tree.branches.find((b) => b.id === tree.specialization);
   const total = tree.nodes.length;

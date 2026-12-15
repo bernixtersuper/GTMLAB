@@ -77,8 +77,12 @@ def _engine_cfg(market_path: str) -> tuple[AffinityConfig, channels.ChannelConfi
 def _window_view(w: launches.Window, cash_usd: float) -> dict[str, Any]:
     return {
         "next_launch_no": w.next_launch_no,
+        "window_no": w.window_no,
         "closes_at": w.closes_at.isoformat() if w.closes_at else None,
         "open": w.open,
+        "can_launch": w.can_launch,
+        "launched_in_window": w.launched_in_window,
+        "next_opens_at": w.next_opens_at.isoformat() if w.next_opens_at else None,
         "cash_usd": cash_usd,
         "launches_done": w.launches_done,
         "max_launches": launches.MAX_LAUNCHES,
@@ -100,7 +104,8 @@ async def _cost_factors(conn: Conn, team: str, budget: channels.Budget) -> dict[
 
 @router.get("/launches/window")
 async def launch_window(ctx: TeamCtx, request: Request) -> dict[str, Any]:
-    """`{next_launch_no, closes_at, open, cash_usd, launches_done, max_launches}`."""
+    """`{next_launch_no, window_no, closes_at, open, can_launch, launched_in_window,
+    next_opens_at, cash_usd, launches_done, max_launches}`."""
     app = request.app
     assert ctx.team_id
     async with scoped_tx(app.state.pool, ctx) as conn:
@@ -160,7 +165,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
     if not personas:
         raise HTTPException(503, NO_MARKET_ES)
     n = w.next_launch_no
-    assert n is not None
+    assert n is not None and w.window_no is not None
     try:
         result = await asyncio.to_thread(
             functools.partial(
@@ -184,7 +189,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
         async with scoped_tx(app.state.pool, ctx) as conn:
             await company.ensure_started(conn, team, app.state.game)  # takes the team lock
             if await launches.launches_done(conn, team) != w.launches_done:
-                raise HTTPException(409, RACE_ES)
+                raise HTTPException(409, RACE_ES)  # also covers the same window twice
             if (await company.current_form(conn, team))["version"] != form["version"]:
                 raise HTTPException(409, FORM_MOVED_ES)
             # an alliance may be gone (409 inside) or changed since the engine priced the buys
@@ -194,6 +199,7 @@ async def create_launch(body: LaunchIn, ctx: TeamCtx, request: Request) -> dict[
                 conn,
                 team,
                 n,
+                w.window_no,
                 result,
                 budget=budget,
                 form_version=form["version"],

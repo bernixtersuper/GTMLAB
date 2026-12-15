@@ -47,7 +47,7 @@ if [ "$(jq -r .launches_done <<<"$W")" -gt 0 ]; then
   ok "dry-run team already launched ($(jq -r .launches_done <<<"$W") done); nothing to do"
   exit 0
 fi
-[ "$(jq -r .open <<<"$W")" = true ] || die "launch window 1 is closed: $W"
+[ "$(jq -r .can_launch <<<"$W")" = true ] || die "the dry-run team can't launch now (window closed or already used): $W"
 
 CANVAS='{"fields":{"name":"Hablá Ya","problem":"Aprender inglés para trabajar es caro y las clases grupales aburren.",
 "value_prop":"Clases de conversación en inglés por videollamada, 30 minutos, con profes nativos.",

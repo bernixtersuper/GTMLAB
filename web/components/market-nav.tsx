@@ -18,7 +18,7 @@ const LINKS = [
 export function useLaunchOpen(): boolean {
   const { launchWindow: w } = useTeam();
   const now = useNow();
-  if (!w?.open || !w.closes_at) return false;
+  if (!w?.can_launch || !w.closes_at) return false;
   return now == null || now.getTime() < Date.parse(w.closes_at);
 }
 

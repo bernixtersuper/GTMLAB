@@ -4,8 +4,11 @@
 
 Everything goes through the HTTP API like a real team would, launches included: `POST /launches`
 runs the market engine (spec 003 FR-17, design §2.8), so traction, spend and revenue are engine
-output, not fixtures. The service clock has to be inside launch window 1 (before cierre-l1), e.g.
-`make dev CLOCK=2026-12-18T21:00:00-03:00`. Safe to re-run: it skips when the team has a form.
+output, not fixtures. A team launches once per window (issue #62), so the script runs in two
+passes: with the service clock inside window 1 (`make dev CLOCK=2026-12-18T21:00:00-03:00`) it
+plays the night up to launch 1 and the retro. Restart the service with a clock inside window 2
+(`make dev CLOCK=2026-12-19T00:30:00-03:00`) and run it again for the pivot and launch 2. Safe to
+re-run: a finished team is skipped.
 """
 
 import os
@@ -53,6 +56,35 @@ def zones_of(t: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     return zs[0], zs[-1]
 
 
+def ok(r: httpx.Response) -> Any:
+    if r.status_code >= 300:
+        sys.exit(f"{r.request.method} {r.request.url} → {r.status_code} {r.text}")
+    return r.json()
+
+
+def launch_2(c: httpx.Client, h: dict[str, str]) -> None:
+    l2 = ok(c.post("/launches", headers=h, json=BUDGET_2))
+    t2 = l2["traction"]
+    print(f"Lanzamiento 2: {t2['buyers']} compradores, conversión {pct(t2['conversion'])}")
+    ok(c.get("/cases", headers=h))
+    print(f"{NAME} listo. Entrá con el código {CODE} en http://localhost:3000")
+
+
+def second_pass(c: httpx.Client, h: dict[str, str]) -> None:
+    """The team exists: launch 2 when a later window is open, otherwise say how to get there."""
+    w = ok(c.get("/launches/window", headers=h))
+    if w["launches_done"] != 1:
+        print(f"{NAME} ya tiene datos. Código: {CODE}")
+    elif not w["can_launch"]:
+        print(
+            f"{NAME} ya lanzó en esta ventana. Para el lanzamiento 2 levantá el servicio con un"
+            " reloj dentro de la ventana 2 (make dev CLOCK=2026-12-19T00:30:00-03:00) y"
+            " corré make seed-demo de nuevo."
+        )
+    else:
+        launch_2(c, h)
+
+
 def main() -> None:
     with psycopg.connect(DSN, autocommit=True) as conn:
         conn.execute(
@@ -62,13 +94,8 @@ def main() -> None:
     c = httpx.Client(base_url=API, timeout=30)
     h = {"Authorization": "Bearer " + c.post("/auth/login", json={"code": CODE}).json()["token"]}
     if c.get("/form", headers=h).json()["version"] > 0:
-        print(f"{NAME} ya tiene datos. Código: {CODE}")
+        second_pass(c, h)
         return
-
-    def ok(r: httpx.Response) -> Any:
-        if r.status_code >= 300:
-            sys.exit(f"{r.request.method} {r.request.url} → {r.status_code} {r.text}")
-        return r.json()
 
     ok(c.post("/form", headers=h, json={"fields": CANVAS}))
     if not ok(c.get("/vertical", headers=h)).get("vertical"):
@@ -207,11 +234,7 @@ def main() -> None:
         )
     )
 
-    l2 = ok(c.post("/launches", headers=h, json=BUDGET_2))
-    t2 = l2["traction"]
-    print(f"Lanzamiento 2: {t2['buyers']} compradores, conversión {pct(t2['conversion'])}")
-    ok(c.get("/cases", headers=h))
-    print(f"{NAME} listo. Entrá con el código {CODE} en http://localhost:3000")
+    second_pass(c, h)
 
 
 if __name__ == "__main__":

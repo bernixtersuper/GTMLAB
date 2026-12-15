@@ -1,7 +1,8 @@
 """Launches through the market engine (spec 003 FR-17, NFR-03, design §2.5, §2.8).
 
-Launch `n` is accepted while `now < close(cierre-l{n})` from the saved schedule and the team has
-done `n - 1` launches; there are three. `book` writes one engine result in the caller's
+A team launches at most once per window (window `n` ends at `cierre-l{n}` from the saved
+schedule) and at most three times; launch numbers stay sequential per team, so a team that
+missed window 1 launches 1 in window 2. The window of a launch is stored on its row. `book` writes one engine result in the caller's
 transaction: a negative `cash_entry` per spend line, the `launch` row and the revenue entry. The
 caller holds the per-team advisory lock (`company.lock_team`), so the launch count it checked
 can't change underneath it; the `(team_id, launch_no)` primary key backs that up.
@@ -11,6 +12,7 @@ Seams for later tickets: `budget_factor` (broadcast market events, T-11) and
 """
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -31,42 +33,85 @@ BUENOS_AIRES = timezone(timedelta(hours=-3))  # Argentina has no DST
 
 @dataclass(frozen=True)
 class Window:
+    """Where a team stands in the launch windows at one instant.
+
+    Window `n` runs from the close of window `n-1` (or the start of the night) to
+    `cierre-l{n}`. A team launches at most once per window, so a missed window costs that
+    window's launch and nothing else."""
+
     launches_done: int
+    window_no: int | None  # the window `now` is in; None after the last close or with no schedule
+    closes_at: datetime | None  # close of that window
+    launched_in_window: bool
+    next_opens_at: datetime | None  # when the following window opens (= `closes_at`), if any
     next_launch_no: int | None  # None once the three launches are done
-    closes_at: datetime | None  # close of cierre-l{next}; None when done or not scheduled
-    open: bool
+    last_close: datetime | None = None  # close of the last window, for the message after it
+
+    @property
+    def open(self) -> bool:
+        return self.window_no is not None
+
+    @property
+    def can_launch(self) -> bool:
+        return self.refusal() is None
 
     def refusal(self) -> str | None:
-        """Why launch `next_launch_no` can't run now, or None when it can."""
+        """Why the team can't launch now, or None when it can."""
         if self.next_launch_no is None:
             return f"Ya hiciste los {MAX_LAUNCHES} lanzamientos."
-        n = self.next_launch_no
-        if self.closes_at is None:
-            return (
-                f"El cronograma no tiene cierre para el lanzamiento {n}. Avisale a la organización."
-            )
-        if not self.open:
+        if self.window_no is None or self.closes_at is None:
+            if self.last_close is None:
+                return "El cronograma no tiene cierres de lanzamiento. Avisale a la organización."
+            at = self.last_close.astimezone(BUENOS_AIRES).strftime("%H:%M")
+            return f"La última ventana de lanzamiento cerró a las {at}."
+        if self.launched_in_window:
             at = self.closes_at.astimezone(BUENOS_AIRES).strftime("%H:%M")
-            return f"La ventana del lanzamiento {n} cerró a las {at}."
+            if self.window_no >= MAX_LAUNCHES:
+                return "Ya lanzaste en esta ventana. No quedan más ventanas."
+            return f"Ya lanzaste en esta ventana. La próxima ventana abre a las {at}."
         return None
 
 
-def window(closes: dict[int, datetime], done: int, now: datetime) -> Window:
-    """Pure: the team's next launch and whether it can run at `now`."""
-    if done >= MAX_LAUNCHES:
-        return Window(done, None, None, False)
-    n = done + 1
-    at = closes.get(n)
-    return Window(done, n, at, at is not None and now < at)
+def window_of(closes: list[datetime], at: datetime) -> int | None:
+    """The window `at` falls in (1-based), or None after the last close."""
+    n = 1 + sum(1 for c in closes if c <= at)
+    return n if n <= min(len(closes), MAX_LAUNCHES) else None
 
 
-async def closes_by_launch(conn: Conn, game: Game) -> dict[int, datetime]:
-    """launch_no -> close time, from the saved schedule (002 FR-30) or the YAML default."""
+def window(
+    closes: list[datetime], windows_used: Collection[int], now: datetime, done: int | None = None
+) -> Window:
+    """Pure: the team's position at `now`, given the close times (sorted) and the windows its
+    launches ran in."""
+    closes = sorted(closes)[:MAX_LAUNCHES]
+    done = len(windows_used) if done is None else done
+    w = window_of(closes, now)
+    nxt = None if done >= MAX_LAUNCHES else done + 1
+    if w is None:
+        return Window(done, None, None, False, None, nxt, closes[-1] if closes else None)
+    opens = closes[w - 1] if w < len(closes) else None  # window w+1 starts when w closes
+    return Window(done, w, closes[w - 1], w in windows_used, opens, nxt, closes[-1])
+
+
+async def closes_list(conn: Conn, game: Game) -> list[datetime]:
+    """The launch close times in order (cierre-l1, l2, l3), from the saved schedule (002 FR-30)
+    or the YAML default."""
     _, items = await schedule.current(conn, game.schedule_default)
-    by_no = {i.launch_no: i.starts_at for i in items if i.kind == "launch_close" and i.launch_no}
-    if by_no:
-        return by_no
-    return {n: at for n, at in enumerate(sorted(game.launch_closes), start=1)}
+    saved = sorted(
+        (i.launch_no, i.starts_at) for i in items if i.kind == "launch_close" and i.launch_no
+    )
+    if saved:
+        return [at for _, at in saved]
+    return sorted(game.launch_closes)
+
+
+async def launch_windows(conn: Conn, team_id: str, closes: list[datetime]) -> list[int]:
+    """The window each of the team's launches ran in. Stored on the row (`window_no`, 023);
+    rows from before it fall back to the window their `ran_at` is in."""
+    rows = await (
+        await conn.execute("select window_no, ran_at from launch where team_id = %s", (team_id,))
+    ).fetchall()
+    return [r["window_no"] or schedule.launch_window(closes, r["ran_at"]) for r in rows]
 
 
 async def launches_done(conn: Conn, team_id: str) -> int:
@@ -77,7 +122,9 @@ async def launches_done(conn: Conn, team_id: str) -> int:
 
 
 async def team_window(conn: Conn, team_id: str, game: Game, now: datetime) -> Window:
-    return window(await closes_by_launch(conn, game), await launches_done(conn, team_id), now)
+    closes = await closes_list(conn, game)
+    used = await launch_windows(conn, team_id, closes)
+    return window(closes, used, now)
 
 
 # ---- seams ----
@@ -152,6 +199,7 @@ async def book(
     conn: Conn,
     team_id: str,
     launch_no: int,
+    window_no: int,
     result: LaunchResult,
     *,
     budget: Budget,
@@ -187,8 +235,8 @@ async def book(
     row = await (
         await conn.execute(
             "insert into launch (team_id, launch_no, form_version, budget_usd, ran_at, traction,"
-            " budget, classification_hash, engine_version)"
-            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s)"
+            " budget, classification_hash, engine_version, window_no)"
+            " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
             " returning launch_no, form_version, budget_usd, ran_at, traction, budget",
             (
                 team_id,
@@ -200,6 +248,7 @@ async def book(
                 json.dumps(budget_record(budget), ensure_ascii=False),
                 classification_hash,
                 ENGINE_VERSION,
+                window_no,
             ),
         )
     ).fetchone()

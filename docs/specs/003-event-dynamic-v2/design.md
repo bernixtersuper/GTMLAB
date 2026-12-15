@@ -93,7 +93,15 @@ Sample: 100 personas from the whole market, chosen by `hash01(team_id, normalize
 
 ### 2.8 Launch windows (FR-17)
 
-Launch `n` is accepted while `now < close(cierre-l{n})` from the saved schedule (002 `schedule.py`) and the team has done `n-1` launches. Launch 4 → 409. The provisional `launch` table becomes the engine's table (same columns plus `budget jsonb`, `classification_hash`, `engine_version`); `seed_demo_team.py` switches to calling the engine.
+**One launch per window, three windows** (decided in #62). Window 1 runs until `cierre-l1`, window 2 from `cierre-l1` to `cierre-l2`, window 3 from `cierre-l2` to `cierre-l3`; the close times come from the saved schedule (002 `schedule.py`), which staff can move live. At close time `t`, `t` already belongs to the next window; after `cierre-l3` there is no window.
+
+- A team may launch at most once in each window, and at most three times in all. A second launch in the same window → 409 "Ya lanzaste en esta ventana. La próxima ventana abre a las HH:MM." (no next window: "No quedan más ventanas"). A launch after `cierre-l3` → 409 "La última ventana de lanzamiento cerró a las HH:MM." A 4th launch → 409 "Ya hiciste los 3 lanzamientos."
+- A team that misses a window can still launch in a later one, and loses only the missed window's launch. A team with no launches at 22:35 launches in window 2 and again in window 3 (2 launches in total). Launch numbers stay sequential per team (1, 2, 3 = its 1st, 2nd, 3rd launch), independent of the window number.
+- The window of a launch is stored on the row (`launch.window_no`, migration 023), so staff moving a close afterwards doesn't change which window a past launch used. Rows from before 023 have it null and fall back to the window of `ran_at` under the current schedule.
+- `GET /launches/window` returns `next_launch_no`, `window_no` (the window the clock is in, null after the last close), `closes_at` (its close), `open` (a window is open), `can_launch` (open, a launch left and none yet in this window), `launched_in_window`, `next_opens_at` (when the next window opens, null in window 3), `cash_usd`, `launches_done`, `max_launches`.
+- Lanzar shows: the builder when `can_launch` (with a note when earlier windows were missed); the window card plus when the next window opens when the team already launched in this window; only the window card and the Resultados warning after the last window or with 3 launches done.
+
+The provisional `launch` table becomes the engine's table (same columns plus `budget jsonb`, `classification_hash`, `engine_version`, `window_no`); `seed_demo_team.py` calls the engine, in two passes (launch 1 inside window 1, launch 2 after restarting the service with a clock inside window 2).
 
 ### 2.9 Plan B (NFR-05)
 
@@ -214,7 +222,7 @@ What the build changed or pinned down, against the sections above. The code is t
 
 **Attributes (§2.2).** `has_attr = hash01(persona.id, "attr", key) < prevalence`. Segment override precedence: zone > age band > NSE > overall.
 
-**Launch API (§2.8, T-05).** Errors use `{detail}` (the web client reads it), not `{detail_es}`. Launch `n` is accepted while `now < cierre-l{n}` and `n−1` launches are done. Two consequences for the spec owner: a team that misses window 1 can't launch later, and nothing stops a team from doing launches 2 and 3 inside window 1. Both are as specified; confirm before the dry run.
+**Launch API (§2.8, T-05).** Errors use `{detail}` (the web client reads it), not `{detail_es}`. Rules decided in #62 (2026-12-15): one launch per window, windows `cierre-l1` / `cierre-l2` / `cierre-l3` from the saved schedule, a missed window loses only its own launch, launch numbers sequential, max 3. The earlier implementation (launch `n` accepted while `now < cierre-l{n}` and `n−1` done) let launches 2 and 3 run inside window 1 and made a missed window 1 permanent; both are gone. The window is stored on the launch row (migration 023).
 
 **Alliances (§2.4, T-16, #45).** A shared influencer/event buy costs each ally 50 %; the traction sheet (spend, CAC, LTV/CAC) uses the paid amount. Ads can't be shared. One active alliance per team; staff can dissolve with a reason.
 

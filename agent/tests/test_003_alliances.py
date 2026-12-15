@@ -258,7 +258,7 @@ def test_003_fr16_allied_traction_reports_what_the_team_paid(c):
 
 
 def test_003_fr16_sharing_an_event_also_halves_it(c, settings):
-    c.app.state.clock = lambda: ba(18, "21:00")
+    c.app.state.clock = lambda: ba(19, "00:30")  # window 2: al-a already launched in window 1
     r = c.post("/launches", headers=auth(c, "ALA111"), json=shared("al-b", event=True))
     assert r.status_code == 201, r.text
     got = rows(
@@ -271,6 +271,7 @@ def test_003_fr16_sharing_an_event_also_halves_it(c, settings):
 
 
 def test_003_fr16_share_with_a_non_ally_is_409(c, settings):
+    c.app.state.clock = lambda: ba(19, "03:00")  # window 3: al-a hasn't launched in it
     r = c.post("/launches", headers=auth(c, "ALA111"), json=shared("al-c"))
     assert r.status_code == 409 and r.json()["detail"] == NOT_ALLY_ES
     r = c.post("/launches", headers=auth(c, "ALA111"), json=shared("al-a"))  # itself

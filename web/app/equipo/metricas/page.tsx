@@ -169,6 +169,32 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
           </Panel>
         </div>
       )}
+
+      {t.feedback && t.feedback.length > 0 && (
+        <div className="space-y-2">
+          <p className="font-medium">Qué dicen los compradores</p>
+          <p className="text-sm text-muted-foreground">
+            Opiniones de compradores y de gente que vio tu producto y no compró. Cada una sale de un motivo que calculó el motor.
+          </p>
+          <div className="grid gap-3 md:grid-cols-2">
+            {t.feedback.map((f, i) => {
+              const reason = t.reasons?.find((r) => r.code === f.code);
+              return (
+                <Panel key={`${f.persona_id ?? i}-${f.code}`} className="space-y-2">
+                  <p>&ldquo;{f.text_es}&rdquo;</p>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <Pill tone={f.kind === "buyer" ? "success" : undefined}>{f.kind === "buyer" ? "Compró" : "No compró"}</Pill>
+                    <span>
+                      {f.zone}, {f.age} años
+                    </span>
+                    {reason && <span className="basis-full">Motivo: {reason.label_es}</span>}
+                  </div>
+                </Panel>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

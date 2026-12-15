@@ -91,6 +91,16 @@ export type ChannelRow = {
 };
 export type Reason = { code: string; label_es: string; count: number };
 
+/** One short review or complaint after a launch (spec 002 FR-25). `code` is an engine reason code, or `bought` for a buyer. */
+export type FeedbackItem = {
+  code: string;
+  kind: "buyer" | "non_buyer";
+  persona_id?: string;
+  zone: string;
+  age: number;
+  text_es: string;
+};
+
 /** One influencer or event buy in a launch budget (spec 003 design §2.4). `shared_with`: ally team id (FR-16). */
 export type ChannelBuy = { id: string; shared_with?: string | null };
 
@@ -122,6 +132,8 @@ export type Traction = {
   /** Includes a "Boca a boca" row (spend 0) when there were referrals. */
   by_channel?: ChannelRow[];
   reasons?: Reason[];
+  /** 3 to 6 reviews and complaints; missing on launches from before FR-25. */
+  feedback?: FeedbackItem[];
   /** Referral round: `referred` personas reached by word of mouth, `buyers` of them bought. */
   referrals?: { buyers: number; referred: number };
   engine_version?: string;

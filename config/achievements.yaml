@@ -112,13 +112,6 @@ achievements:
     how_es: "Cargá el precio y el modelo de precio en el Lab."
     requires: []
     rule: {kind: form_fields, fields: [price_usd, pricing_model]}
-  - id: num-margin-visible
-    branch: numbers
-    title_es: "Margen a la vista"
-    description_es: "Conocen lo que les queda de cada venta."
-    how_es: "Cargá la comisión de tarjeta y el costo variable en el Lab."
-    requires: [num-price-set]
-    rule: {kind: form_fields, fields: [card_fee_pct, variable_cost_usd]}
   - id: num-data-decisions
     branch: numbers
     title_es: "Decisión con datos"

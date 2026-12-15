@@ -31,6 +31,7 @@ class Snapshot:
     launches: list[dict[str, Any]] = field(default_factory=list)  # {launch_no, traction}
     resolutions: dict[str, dict[str, Any]] = field(default_factory=dict)  # case_id → latest
     cash_usd: float = 0.0
+    card_fee_pct: float = 0.0  # market-wide default from config game.card_fee_pct
 
 
 @dataclass(frozen=True)
@@ -78,9 +79,9 @@ def _zone_gap(t: dict[str, Any], s: Snapshot, now: datetime) -> Values:
 
 
 def _fee_share(t: dict[str, Any], s: Snapshot, now: datetime) -> Values:
-    fee = s.form.get("card_fee_pct")
+    fee = s.card_fee_pct
     price = s.form.get("price_usd")
-    if fee is None or not price or float(fee) < float(t["min_pct"]):
+    if not price or float(fee) < float(t["min_pct"]):
         return None
     return {"fee_pct": fee, "price_usd": price, "fee_usd": round(price * fee / 100, 2)}
 

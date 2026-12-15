@@ -1,7 +1,12 @@
 "use client";
 
 import { Flag, Rocket, Trophy, Utensils } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { time } from "@/lib/format";
 import { clock, useNow } from "@/lib/team";
 import type { Schedule, ScheduleItem } from "@/lib/types";
@@ -109,10 +114,10 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
                   ? Utensils
                   : Flag;
           return (
-            <div
+            <PinDetail
               key={p.ids.join()}
-              title={p.desc}
-              className="absolute top-[31px] flex -translate-x-1/2 flex-col items-center"
+              desc={p.desc}
+              label={p.label}
               // Each pin is its own stacking context (translate), so the label's z-10 only works inside it:
               // shallower rows sit above deeper ones, so a deeper connector passes behind their labels
               style={{ left: `${p.at}%`, zIndex: 100 - p.row }}
@@ -154,7 +159,7 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
                 </span>
                 <span className="mt-0.5 max-w-28 text-sm">{p.label}</span>
               </span>
-            </div>
+            </PinDetail>
           );
         })}
 
@@ -166,6 +171,54 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The pin's details in a popover: tap or click toggles it (touch has no hover and ignores the
+ * native `title`), a mouse hovering opens it too. A merged pin shows each description in order.
+ */
+function PinDetail({
+  desc,
+  label,
+  style,
+  children,
+}: {
+  desc: string;
+  label: string;
+  style: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const wasMouse = useRef(false);
+  const mouse = (e: React.PointerEvent) =>
+    (wasMouse.current = e.pointerType === "mouse");
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${label}: detalle`}
+          className="absolute top-[31px] flex -translate-x-1/2 cursor-pointer flex-col items-center"
+          style={style}
+          onPointerDown={mouse}
+          // a mouse already opened it on hover, so its click must not close it again
+          onClick={(e) => wasMouse.current && e.preventDefault()}
+          onPointerEnter={(e) => mouse(e) && setOpen(true)}
+          onPointerLeave={(e) => mouse(e) && setOpen(false)}
+        >
+          {children}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="space-y-2"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
+        {desc.split("\n").map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -184,10 +237,11 @@ type Pin = {
  * One friendly, plain-language line per schedule item id (config/schedule.yaml) — what a
  * newcomer actually needs to know, not just the schedule's own title_es (which is written for
  * organizers skimming a run-of-show, not for a team meeting the dynamic for the first time).
- * Shown as a native tooltip on hover/tap-hold; ids not listed here fall back to title_es.
+ * Shown in a popover on hover or tap; ids not listed here fall back to title_es.
  */
 const DESCRIPTIONS: Record<string, string> = {
-  "cierre-l1": "Se cierra la ventana para lanzar por primera vez al mercado simulado.",
+  "cierre-l1":
+    "Se cierra la ventana para lanzar por primera vez al mercado simulado.",
   cp1: "Primer checkpoint: el jurado mira tu ICP y tu beachhead.",
   cena: "Pausa para comer y cruzarte con mentores, sin dejar de laburar si querés.",
   "fuck-up-night":
@@ -196,8 +250,10 @@ const DESCRIPTIONS: Record<string, string> = {
     "Desde acá podés pagar por un dato de mercado que el simulador no te da gratis. Es útil, pero no obligatorio.",
   "cierre-l2": "Se cierra la ventana para tu segundo lanzamiento.",
   cp2: "Segundo checkpoint: contás qué encuestaste y qué aprendiste.",
-  diario: "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió, hay que reaccionar.",
-  "cierre-l3": "Se cierra la ventana para tu tercer y último lanzamiento, y el Lab.",
+  diario:
+    "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió, hay que reaccionar.",
+  "cierre-l3":
+    "Se cierra la ventana para tu tercer y último lanzamiento, y el Lab.",
   cp3: "Último checkpoint, el más importante: ¿pivoteás o perseverás?",
   pitches: "Pitch final: 4 minutos + 3 de preguntas frente al jurado.",
   "slide-sorpresa":

@@ -273,13 +273,25 @@ function Tabs() {
   );
 }
 
+function Shell({ children }: { children: React.ReactNode }) {
+  // #77: the achievements tree fills the viewport under the header, with no page padding
+  const full = usePathname() === "/equipo/logros";
+  return (
+    <div className={cn("flex flex-col", full ? "h-dvh" : "min-h-dvh")}>
+      <EventBar />
+      {full ? (
+        <main className="relative min-h-0 w-full flex-1">{children}</main>
+      ) : (
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-6 lg:py-8">{children}</main>
+      )}
+    </div>
+  );
+}
+
 export default function TeamLayout({ children }: { children: React.ReactNode }) {
   return (
     <TeamProvider>
-      <div className="flex min-h-dvh flex-col">
-        <EventBar />
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-6 lg:py-8">{children}</main>
-      </div>
+      <Shell>{children}</Shell>
     </TeamProvider>
   );
 }

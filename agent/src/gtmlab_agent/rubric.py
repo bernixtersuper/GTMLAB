@@ -6,6 +6,7 @@ table; the latest row per (juror, team, criterion) counts. Aggregation is a pure
 
 import asyncio
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -88,6 +89,16 @@ async def load(path: Path) -> Rubric:
     return await asyncio.to_thread(load_rubric, path)
 
 
+def _natural(team_id: str, name: str) -> tuple[Any, ...]:
+    """Natural order: the first number found in the id (then the name) decides, so Equipo 4
+    comes before Equipo 10. Ids and names without a number sort after numbered ones, as text."""
+    for text in (team_id, name):
+        m = re.search(r"\d+", text or "")
+        if m:
+            return (0, int(m.group()), team_id)
+    return (1, 0, team_id)
+
+
 def aggregate(
     rubric: Rubric, teams: Iterable[tuple[str, str]], rows: Iterable[ScoreRow]
 ) -> dict[str, Any]:
@@ -125,7 +136,7 @@ def aggregate(
         for a, b in combinations(sorted(scored, key=lambda t: t["id"]), 2)
         if abs(a["total"] - b["total"]) <= rubric.tie_margin
     ]
-    out.sort(key=lambda t: (t["total"] is None, -(t["total"] or 0), t["id"]))
+    out.sort(key=lambda t: (t["total"] is None, -(t["total"] or 0), _natural(t["id"], t["name"])))
     return {"teams": out, "ties": ties}
 
 

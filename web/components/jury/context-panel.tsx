@@ -7,6 +7,7 @@ import { Failed } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dateTime, time } from "@/lib/format";
+import type { Case } from "@/lib/types";
 import {
   describeRow,
   openDeck,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/jury";
 import { cn } from "@/lib/utils";
 import { AchievementsView } from "./achievements";
+import { CaseRulings } from "./case-rulings";
 import { Markdown } from "./markdown";
 import { TeamPosts } from "./team-posts";
 
@@ -182,6 +184,12 @@ function TeamTab({
           </div>
         )}
       </section>
+
+      <CaseRulings
+        cases={company.data?.cases as Case[] | undefined}
+        loading={!company.data && !company.error}
+        onRuled={company.reload}
+      />
 
       <TeamPosts teamId={team.id} vertical={vertical} />
 

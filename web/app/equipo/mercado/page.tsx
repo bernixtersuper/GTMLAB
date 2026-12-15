@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Chips, Field, Load, NotYet, Panel, Pill, Section } from "@/components/kit";
+import { Interviews } from "@/components/interviews";
+import { Chips, Field, Load, Panel, Pill, Section } from "@/components/kit";
 import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -135,11 +136,8 @@ export default function Mercado() {
             <Section title="Plan de expansión" description="Elegí la próxima zona, decí por qué y qué cambia.">
               <Expansion form={f} onSaved={form.reload} />
             </Section>
-            <Section title="Entrevistas">
-              <NotYet title="Entrevistas a perfiles">
-                Vas a poder elegir un perfil de persona y hacerle preguntas sobre lo que hizo (no lo que haría). Mientras tanto,
-                probá con una encuesta al mercado.
-              </NotYet>
+            <Section title="Entrevistas a perfiles" description="Hablá con personas del mercado, una pregunta a la vez.">
+              <Interviews />
             </Section>
           </div>
         )}

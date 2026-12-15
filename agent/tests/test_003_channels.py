@@ -385,7 +385,7 @@ def test_003_fr17_get_channels_shape(client, cfg):
     inf = next(i for i in body["influencers"] if i["id"] == "inf-guita-clara")
     assert inf == {
         "id": "inf-guita-clara",
-        "name": "Nico Barrenechea · guita clara",
+        "name": "Nico Barrenechea, guita clara",
         "interest": "educacion_financiera",
         "interest_label_es": "Educación financiera",
         "followers": 42000,

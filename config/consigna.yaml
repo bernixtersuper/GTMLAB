@@ -5,15 +5,15 @@
 title_es: "Cómo se juega"
 items:
   - n: 1
-    text_md: "**Arrancás eligiendo una vertical** para tu startup, entre tres — eso define en qué mercado vas a competir. **Tu idea tiene que ser B2C**: le vendés a una persona, no a otra empresa. El simulador solo puede evaluar consumidores finales, así que una idea B2B no va a tener con qué medirse esta noche."
+    text_md: "**Arrancás eligiendo una vertical** para tu startup, entre tres. Eso define en qué mercado vas a competir. **Tu idea tiene que ser B2C**: le vendés a una persona, no a otra empresa. El simulador solo puede evaluar consumidores finales, así que una idea B2B no va a tener con qué medirse esta noche."
   - n: 2
     text_md: "**Armás tu idea** en el Lab: el problema, a quién le vendés, tu modelo de negocio (precio, canales) y tu estrategia de marketing. No hay partes bloqueadas: escribís tu startup como una página, en el orden que quieras."
   - n: 3
     text_md: "**Lanzás al mercado simulado**, hasta 3 veces durante la noche, cada uno con su propio horario de cierre. El simulador te devuelve tracción real: quién te compró, a qué costo, y por qué. Entre lanzamientos podés encuestar al mercado."
   - n: 4
-    text_md: "**Entre lanzamientos te van a llegar casos**: problemas reales de startup, armados a partir de tus propios números (no genéricos) — un costo de tarjeta que te come el margen, una zona donde no vendés y no sabés por qué, una regla provincial que no habías previsto. Los resolvés con tu equipo, documentando qué evidencia usaste, qué opciones consideraste y qué decidiste — y eso puede cambiar tu producto para el próximo lanzamiento."
+    text_md: "**Entre lanzamientos te van a llegar casos**: problemas reales de startup, armados a partir de tus propios números (no genéricos): un costo de tarjeta que te come el margen, una zona donde no vendés y no sabés por qué, una regla provincial que no habías previsto. Los resolvés con tu equipo, documentando qué evidencia usaste, qué opciones consideraste y qué decidiste. Eso puede cambiar tu producto para el próximo lanzamiento."
   - n: 5
-    text_md: "**Podés pivotear hasta el último lanzamiento.** Nadie te va a decir si pivotear \"es lo correcto\" durante la noche — el jurado va a mirar después si la decisión tuvo fundamento."
+    text_md: "**Podés pivotear hasta el último lanzamiento.** Nadie te va a decir si pivotear \"es lo correcto\" durante la noche. El jurado va a mirar después si la decisión tuvo fundamento."
   - n: 6
     text_md: "**No hay una competencia por levantar plata real.** El jurado son inversores de verdad, pero acá no les vendés una ronda: les mostrás cómo pensaste tu negocio."
   - n: 7
@@ -21,4 +21,4 @@ items:
   - n: 8
     text_md: "**Cierra con un pitch** de 4 min + 3 min de preguntas ante el jurado, que ya vio tu recorrido completo en la plataforma antes de escucharte."
   - n: 9
-    text_md: "**Builders off the record** va a estar grabando tu proyecto durante la noche para sus redes — y van a premiar aparte al mejor video, sin que eso toque tu puntaje del jurado."
+    text_md: "**Builders off the record** va a estar grabando tu proyecto durante la noche para sus redes y van a premiar aparte al mejor video, sin que eso toque tu puntaje del jurado."

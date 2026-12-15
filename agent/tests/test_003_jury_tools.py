@@ -368,7 +368,7 @@ def test_003_fr13_brief_rejects_an_unknown_launch_key(make):
 
 def test_003_br03_jury_qa_prompt_has_the_no_score_rule():
     version, text = prompts.load("jury_qa")
-    assert version == "jury-qa-v3"
+    assert version == "jury-qa-v4"
     for tool in ("get_rubric_evidence", "get_surveys", "get_posts", "get_traction"):
         assert tool in text
     assert "Nunca des un puntaje, una nota ni un ranking" in text
@@ -379,6 +379,6 @@ def test_003_br03_jury_qa_prompt_has_the_no_score_rule():
 
 def test_003_br03_brief_prompt_cites_launches_and_surveys_without_scoring():
     version, text = prompts.load("brief")
-    assert version == "brief-v2"
+    assert version == "brief-v3"
     assert "[l:" in text and "[s:" in text
     assert "Nunca des un puntaje, una nota ni un ranking" in text

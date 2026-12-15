@@ -103,7 +103,7 @@ def run_ideas(ideas_path: Path, config: Path) -> list[Row]:
 
 
 def _money(v: float | None) -> str:
-    return "—" if v is None else f"{v:,.2f}"
+    return "s/d" if v is None else f"{v:,.2f}"
 
 
 def table(rows: list[Row]) -> str:
@@ -133,12 +133,12 @@ def check(rows: list[Row], starting_cash: float) -> list[str]:
     for r in rows:
         t = r.traction
         if r.tier == "mid" and not lo <= t["conversion"] <= hi:
-            errors.append(f"{r.id}: conversión {t['conversion']}% fuera de {lo}–{hi}%")
+            errors.append(f"{r.id}: conversión {t['conversion']}% fuera de {lo} a {hi}%")
         if r.tier in ("good", "mid"):
             if r.cac is None:
                 errors.append(f"{r.id}: '{r.tier}' sin compradores")
             elif not clo <= r.cac <= chi:
-                errors.append(f"{r.id}: CAC USD {r.cac} fuera de USD {clo}–{chi}")
+                errors.append(f"{r.id}: CAC USD {r.cac} fuera de USD {clo} a {chi}")
             if r.spend * LAUNCHES > starting_cash:
                 errors.append(
                     f"{r.id}: {LAUNCHES} lanzamientos de USD {r.spend:,.0f} no entran en la caja"
@@ -168,13 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     }
     print(
         "\nConversión mediana por tier: "
-        + " · ".join(f"{t} {v[len(v) // 2]:.2f}%" for t, v in by_tier.items() if v)
+        + ", ".join(f"{t} {v[len(v) // 2]:.2f}%" for t, v in by_tier.items() if v)
     )
     errors = check(rows, cash)
     if errors:
         print("\nCalibración FALLÓ:", file=sys.stderr)
         for e in errors:
-            print(f"  · {e}", file=sys.stderr)
+            print(f"  - {e}", file=sys.stderr)
         return 1
     print("\nCalibración OK (NFR-04).")
     return 0

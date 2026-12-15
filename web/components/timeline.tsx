@@ -108,6 +108,7 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
           return (
             <div
               key={p.ids.join()}
+              title={p.desc}
               className="absolute top-[31px] flex -translate-x-1/2 flex-col items-center"
               style={{ left: `${p.at}%` }}
             >
@@ -169,8 +170,38 @@ type Pin = {
   row: number;
   kind: ScheduleItem["kind"];
   label: string;
+  desc: string;
   ids: string[];
 };
+
+/**
+ * One friendly, plain-language line per schedule item id (config/schedule.yaml) — what a
+ * newcomer actually needs to know, not just the schedule's own title_es (which is written for
+ * organizers skimming a run-of-show, not for a team meeting the dynamic for the first time).
+ * Shown as a native tooltip on hover/tap-hold; ids not listed here fall back to title_es.
+ */
+const DESCRIPTIONS: Record<string, string> = {
+  "cierre-l1": "Se cierra la ventana para lanzar por primera vez al mercado simulado.",
+  cp1: "Primer checkpoint: el jurado mira tu ICP y tu beachhead.",
+  cena: "Pausa para comer y cruzarte con mentores — sin dejar de laburar si querés.",
+  "fuck-up-night":
+    "Te sentás con los organizadores y contás, en 2 minutos, qué te salió mal hasta ahora. Sin vueltas.",
+  consultor:
+    "Desde acá podés pagar por un dato de mercado que el simulador no te da gratis — útil, no obligatorio.",
+  "cierre-l2": "Se cierra la ventana para tu segundo lanzamiento.",
+  cp2: "Segundo checkpoint: contás qué encuestaste y qué aprendiste.",
+  diario: "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió — hay que reaccionar.",
+  "cierre-l3": "Se cierra la ventana para tu tercer y último lanzamiento, y el Lab.",
+  cp3: "Último checkpoint, el más importante: ¿pivoteás o perseverás?",
+  pitches: "Pitch final: 4 minutos + 3 de preguntas frente al jurado.",
+  "slide-sorpresa":
+    "Antes de subir a pitchear te puede tocar una slide armada con tus propias decisiones de la noche — la tenés que meter en el pitch, en vivo.",
+  premiacion: "El jurado delibera y se anuncia el equipo ganador.",
+};
+
+function describe(i: ScheduleItem): string {
+  return DESCRIPTIONS[i.id] ?? i.title_es;
+}
 
 /**
  * Minimum distance between two pins sharing a row, in % of the strip's width. A label is
@@ -243,6 +274,10 @@ function layout(items: ScheduleItem[]) {
         i.kind === "launch_close"
           ? `${short(i)} · ${same.label}`
           : `${same.label} · ${short(i)}`;
+      same.desc =
+        i.kind === "launch_close"
+          ? `${describe(i)}\n${same.desc}`
+          : `${same.desc}\n${describe(i)}`;
       if (i.kind === "launch_close") same.kind = "launch_close";
     } else
       pins.push({
@@ -251,6 +286,7 @@ function layout(items: ScheduleItem[]) {
         row: 0,
         kind: i.kind,
         label: short(i),
+        desc: describe(i),
         ids: [i.id],
       });
   }

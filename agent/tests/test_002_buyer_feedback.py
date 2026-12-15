@@ -29,7 +29,7 @@ def run():
     aff = parse_affinity_config(yaml.safe_load(MARKET.read_text(encoding="utf-8")))
     chan = ch.load(MARKET, market)
 
-    def _run(price=8.0, budget=None, **kw):
+    def _run(price=8.0, budget=None, pricing_model="suscripción mensual", **kw):
         cf = ClassifiedForm(
             vertical="a",
             interests=frozenset({"idiomas"}),
@@ -39,7 +39,7 @@ def run():
             innovation="high",
             market="b2c",
             price_usd=price,
-            pricing_model="suscripción mensual",
+            pricing_model=pricing_model,
             zones=frozenset({"CABA", "GBA Norte", "GBA Sur", "GBA Oeste"}),
             input_hash="canvas-1",
         )
@@ -130,3 +130,23 @@ def test_002_fr25_wording_is_cached_by_input_hash_and_keeps_codes():
 def test_002_fr25_wording_falls_back_to_templates_on_failure_or_bad_output():
     for w in (_Worder(fail=True), _Worder(texts=["x", "y"]), _Worder(texts=["a", "b", "c — d"])):
         assert asyncio.run(fw.reword(ITEMS, backend="bedrock", worder=w, cache={})) == ITEMS
+
+
+def test_002_fr25_price_is_worded_from_the_pricing_model():
+    assert fb.price_phrase(12, "por clase") == "USD 12 por clase"
+    assert fb.price_phrase(12, "Suscripción mensual") == "USD 12 por mes"
+    assert fb.price_phrase(12, "venta") == "USD 12 por compra"
+    assert fb.price_phrase(12, "") == "USD 12"
+    assert fb.price_phrase(12, "a convenir con cada cliente") == "USD 12"
+
+
+def test_002_fr25_non_monthly_model_never_says_per_month(run):
+    items = run(price=12.0, pricing_model="clase")["feedback"]
+    assert json.dumps(items) == json.dumps(run(price=12.0, pricing_model="clase")["feedback"])
+    texts = " ".join(i["text_es"] for i in items)
+    assert "al mes" not in texts and "por mes" not in texts
+    free = run(price=12.0, pricing_model="a convenir")["feedback"]
+    assert all("por mes" not in i["text_es"] and "al mes" not in i["text_es"] for i in free)
+    assert any("USD 12 por clase" in i["text_es"] for i in items) or not any(
+        "USD" in i["text_es"] for i in items
+    )

@@ -339,6 +339,7 @@ def run_launch(
         team_id=team_id,
         launch_no=launch_no,
         price_usd=price,
+        pricing_model=cf.pricing_model,
         personas=by_id,
         buyers=buyer_ids,
         complaints=complaints,

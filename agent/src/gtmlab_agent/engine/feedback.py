@@ -9,6 +9,8 @@ come from `hash01`, so the same launch always gives the same feedback. An option
 lives outside the engine (`feedback_wording.py`) and never changes the code of an item.
 """
 
+import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -21,17 +23,18 @@ MIN_ITEMS = 3
 MAX_ITEMS = 6
 MAX_BUYERS = 2  # in the first round; the rest of the slots go to complaints
 
-# {zone} {age} {price} {budget}: persona and canvas numbers. Several variants per code.
+# {zone} {age} {price} {budget}: persona and canvas numbers. {price} is the whole phrase, e.g.
+# "USD 12 por clase" (see `price_phrase`). Several variants per code.
 TEMPLATES: dict[str, tuple[str, ...]] = {
     BOUGHT: (
-        "Lo necesitaba. Soy de {zone}, tengo {age} años y por USD {price} al mes lo recomiendo.",
+        "Lo necesitaba. Soy de {zone}, tengo {age} años y por {price} lo recomiendo.",
         "Me lo mostraron y lo compré enseguida. Hace justo lo que busco.",
         "Para mí vale lo que cuesta. Ya se lo pasé a un par de conocidos de {zone}.",
     ),
     "price_vs_income": (
-        "USD {price} al mes me pesa. Con lo que me queda por mes, tengo que pensarlo.",
-        "Está lindo, pero a USD {price} no me cierra. Si bajan el precio, lo compro.",
-        "Soy de {zone} y a fin de mes no llego a pagar USD {price} por esto.",
+        "{price} me pesa. Con lo que me queda por mes, tengo que pensarlo.",
+        "Está lindo, pero a {price} no me cierra. Si bajan el precio, lo compro.",
+        "Soy de {zone} y a fin de mes no llego a pagar {price} por esto.",
     ),
     "low_affinity": (
         "No entiendo para qué me serviría. No es algo que yo busque.",
@@ -69,13 +72,39 @@ def _price(price_usd: float) -> str:
     )
 
 
-def render(code: str, persona: Persona, price_usd: float, variant: int) -> str:
+_UNITS = (  # (keywords found in the normalized pricing model, unit phrase)
+    (("mes", "mensual", "suscripcion"), "por mes"),
+    (("clase",), "por clase"),
+    (("semana", "semanal"), "por semana"),
+    (("anual", "ano", "anio"), "por año"),
+    (("venta", "compra", "unico", "unica"), "por compra"),
+)
+
+
+def price_phrase(price_usd: float, pricing_model: str = "") -> str:
+    """ "USD 12 por clase" from the team's pricing model; plain "USD 12" when it is empty or not
+    one we recognize (free text), so the copy never claims a period the team didn't pick."""
+    text = "".join(
+        c
+        for c in unicodedata.normalize("NFD", pricing_model.lower())
+        if not unicodedata.combining(c)
+    )
+    words = set(re.findall(r"[a-z]+", text))
+    for keys, unit in _UNITS:
+        if words.intersection(keys):
+            return f"USD {_price(price_usd)} {unit}"
+    return f"USD {_price(price_usd)}"
+
+
+def render(
+    code: str, persona: Persona, price_usd: float, variant: int, pricing_model: str = ""
+) -> str:
     """The template text for one reason code and persona. `variant` picks among the templates."""
     options = TEMPLATES[code]
     return options[variant % len(options)].format(
         zone=persona.zone,
         age=persona.age,
-        price=_price(price_usd),
+        price=price_phrase(price_usd, pricing_model),
         budget=_price(persona.budget_usd),
     )
 
@@ -89,6 +118,7 @@ def build_feedback(
     team_id: str,
     launch_no: int,
     price_usd: float,
+    pricing_model: str = "",
     personas: Mapping[str, Persona],
     buyers: Sequence[str],
     complaints: Mapping[str, str],
@@ -140,7 +170,7 @@ def build_feedback(
                 "persona_id": pid,
                 "zone": p.zone,
                 "age": p.age,
-                "text_es": render(code, p, price_usd, variant),
+                "text_es": render(code, p, price_usd, variant, pricing_model),
             }
         )
     return out

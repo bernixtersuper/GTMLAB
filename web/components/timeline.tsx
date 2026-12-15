@@ -111,7 +111,9 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
             <div
               key={p.ids.join()}
               className="absolute top-[31px] flex -translate-x-1/2 flex-col items-center"
-              style={{ left: `${p.at}%` }}
+              // Each pin is its own stacking context (translate), so the label's z-10 only works inside it:
+              // shallower rows sit above deeper ones, so a deeper connector passes behind their labels
+              style={{ left: `${p.at}%`, zIndex: 100 - p.row }}
             >
               <span
                 className={cn(

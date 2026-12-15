@@ -9,7 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
+  DialogConfirmFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -143,7 +143,7 @@ function EventRow({ event: e, canWrite, onWithdraw }: { event: MarketEvent; canW
         <div className="min-w-0">
           <p className={cn("font-medium", withdrawn && "text-muted-foreground line-through")}>{e.headline_es}</p>
           <p className="text-sm text-faint">
-            #{e.id} · {dateTime(e.published_at)} · {e.published_by}
+            #{e.id}, {dateTime(e.published_at)}, {e.published_by}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -287,14 +287,14 @@ function PublishForm({ teamCount, onDone }: { teamCount: number; onDone: () => v
           </DialogHeader>
           <CasePreview title={title} factor={factor} body={body} />
           {error && <p className="text-sm text-danger">{error}</p>}
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
-              Cancelar
-            </Button>
-            <Button onClick={publish} disabled={!can}>
-              {busy ? "Publicando…" : "Publicar"}
-            </Button>
-          </DialogFooter>
+          <DialogConfirmFooter
+            cancelLabel="Cancelar"
+            onCancel={() => setConfirm(false)}
+            onConfirm={publish}
+            cancelDisabled={busy}
+            confirmDisabled={!can}
+            confirmLabel={busy ? "Publicando…" : "Publicar"}
+          />
         </DialogContent>
       </Dialog>
     </Panel>
@@ -355,14 +355,14 @@ function WithdrawDialog({
           </DialogDescription>
         </DialogHeader>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Cancelar
-          </Button>
-          <Button variant="destructive" onClick={withdraw} disabled={busy}>
-            {busy ? "Retirando…" : "Retirar"}
-          </Button>
-        </DialogFooter>
+        <DialogConfirmFooter
+          cancelLabel="Cancelar"
+          onCancel={onClose}
+          onConfirm={withdraw}
+          cancelDisabled={busy}
+          confirmDisabled={busy}
+          confirmLabel={busy ? "Retirando…" : "Retirar"}
+        />
       </DialogContent>
     </Dialog>
   );

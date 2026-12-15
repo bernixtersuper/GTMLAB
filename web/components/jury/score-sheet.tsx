@@ -324,7 +324,7 @@ export function ScoreSheet({
       {canScore && (
         <section className="rounded-xl border bg-surface px-3.5 py-3" aria-label="Tu total">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="eyebrow">Tu total</p>
+            <p className="text-sm font-medium text-muted-foreground">Tu total</p>
             <p className="text-sm text-muted-foreground">
               {count} de {rubric.criteria.length} criterios
             </p>

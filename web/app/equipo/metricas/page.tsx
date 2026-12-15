@@ -106,7 +106,7 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
           <>
             <Stat
               label="CAC"
-              value={cacDefined(t) ? usd(t.cac, true) : "—"}
+              value={cacDefined(t) ? usd(t.cac, true) : "-"}
               hint={cacDefined(t) ? <Delta now={t.cac} before={p && cacDefined(p) ? p.cac : undefined} invert /> : "Nadie compró"}
             />
             <Stat
@@ -189,11 +189,11 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="CAC" value={defined ? usd(t.cac, true) : "—"} hint={defined ? "Gasto ÷ compradores" : "Nadie compró"} />
+        <Stat label="CAC" value={defined ? usd(t.cac, true) : "-"} hint={defined ? "Gasto ÷ compradores" : "Nadie compró"} />
         <Stat label="LTV" value={usd(t.ltv_usd)} hint="Precio × 12 meses" />
         <Stat
           label="LTV / CAC"
-          value={ratio ? `${num(ratio)}×` : "—"}
+          value={ratio ? `${num(ratio)}×` : "-"}
           tone={ratio == null ? undefined : ratio >= 3 ? "success" : ratio >= 1 ? "warning" : "danger"}
           hint={ratio == null ? undefined : ratio >= 3 ? "Sano" : ratio >= 1 ? "Justo" : "Perdés plata"}
         />

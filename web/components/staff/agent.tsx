@@ -9,7 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
+  DialogConfirmFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -108,14 +108,13 @@ export function AgentPanel() {
                 : "El jurado vuelve a poder hacer preguntas y generar resúmenes."}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setConfirm(false)}>
-              Cancelar
-            </Button>
-            <Button variant={r.data?.enabled ? "destructive" : "default"} onClick={toggle} disabled={busy}>
-              {busy ? "Guardando…" : r.data?.enabled ? "Pausar" : "Prender"}
-            </Button>
-          </DialogFooter>
+          <DialogConfirmFooter
+            cancelLabel="Cancelar"
+            onCancel={() => setConfirm(false)}
+            onConfirm={toggle}
+            confirmDisabled={busy}
+            confirmLabel={busy ? "Guardando…" : r.data?.enabled ? "Pausar" : "Prender"}
+          />
         </DialogContent>
       </Dialog>
     </div>

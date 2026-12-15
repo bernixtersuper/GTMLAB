@@ -207,7 +207,7 @@ export function FieldDiff({ before, after }: { before: FormFields; after: FormFi
   const keys = ALL_FIELDS.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   if (!keys.length) return <p className="text-muted-foreground">Sin cambios de campos.</p>;
   const show = (v: unknown) =>
-    v == null || v === "" ? "—" : Array.isArray(v) ? v.join(", ") || "—" : String(v);
+    v == null || v === "" ? "-" : Array.isArray(v) ? v.join(", ") || "-" : String(v);
   return (
     <dl className="space-y-2">
       {keys.map((k) => (

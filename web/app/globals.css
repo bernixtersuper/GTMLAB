@@ -139,14 +139,6 @@
   letter-spacing: -0.01em;
 }
 
-/* Small caps label used across the HUD */
-@utility eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
 
 @keyframes fill-in {
   from { transform: scaleX(0); }
@@ -224,12 +216,6 @@
   opacity: 0;
   background: color-mix(in srgb, var(--vc) 28%, transparent);
 }
-.vcard-icon {
-  color: var(--vc);
-  background: color-mix(in srgb, var(--vc) 10%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--vc) 30%, var(--border));
-  transition: box-shadow 200ms ease-out;
-}
 .vcard:not(:disabled):hover,
 .vcard:not(:disabled):focus-visible {
   --lift: -6px;
@@ -239,10 +225,6 @@
 .vcard:not(:disabled):hover :is(.vcard-shine, .vcard-edge),
 .vcard:not(:disabled):focus-visible :is(.vcard-shine, .vcard-edge) {
   opacity: 1;
-}
-.vcard:not(:disabled):hover .vcard-icon,
-.vcard:not(:disabled):focus-visible .vcard-icon {
-  box-shadow: 0 0 24px -4px color-mix(in srgb, var(--vc) 70%, transparent);
 }
 .vcard:not(:disabled):hover .vcard-cta,
 .vcard:not(:disabled):focus-visible .vcard-cta {

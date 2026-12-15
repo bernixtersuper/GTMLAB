@@ -72,7 +72,7 @@ function CheckpointCard({ cp, launches, reload }: { cp: Checkpoint; launches: La
         <Pill tone={TONE[cp.status] ?? "neutral"}>{cp.status[0].toUpperCase() + cp.status.slice(1)}</Pill>
         {cp.late && <Pill tone="warning">Tarde</Pill>}
         <span className="num text-sm text-muted-foreground">
-          {cp.status === "pendiente" ? `${timeLeft(cp.minutes_left)} · ` : ""}vence {dateTime(cp.due_at)}
+          {cp.status === "pendiente" ? `${timeLeft(cp.minutes_left)}, ` : ""}vence {dateTime(cp.due_at)}
         </span>
       </div>
       <p className="mt-2 font-heading text-lg">{cp.title}</p>

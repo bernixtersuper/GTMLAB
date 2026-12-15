@@ -72,7 +72,7 @@ function Bars({ title, rows, label = (id) => id }: { title: string; rows: Survey
   const shown = rows.filter((r) => r.n > 0);
   return (
     <div className="space-y-2">
-      <p className="eyebrow">{title}</p>
+      <p className="text-sm font-medium text-muted-foreground">{title}</p>
       {shown.length === 0 && <p className="text-sm text-muted-foreground">Nadie de la muestra.</p>}
       {shown.map((r) => {
         const p = pctOf(r.yes, r.n);
@@ -81,7 +81,7 @@ function Bars({ title, rows, label = (id) => id }: { title: string; rows: Survey
             <div className="flex justify-between gap-3 text-sm">
               <span className="truncate">{label(r.id)}</span>
               <span className="num shrink-0 text-muted-foreground">
-                {r.yes}/{r.n} · <span className="text-foreground">{num(p)}%</span>
+                {r.yes}/{r.n}, <span className="text-foreground">{num(p)}%</span>
               </span>
             </div>
             <div className="mt-1 h-1.5 rounded-full bg-muted">
@@ -374,7 +374,7 @@ export default function Encuestas() {
                     <p className="truncate">{s.wording}</p>
                     <p className="text-sm text-muted-foreground">
                       {KIND_LABEL[s.question_kind] ?? s.question_kind}
-                      {targetLabel(s) ? ` · ${targetLabel(s)}` : ""} · {windowLabel(s.launch_window)} · {dateTime(s.created_at)}
+                      {targetLabel(s) ? `, ${targetLabel(s)}` : ""}, {windowLabel(s.launch_window)}, {dateTime(s.created_at)}
                     </p>
                   </div>
                   <p className={cn("num shrink-0 font-medium", s.gap && "text-warning")}>{s.gap ? "Sin dato" : `${num(s.share * 100)}%`}</p>

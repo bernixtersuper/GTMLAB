@@ -18,7 +18,7 @@ function ago(iso: string | null, now: number): string {
 }
 
 function Checkpoints({ cps }: { cps: NonNullable<StaffTeam["checkpoints"]> }) {
-  if (!cps.length) return <span className="text-faint">—</span>;
+  if (!cps.length) return <span className="text-faint">-</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {cps.map((c) => (
@@ -114,9 +114,9 @@ export function TeamsTable({
                     )}
                   </span>
                 </TableCell>
-                <TableCell className="num text-right">{t.unlocked_count ?? "—"}</TableCell>
-                <TableCell>{branchTitle(branches, t.specialization) ?? <span className="text-faint">—</span>}</TableCell>
-                {has("open_cases") && <TableCell className="num text-right">{t.open_cases ?? "—"}</TableCell>}
+                <TableCell className="num text-right">{t.unlocked_count ?? "-"}</TableCell>
+                <TableCell>{branchTitle(branches, t.specialization) ?? <span className="text-faint">-</span>}</TableCell>
+                {has("open_cases") && <TableCell className="num text-right">{t.open_cases ?? "-"}</TableCell>}
                 {has("checkpoints") && (
                   <TableCell>
                     <Checkpoints cps={t.checkpoints ?? []} />

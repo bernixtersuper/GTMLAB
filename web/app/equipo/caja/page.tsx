@@ -27,7 +27,7 @@ export default function Caja() {
               <Stat label="Ingresos" value={usd(revenue)} tone={revenue > 0 ? "success" : undefined} />
               <Stat
                 label="Runway"
-                value={runway == null ? "—" : `${num(runway)} lanz.`}
+                value={runway == null ? "-" : `${num(runway)} lanz.`}
                 tone={runway == null ? undefined : runway < 1.5 ? "danger" : runway < 2.5 ? "warning" : undefined}
                 hint={
                   c.avg_launch_spend_usd
@@ -55,7 +55,7 @@ export default function Caja() {
                       <div className="flex justify-between gap-3">
                         <span>{CASH_ES[k] ?? k}</span>
                         <span className="num">
-                          {usd(v)} <span className="text-muted-foreground">· {num((v / spent) * 100)}%</span>
+                          {usd(v)} <span className="text-muted-foreground">({num((v / spent) * 100)}%)</span>
                         </span>
                       </div>
                       <div className="mt-1 h-2 rounded-full bg-muted">
@@ -74,7 +74,7 @@ export default function Caja() {
                     <div className="min-w-0 flex-1">
                       <p>{e.reason}</p>
                       <p className="text-sm text-muted-foreground">
-                        {CASH_ES[e.category] ?? e.category} · {dateTime(e.at)}
+                        {CASH_ES[e.category] ?? e.category}, {dateTime(e.at)}
                       </p>
                     </div>
                     <div className="text-right">

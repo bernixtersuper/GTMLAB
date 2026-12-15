@@ -120,7 +120,7 @@ export default function Producto() {
       {(f) => (
         <div className="space-y-10">
           <Section
-            title={f.version ? `Tu producto hoy · versión ${f.version}` : "Armá tu producto"}
+            title={f.version ? `Tu producto hoy, versión ${f.version}` : "Armá tu producto"}
             description={
               f.version
                 ? "Esto es lo que el mercado ve en el próximo lanzamiento. Cada cambio guarda una versión nueva."

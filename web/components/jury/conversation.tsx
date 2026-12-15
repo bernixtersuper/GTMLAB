@@ -151,7 +151,7 @@ function Composer({
         className="block max-h-[220px] min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-base outline-none placeholder:text-muted-foreground"
       />
       <div className="flex items-center justify-between gap-2 px-3 pb-2.5">
-        <span className="hidden text-sm text-faint sm:block">Enter para enviar · Shift + Enter para otra línea</span>
+        <span className="hidden text-sm text-faint sm:block">Enter para enviar, Shift + Enter para otra línea</span>
         <span className="sm:hidden" />
         {streaming ? (
           <Button type="button" size="icon-sm" onClick={onStop} aria-label="Detener la respuesta" className="rounded-full">
@@ -238,8 +238,7 @@ export function Conversation({
           </div>
         ) : empty ? (
           <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-4 py-10">
-            <p className="eyebrow">Conversación con el agente</p>
-            <h1 className="mt-2 text-3xl sm:text-4xl">{team.name}</h1>
+            <h1 className="text-3xl sm:text-4xl">{team.name}</h1>
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
               {vertical && <VerticalChip vertical={vertical} />}
               {specialization && <span className="text-sm">Especialización: {specialization}</span>}

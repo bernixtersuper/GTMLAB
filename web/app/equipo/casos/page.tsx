@@ -43,11 +43,11 @@ function Avatar({ c, size = "md" }: { c: Case; size?: "md" | "lg" }) {
 
 function Countdown({ c }: { c: Case }) {
   const now = useNow();
-  if (c.status === "resolved") return <span className={cn("eyebrow", c.resolution?.late ? "text-warning" : "text-success")}>{c.resolution?.late ? "Resuelto tarde" : "Resuelto"}</span>;
-  if (!c.due_at) return <span className="eyebrow">Sin plazo</span>;
-  if (!now) return <span className="num text-sm text-muted-foreground">--:--</span>;
+  if (c.status === "resolved") return <span className={cn("text-sm font-medium", c.resolution?.late ? "text-warning" : "text-success")}>{c.resolution?.late ? "Resuelto tarde" : "Resuelto"}</span>;
+  if (!c.due_at) return <span className="text-sm font-medium text-muted-foreground">Sin plazo</span>;
+  if (!now) return <span className="num text-sm text-muted-foreground">-:-</span>;
   const ms = Date.parse(c.due_at) - now.getTime();
-  if (ms <= 0) return <span className={cn("eyebrow", c.required ? "text-danger" : "")}>{c.required ? "Atrasado" : "Vencido"}</span>;
+  if (ms <= 0) return <span className={cn("text-sm font-medium", c.required ? "text-danger" : "text-muted-foreground")}>{c.required ? "Atrasado" : "Vencido"}</span>;
   return <span className={cn("num text-sm font-semibold", ms < 15 * 60_000 ? "text-primary" : "text-foreground")}>{clock(ms)}</span>;
 }
 
@@ -78,8 +78,8 @@ function IncidentList({ cases, selected, onOpen }: { cases: Case[]; selected: st
               </span>
               <span className="mt-0.5 block leading-snug font-medium">{c.title}</span>
               <span className="mt-1 flex gap-2">
-                {c.required && c.status === "open" && <span className="eyebrow text-primary">Obligatorio</span>}
-                {c.live && <span className="eyebrow text-warning">En vivo</span>}
+                {c.required && c.status === "open" && <span className="text-sm font-medium text-primary">Obligatorio</span>}
+                {c.live && <span className="text-sm font-medium text-warning">En vivo</span>}
               </span>
             </span>
           </button>
@@ -314,24 +314,24 @@ function Resolve({ c, onDone }: { c: Case; onDone: () => void }) {
           <p className="text-muted-foreground">Revisá qué cambia antes de confirmar. Después no se puede editar, solo reemplazar con otra decisión.</p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl border bg-background p-4">
-              <p className="eyebrow">Decisión</p>
-              <p className="mt-1 font-medium">{chosen != null ? options[chosen].label : "—"}</p>
+              <p className="text-sm font-medium text-muted-foreground">Decisión</p>
+              <p className="mt-1 font-medium">{chosen != null ? options[chosen].label : "-"}</p>
             </div>
             <div className="rounded-xl border bg-background p-4">
-              <p className="eyebrow">Producto</p>
+              <p className="text-sm font-medium text-muted-foreground">Producto</p>
               <p className="num mt-1 text-xl font-semibold">
                 {Object.keys(changes).length ? `v${form.data?.version} → v${(form.data?.version ?? 0) + 1}` : `sigue en v${form.data?.version ?? 0}`}
               </p>
             </div>
             <div className="rounded-xl border bg-background p-4">
-              <p className="eyebrow">Caja</p>
+              <p className="text-sm font-medium text-muted-foreground">Caja</p>
               <p className={cn("num mt-1 text-xl font-semibold", charge > 0 && "text-warning")}>{charge > 0 ? `− ${usd(charge)}` : "sin cambios"}</p>
               {charge > 0 && cash.data && <p className="num text-sm text-muted-foreground">queda {usd(cash.data.balance_usd - charge)}</p>}
             </div>
           </div>
           {Object.keys(changes).length > 0 && (
             <div className="rounded-xl border bg-background p-4">
-              <p className="eyebrow mb-3">Qué cambia en el producto</p>
+              <p className="mb-3 text-sm font-medium text-muted-foreground">Qué cambia en el producto</p>
               <FieldDiff before={base} after={after} />
             </div>
           )}
@@ -363,7 +363,7 @@ function Resolved({ c }: { c: Case }) {
   const r = c.resolution!;
   return (
     <div className="space-y-4 rounded-2xl border bg-surface p-5 sm:p-6">
-      <p className="eyebrow">Resuelto el {dateTime(r.created_at)}{r.late && " · fuera de plazo"}</p>
+      <p className="text-sm font-medium text-muted-foreground">Resuelto el {dateTime(r.created_at)}{r.late && ", fuera de plazo"}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {r.options.map((o) => (
           <div key={o.label} className={cn("rounded-xl border p-4", o.label === r.chosen ? "border-primary bg-primary-soft" : "bg-background opacity-60")}>
@@ -375,11 +375,11 @@ function Resolved({ c }: { c: Case }) {
         ))}
       </div>
       <div>
-        <p className="eyebrow">Diagnóstico</p>
+        <p className="text-sm font-medium text-muted-foreground">Diagnóstico</p>
         <p className="mt-1">{r.diagnosis}</p>
       </div>
       <div>
-        <p className="eyebrow">Por qué</p>
+        <p className="text-sm font-medium text-muted-foreground">Por qué</p>
         <p className="mt-1">{r.rationale}</p>
       </div>
       {r.form_version && <p className="num text-sm text-primary">Generó el producto v{r.form_version}</p>}
@@ -398,14 +398,14 @@ function Incident({ c, onBack, onDone }: { c: Case; onBack: () => void; onDone: 
         <Avatar c={c} size="lg" />
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{s.name_es}</span> · {s.role_es}
+            <span className="font-medium text-foreground">{s.name_es}</span>, {s.role_es}
           </p>
           <h2 className="mt-1">{c.title}</h2>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="eyebrow">{CATEGORY_ES[c.category] ?? c.category}</span>
-            <span className="eyebrow">{c.required ? "Obligatorio" : "Opcional"}</span>
+            <span className="text-sm font-medium text-muted-foreground">{CATEGORY_ES[c.category] ?? c.category}</span>
+            <span className="text-sm font-medium text-muted-foreground">{c.required ? "Obligatorio" : "Opcional"}</span>
             <span className="flex items-center gap-1.5">
-              <span className="eyebrow">Plazo</span> <Countdown c={c} />
+              <span className="text-sm text-muted-foreground">Plazo</span> <Countdown c={c} />
             </span>
           </div>
         </div>
@@ -447,9 +447,9 @@ function Board() {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <aside className={cn("space-y-3", sel && picked !== null && "hidden lg:block")}>
         <div className="flex items-baseline justify-between">
-          <p className="eyebrow">Incidentes</p>
+          <p className="text-sm font-medium text-muted-foreground">Incidentes</p>
           <p className="num text-sm text-muted-foreground">
-            {open.length} abiertos · {cases.length - open.length} cerrados
+            {open.length} abiertos, {cases.length - open.length} cerrados
           </p>
         </div>
         <IncidentList cases={cases} selected={sel?.id ?? null} onOpen={choose} />

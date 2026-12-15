@@ -69,7 +69,7 @@ export function Timeline({ schedule }: { schedule: Schedule }) {
             return (
               <div
                 key={s.item.id}
-                title={`${s.item.title_es} · ${time(s.item.starts_at)}`}
+                title={`${s.item.title_es}, ${time(s.item.starts_at)}`}
                 className={cn(
                   "absolute inset-y-0 border-r-2 border-background first:rounded-l-full",
                   // the night is the one place the brand colour carries meaning: time gone and now
@@ -189,19 +189,19 @@ type Pin = {
 const DESCRIPTIONS: Record<string, string> = {
   "cierre-l1": "Se cierra la ventana para lanzar por primera vez al mercado simulado.",
   cp1: "Primer checkpoint: el jurado mira tu ICP y tu beachhead.",
-  cena: "Pausa para comer y cruzarte con mentores — sin dejar de laburar si querés.",
+  cena: "Pausa para comer y cruzarte con mentores, sin dejar de laburar si querés.",
   "fuck-up-night":
     "Te sentás con los organizadores y contás, en 2 minutos, qué te salió mal hasta ahora. Sin vueltas.",
   consultor:
-    "Desde acá podés pagar por un dato de mercado que el simulador no te da gratis — útil, no obligatorio.",
+    "Desde acá podés pagar por un dato de mercado que el simulador no te da gratis. Es útil, pero no obligatorio.",
   "cierre-l2": "Se cierra la ventana para tu segundo lanzamiento.",
   cp2: "Segundo checkpoint: contás qué encuestaste y qué aprendiste.",
-  diario: "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió — hay que reaccionar.",
+  diario: "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió, hay que reaccionar.",
   "cierre-l3": "Se cierra la ventana para tu tercer y último lanzamiento, y el Lab.",
   cp3: "Último checkpoint, el más importante: ¿pivoteás o perseverás?",
   pitches: "Pitch final: 4 minutos + 3 de preguntas frente al jurado.",
   "slide-sorpresa":
-    "Antes de subir a pitchear te puede tocar una slide armada con tus propias decisiones de la noche — la tenés que meter en el pitch, en vivo.",
+    "Antes de subir a pitchear te puede tocar una slide armada con tus propias decisiones de la noche. La tenés que meter en el pitch, en vivo.",
   premiacion: "El jurado delibera y se anuncia el equipo ganador.",
 };
 
@@ -281,8 +281,8 @@ function layout(items: ScheduleItem[]) {
       same.ids.push(i.id);
       same.label =
         i.kind === "launch_close"
-          ? `${short(i)} · ${same.label}`
-          : `${same.label} · ${short(i)}`;
+          ? `${short(i)}, ${same.label}`
+          : `${same.label}, ${short(i)}`;
       same.desc =
         i.kind === "launch_close"
           ? `${describe(i)}\n${same.desc}`

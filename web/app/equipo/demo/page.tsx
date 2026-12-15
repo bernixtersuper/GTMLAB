@@ -134,24 +134,24 @@ function FromData({ form, launches }: { form: FormState | null; launches: Launch
         <dl className="grid gap-3 sm:grid-cols-2">
           <div>
             <dt className="text-sm text-muted-foreground">Cliente ideal</dt>
-            <dd>{f.icp ?? "—"}</dd>
+            <dd>{f.icp ?? "-"}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Propuesta de valor</dt>
-            <dd>{f.value_prop ?? "—"}</dd>
+            <dd>{f.value_prop ?? "-"}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Precio</dt>
             <dd className="num">
               {usd(f.price_usd, true)}
-              {f.pricing_model && <span className="text-muted-foreground"> · {f.pricing_model}</span>}
+              {f.pricing_model && <span className="text-muted-foreground">, {f.pricing_model}</span>}
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted-foreground">Zonas y canales</dt>
             <dd>
-              {(f.zones ?? []).join(", ") || "—"}
-              <span className="text-muted-foreground"> · {(f.channels ?? []).join(", ") || "—"}</span>
+              {(f.zones ?? []).join(", ") || "-"}
+              <span className="text-muted-foreground">, {(f.channels ?? []).join(", ") || "-"}</span>
             </dd>
           </div>
         </dl>
@@ -161,7 +161,7 @@ function FromData({ form, launches }: { form: FormState | null; launches: Launch
           <Stat label={`Compradores (lanz. ${last.launch_no})`} value={num(last.traction.buyers)} />
           <Stat label="Conversión" value={pct(last.traction.conversion)} />
           <Stat label="CAC" value={usd(last.traction.cac)} />
-          <Stat label="PMF" value={last.traction.pmf_pct != null ? pct(last.traction.pmf_pct) : "—"} hint="Muy decepcionados sin el producto" />
+          <Stat label="PMF" value={last.traction.pmf_pct != null ? pct(last.traction.pmf_pct) : "-"} hint="Muy decepcionados sin el producto" />
         </div>
       )}
     </div>
@@ -177,8 +177,7 @@ export default function Demo() {
       {(w) => (
         <div className="space-y-10">
           <div>
-            <p className="text-sm font-medium tracking-wide text-primary uppercase">Tu startup</p>
-            <h1 className="mt-1">{w.fields.name || form.data?.fields.name || "Sin nombre"}</h1>
+            <h1>{w.fields.name || form.data?.fields.name || "Sin nombre"}</h1>
             {w.fields.tagline && <p className="mt-2 text-lg text-muted-foreground">{w.fields.tagline}</p>}
             {w.fields.landing_url && (
               <a href={w.fields.landing_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline">

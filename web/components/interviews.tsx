@@ -32,10 +32,10 @@ function describe(p: InterviewProfile, o: InterviewOptions): string {
   if (p.icp) return "Tu ICP";
   const bits: string[] = [];
   if (p.zones.length) bits.push(p.zones.join(", "));
-  if (p.age_min != null || p.age_max != null) bits.push(`${p.age_min ?? "0"}–${p.age_max ?? "+"} años`);
+  if (p.age_min != null || p.age_max != null) bits.push(`${p.age_min ?? "0"} a ${p.age_max ?? "+"} años`);
   if (p.nse.length) bits.push(p.nse.map((n) => NSE_ES[n] ?? n).join(", "));
   if (p.interests.length) bits.push(p.interests.map((i) => o.interests.find((x) => x.id === i)?.label_es ?? i).join(", "));
-  return bits.length ? bits.join(" · ") : "Todo el mercado";
+  return bits.length ? bits.join(", ") : "Todo el mercado";
 }
 
 function Cap({ o }: { o: InterviewOptions }) {
@@ -147,7 +147,7 @@ function Picker({ o, onDone }: { o: InterviewOptions; onDone: (i: Interview) => 
         </div>
         {icp ? (
           <p className="text-sm text-muted-foreground">
-            {describe(o.icp, o)}: {o.icp.zones.join(", ") || "todas las zonas"}, {o.icp.age_min}–{o.icp.age_max} años
+            {describe(o.icp, o)}: {o.icp.zones.join(", ") || "todas las zonas"}, {o.icp.age_min} a {o.icp.age_max} años
             {o.icp.interests.length ? `, con interés en ${o.icp.interests.map((i) => o.interests.find((x) => x.id === i)?.label_es ?? i).join(", ")}` : ""}.
             Sale de tu canvas. Entrevistás a {o.profile_size} personas de ese perfil.
           </p>
@@ -244,7 +244,7 @@ function Result({ i, o }: { i: Interview; o: InterviewOptions }) {
         {i.answers.map((a) => (
           <li key={a.persona_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
             <span className="min-w-0 truncate">
-              {a.age} años · {a.zone} · {NSE_ES[a.nse] ?? a.nse}
+              {a.age} años, {a.zone}, {NSE_ES[a.nse] ?? a.nse}
             </span>
             <span className={cn("shrink-0 font-medium", a.yes ? "text-success" : "text-muted-foreground")}>{a.yes ? "Sí" : "No"}</span>
           </li>

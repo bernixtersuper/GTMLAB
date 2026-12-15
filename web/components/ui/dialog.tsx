@@ -39,7 +39,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10",
+        "fixed inset-0 isolate z-50 bg-black/60 backdrop-blur-sm",
         className
       )}
       {...props}
@@ -122,6 +122,49 @@ function DialogFooter({
   )
 }
 
+/**
+ * Footer of every confirmation dialog: red cancel on the left, green confirm on the right.
+ * Both are plain buttons, so focus order, Enter/Space and Escape (Radix) behave as before.
+ */
+function DialogConfirmFooter({
+  cancelLabel = "Volver",
+  confirmLabel = "Confirmar",
+  onCancel,
+  onConfirm,
+  cancelDisabled,
+  confirmDisabled,
+  confirmAutoFocus,
+  confirmIcon,
+  className,
+}: {
+  cancelLabel?: string
+  confirmLabel: React.ReactNode
+  onCancel: () => void
+  onConfirm: () => void
+  cancelDisabled?: boolean
+  confirmDisabled?: boolean
+  confirmAutoFocus?: boolean
+  confirmIcon?: React.ReactNode
+  className?: string
+}) {
+  return (
+    <DialogFooter className={className}>
+      <Button variant="cancel" onClick={onCancel} disabled={cancelDisabled}>
+        {cancelLabel}
+      </Button>
+      <Button
+        variant="confirm"
+        onClick={onConfirm}
+        disabled={confirmDisabled}
+        autoFocus={confirmAutoFocus}
+      >
+        {confirmIcon}
+        {confirmLabel}
+      </Button>
+    </DialogFooter>
+  )
+}
+
 function DialogTitle({
   className,
   ...props
@@ -157,6 +200,7 @@ function DialogDescription({
 export {
   Dialog,
   DialogClose,
+  DialogConfirmFooter,
   DialogContent,
   DialogDescription,
   DialogFooter,

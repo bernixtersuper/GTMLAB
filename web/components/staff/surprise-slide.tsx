@@ -166,20 +166,20 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
   return (
     <div className="space-y-4 leading-relaxed">
       <section>
-        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-          Decisión · {KIND[d.kind] ?? d.kind} · {dateTime(d.at)}
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          Decisión, {KIND[d.kind] ?? d.kind}, {dateTime(d.at)}
         </h2>
         <p className="mt-1 text-lg">{d.summary}</p>
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Por qué la tomaron</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">Por qué la tomaron</h2>
         <p className="mt-1 whitespace-pre-line">{d.rationale}</p>
       </section>
 
       {d.alternatives.length > 0 && (
         <section>
-          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Alternativas que miraron</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground">Alternativas que miraron</h2>
           <ul className="mt-1 list-disc pl-5">
             {d.alternatives.map((a, i) => (
               <li key={i}>{a}</li>
@@ -189,7 +189,7 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
       )}
 
       <section>
-        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Evidencia citada</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">Evidencia citada</h2>
         {s.evidence.length ? (
           <ul className="mt-1 list-disc pl-5">
             {s.evidence.map((e, i) => (
@@ -204,7 +204,7 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
       </section>
 
       <section>
-        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Antes y después</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">Antes y después</h2>
         <div className="overflow-x-auto">
         <table className="mt-1 w-full border-collapse">
           <thead>

@@ -110,7 +110,7 @@ export function AchievementsOverviewView({ data, onOpen }: { data: AchievementsO
                     );
                   })}
                   <TableCell className="num text-right font-semibold">{t.unlocked_count}</TableCell>
-                  <TableCell className="pr-4">{branchTitle(data.branches, t.specialization) ?? <span className="text-faint">—</span>}</TableCell>
+                  <TableCell className="pr-4">{branchTitle(data.branches, t.specialization) ?? <span className="text-faint">-</span>}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

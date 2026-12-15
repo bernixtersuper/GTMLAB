@@ -156,15 +156,14 @@ export function MessagesPanel({ teams, isOrganizer }: { teams: { id: string; nam
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   {m.level === "urgent" && <Pill tone="warning">Urgente</Pill>}
                   {m.withdrawn_at && <Pill>Retirado</Pill>}
-                  <span>{ROLE_ES[m.from_role] ?? m.from_role}{m.sent_by ? ` · ${m.sent_by}` : ""}</span>
-                  <span>·</span>
+                  <span>{ROLE_ES[m.from_role] ?? m.from_role}{m.sent_by ? `, ${m.sent_by}` : ""}</span>
                   <span className="num">{dateTime(m.created_at)}</span>
                 </div>
                 <p className="mt-1">{m.body}</p>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                   <span>
                     {m.targets ? `Para: ${m.targets.map((t) => names[t] ?? t).join(", ")}` : "Para todos"}
-                    {m.link && ` · ${MESSAGE_LINKS.find((l) => l.value === m.link)?.label ?? m.link}`}
+                    {m.link && `, ${MESSAGE_LINKS.find((l) => l.value === m.link)?.label ?? m.link}`}
                   </span>
                   {isOrganizer && !m.withdrawn_at && (
                     <Button variant="ghost" size="xs" onClick={() => withdraw(m.id)}>

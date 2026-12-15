@@ -77,8 +77,14 @@ def _untrusted(text: str) -> str:
 
 
 async def assess_submission(
-    pool: Pool, gateway: Gateway, submission_id: str, *, log_as: LLMRole | None = None
+    pool: Pool,
+    gateway: Gateway,
+    submission_id: str,
+    *,
+    log_as: LLMRole | None = None,
+    raise_errors: bool = False,
 ) -> dict[str, Any] | None:
+    """`raise_errors` lets the eval runner fail a case with the model error instead of None."""
     async with scoped_tx(pool, SYSTEM_CTX) as conn:
         row = await (
             await conn.execute(
@@ -115,8 +121,12 @@ async def assess_submission(
                 log_as=log_as,
             )
         except AgentDisabled:
+            if raise_errors:
+                raise
             return None
         except Exception:  # Bedrock down, throttled, etc.: the juror just gets no suggestion
+            if raise_errors:
+                raise
             log.exception("assessor call failed for submission %s", submission_id)
             return None
         try:

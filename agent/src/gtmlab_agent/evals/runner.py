@@ -125,7 +125,7 @@ async def _assessor_case(
         checkpoint_id=case.get("checkpoint", "cp1"), deliverables=case["deliverables"]
     )
     sub = await insert_submission(pool, EVAL_TEAM, draft, now=EVAL_NOW, source="manual_form")
-    return await assess_submission(pool, gateway, str(sub["id"]), log_as="eval")
+    return await assess_submission(pool, gateway, str(sub["id"]), log_as="eval", raise_errors=True)
 
 
 async def _classifier_case(
@@ -173,8 +173,14 @@ async def run_suite(
         t0 = time.monotonic()
         output: Any
         if case.get("target") == "assessor":
-            output = await _assessor_case(pool, gateway, case)
-            fails = graders.assessor_expect(output, case.get("expect", {}))
+            try:
+                output = await _assessor_case(pool, gateway, case)
+            except Exception as e:  # model error, refusal, kill switch: the case fails
+                err = f"{type(e).__name__}: {e}"
+                fails = [err]
+                output = {"error": err}
+            else:
+                fails = graders.assessor_expect(output, case.get("expect", {}))
         elif case.get("target") == "classifier":
             assert classifier_cfg is not None
             runs, error = await _classifier_case(gateway, classifier_cfg, case)

@@ -164,3 +164,24 @@ async def test_voseo_model_error_fails_cases_and_still_writes_result(enabled, tm
     saved = json.loads(write_result(result, tmp_path).read_text(encoding="utf-8"))
     assert saved["pass_rate"] == 0.0 and "usd" in saved and saved["passed_gate"] is False
     assert saved["cases"][0]["output"]["error"].startswith("RuntimeError")
+
+
+async def test_assessor_model_error_fails_cases_and_still_writes_result(enabled, tmp_path):
+    class Boom:
+        async def create(self, **kw):
+            raise RuntimeError("403 model not available for this account")
+
+    gw = Gateway(enabled, Boom(), spend_cap_usd=Decimal(1000))
+    deliverables = {
+        "icp": "Gimnasios de barrio",
+        "beachhead": "Palermo",
+        "riskiest_hypothesis": "USD 8",
+    }
+    case = {"target": "assessor", "deliverables": deliverables}
+    cases = [{"id": "a", **case}, {"id": "b", **case}]
+    result = await run_suite(enabled, gw, "assessor", write_cases(tmp_path, cases), Decimal(1))
+    assert [c["pass"] for c in result.cases] == [False, False]
+    assert all("403 model not available" in c["fails"][0] for c in result.cases)
+    saved = json.loads(write_result(result, tmp_path).read_text(encoding="utf-8"))
+    assert saved["pass_rate"] == 0.0 and "usd" in saved and saved["passed_gate"] is False
+    assert saved["cases"][0]["output"]["error"].startswith("RuntimeError")

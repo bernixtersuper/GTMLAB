@@ -351,7 +351,7 @@ a:focus-visible .route-now {
 /*
  * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
  * body, >= 4.6:1 muted on every route accent). Hover (owner pick D): a 12%-darker dot texture fades
- * in over the background in 220 ms; muted text darkens so it stays >= 4.5:1 even over a dot. Pressing
+ * in (200 ms) in a feathered circle around the pointer; muted text darkens so it stays >= 4.5:1 even over a dot. Pressing
  * dips the card and a ripple spreads from the press point. Side quests use .vcard (above).
  */
 .hero-card {
@@ -382,13 +382,30 @@ a:focus-visible .route-now {
   pointer-events: none;
   border-radius: inherit;
 }
+/* Hub mission cards: flat (not composited) at rest; the tilt transform exists only while hovered */
+.vcard-flat:not(:hover):not(:focus-visible) {
+  transform: none;
+}
+@media (hover: none) {
+  .vcard-flat {
+    transform: none !important;
+  }
+}
 /* Owner pick "D": a fine texture in a darker shade of the step colour fades in on hover */
 .hero-texture {
   opacity: 0;
   /* Dots read calmer than stripes at 1440 (both tried) */
   background-image: radial-gradient(color-mix(in srgb, #0a0a0a 12%, var(--vc)) 1.4px, transparent 1.8px);
   background-size: 12px 12px;
-  transition: opacity 220ms ease-out;
+  /* Feedback #10: only a feathered circle around the pointer (--x/--y, set on pointermove) */
+  -webkit-mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  transition: opacity 200ms ease-out;
+}
+/* Keyboard focus has no pointer: a small patch by the arrow instead */
+.hero-card:focus-visible:not(:hover) .hero-texture {
+  -webkit-mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
 }
 .hero-card:hover .hero-texture,
 .hero-card:focus-visible .hero-texture {
@@ -418,7 +435,9 @@ a:focus-visible .route-now {
   animation: hero-ripple 280ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-texture,
+  .hero-texture {
+    display: none;
+  }
   .hero-card .hero-muted {
     transition: none;
   }

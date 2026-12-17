@@ -64,9 +64,9 @@ const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
 
 /**
  * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
- * text (AA on every accent). On hover a fine texture in a darker shade of the same colour fades in
- * (owner pick "D", feedback #8) and the arrow nudges; on press the card dips and a ripple spreads from
- * the press point (< 300 ms). Reduced motion shows the texture without the fade and skips the motion.
+ * text (AA on every accent). On hover a fine dot texture in a darker shade of the same colour shows only
+ * in a soft circle around the pointer (owner feedback #8 pick D, #10), and the arrow nudges; on press the
+ * card dips and a ripple spreads from the press point (< 300 ms). Reduced motion: arrow nudge only.
  */
 function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
@@ -84,6 +84,7 @@ function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undef
     <Link
       ref={ref}
       href={meta.href}
+      onPointerMove={(e) => ref.current && trackPointer(ref.current, e)}
       onPointerDown={press}
       onAnimationEnd={(e) => e.animationName === "hero-ripple" && ref.current?.removeAttribute("data-pressed")}
       style={{ "--vc": accent } as React.CSSProperties}
@@ -234,8 +235,15 @@ export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; 
   return <Hero meta={meta} step={cur} extra={extra} />;
 }
 
-/** One side quest: the vertical-card treatment (tilt and pointer glow), no icon, no arrow (owner feedback #5). */
-function QuestCard({ quest, i }: { quest: (typeof SIDE_QUESTS)[number]; i: number }) {
+/*
+ * One side quest: the vertical-card treatment (tilt and pointer glow), no icon, no arrow (owner feedback #5).
+ *
+ * Reload darkening (owner follow-up to #8): no staggered entry animation and no 3D transform at rest.
+ * Each card used to be its own composited layer (perspective transform + rounded overflow clip +
+ * masked children) that also ran an opacity entry animation; a card caught mid-fade or in a stale
+ * layer on first paint looked darker than its neighbours. Flat at rest, 3D only while hovered.
+ */
+function QuestCard({ quest }: { quest: (typeof SIDE_QUESTS)[number] }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const accent = SIDE_ACCENT[quest.id] ?? "var(--foreground)";
   return (
@@ -246,8 +254,8 @@ function QuestCard({ quest, i }: { quest: (typeof SIDE_QUESTS)[number]; i: numbe
       onPointerDown={(e) => ref.current && trackPointer(ref.current, e, MAX_TILT_DEG)}
       onPointerLeave={() => ref.current && resetPointer(ref.current)}
       onBlur={() => ref.current && resetPointer(ref.current)}
-      style={{ "--vc": accent, animationDelay: `${i * 70}ms` } as React.CSSProperties}
-      className="vcard animate-unlock flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-6 sm:w-auto"
+      style={{ "--vc": accent } as React.CSSProperties}
+      className="vcard vcard-flat flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-6 sm:w-auto"
     >
       <span className="vcard-rest" aria-hidden />
       <span className="vcard-shine" aria-hidden />
@@ -264,8 +272,8 @@ export function SideQuests() {
   // (cursor already there) or after a tap (sticky hover) read as some cards rendering darker.
   return (
     <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-      {SIDE_QUESTS.map((q, i) => (
-        <QuestCard key={q.id} quest={q} i={i} />
+      {SIDE_QUESTS.map((q) => (
+        <QuestCard key={q.id} quest={q} />
       ))}
     </div>
   );

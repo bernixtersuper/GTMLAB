@@ -131,7 +131,8 @@ Profile interviews (FR-13), influencers (FR-14) and buyer feedback (FR-25) need 
 | FR-11, FR-17 | §1 engine boundary, §2 `launch` |
 | FR-15, FR-16, NFR-01, NFR-02 | §5 |
 | FR-18, FR-22, FR-23, FR-28 | §2, §4 |
-| FR-09, FR-10, FR-13, FR-14, FR-20, FR-25, FR-27 | §7 (later) |
+| FR-14 | §10 |
+| FR-09, FR-10, FR-13, FR-20, FR-25, FR-27 | §7 (later) |
 | FR-15 (rev 2), NFR-01 (rev 2) | §9.5 |
 | FR-29, BR-13 | §9.3 |
 | FR-30, FR-31, BR-12, NFR-07 | §9.1 |
@@ -194,6 +195,22 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 - HTTP: schedule save → checkpoint deadline and open case deadline move, a resolved case doesn't (`test_002_fr30_*`). Messages: broadcast vs targeted visibility, withdrawal, 403 for team send (`test_002_fr32_*`).
 - Pure: schedule validation, plus "current stage and next deadline at time t" (`test_002_fr31_*`).
 
-## 10. Changelog
+## 10. Influencer approach (FR-14, BR-05, BR-06, NFR-03)
+
+Built after the 2026-12-15 sync. The influencer roster and price formula already exist (003 design §2.4); this adds the approach and reply.
+
+- **Config** (`influencer_approach` in `config/market.yaml`): per approach (`collab`, `discount_code`, `paid_post`, `ambassador`) a `price_factor`, `accept_at`, `counter_at` (null = never counters); fit weights; closed pitch categories with Spanish keywords and a fit `bonus`. Nothing is hard-coded.
+- **Price (BR-06):** `price = round(followers / 1000 × cost_per_k_usd × price_factor, 2)`. A counter offers `paid_post` at its own factor. No other price is ever offered.
+- **Pitch** (optional, ≤ 500 chars) is classified by keywords into one closed category (`audience`, `value`, `authentic`, `pushy`, `none`). No LLM classifies it; the text itself never reaches the reply logic.
+- **Fit** = `w_interest × (influencer interest in the team's classified interests) + w_zone × (share of the influencer's zones the team sells in) + pitch bonus`, from the team's current classified canvas (keyword path, the same one the interviews use). The reply is `accept` when fit ≥ `accept_at`, `counter` when fit ≥ `counter_at`, otherwise `decline`. Same canvas, approach and pitch category give the same reply (NFR-03).
+- **Wording** (Haiku role `influencer`, off on the fake backend unless `GTMLAB_INFLUENCER_LLM` is set) rewords a deterministic Spanish template. The model gets the decision and price as facts; its text is used only when it passes checks (non-empty, ≤ 400 chars, contains the exact price and no other amount). Anything else falls back to the template.
+- **Data:** `influencer_approach` (append-only, RLS like `interview`): team, influencer, approach, pitch category, input key, fit, decision, offered approach, price, wording, `after_launch` (launches done when asked). Repeating the same input returns the stored row.
+- **Deal to channel:** the latest `accept` (or `counter`, once the team accepts it with `POST /influencers/approaches/{id}/accept`) for an influencer becomes a deal. In the next launch that includes this influencer, the engine charges the deal price through the existing per-channel `cost_factors`. A deal is used up by the first launch that includes the influencer after it was made. Cash is charged at launch (BR-10), never at the reply.
+- **HTTP:** `GET /influencers/approaches/options`, `GET /influencers/approaches`, `POST /influencers/approaches`, `POST /influencers/approaches/{id}/accept`, `GET /influencers/deals`.
+- **Web:** inside Mercado › Canales (roster) and Lanzar. The `/equipo` hub lists it as a side quest (#103).
+- **Tests:** `test_002_fr14_*`.
+
+## 11. Changelog
 
 - 2026-12-15: status synced with `main`. §7 "out of this pass" is partly done: interviews (FR-13, PR #48) and the jury and organizer screens (FR-20, FR-21) exist. Still not built: advisory assessment and juror ruling of case resolutions (FR-09, FR-10, `case_ruling` has no code), influencer approach (FR-14), buyer feedback texts (FR-25), the decision tree view (FR-16) and the `resolve_case` agent tool (dropped with the coach, 004 FR-10). The coach router in the §1 diagram no longer exists. See the 002 requirements changelog for the full list.
+- 2026-12-17: added §10 influencer approach (FR-14, #91).

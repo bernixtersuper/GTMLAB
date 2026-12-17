@@ -38,7 +38,7 @@ Request shape per role (`llm/gateway.py`, `llm/bedrock.py`):
 
 - Smart roles: `output_config.effort = high`. `assessor` and `brief` also send `thinking: {"type": "adaptive"}` with `max_tokens` 8000 (thinking tokens count). `jury_qa` keeps thinking off because it runs a tool loop and thinking blocks would travel through the stored message history.
 - Fast roles: `effort = medium`.
-- `classifier` and `survey_options`: `temperature = 0`, no thinking. Temperature is only valid while thinking is off, so the adapter drops it if both are requested, and drops it on models that fix sampling (5.5, Opus 4.7+). Haiku 4.5, Sonnet 4.6 and Opus 4.6 take it.
+- `classifier` and `survey_options`: no thinking. The role still asks for `temperature = 0`, but Bedrock answers 400 "temperature: Extra inputs are not permitted" on Haiku 4.5, Sonnet 4.6 and Opus 4.6 (probed 2026-12-17), so the adapter never sends it. Stability in production comes from the input-hash cache.
 - Haiku 4.5 still gets no `effort`; adaptive thinking is sent only to Sonnet 4.6 and Opus 4.6.
 
 Expected cost: Opus 4.6 is 1.7 times Sonnet 4.6 per token. The earlier eval run on Haiku + Sonnet cost about USD 0.11, so a full rerun stays well under USD 5. Event spend is estimated at USD 30–60 against the USD 150 kill switch (ADR-0007).

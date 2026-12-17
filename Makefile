@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify rollback
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -25,6 +25,11 @@ market:        ## generate the synthetic market (spec 003 §2.1) and print its d
 
 calibrate:     ## run the known ideas through the engine and rank them (spec 003 NFR-04); no DB, not in `make test`
 	cd agent && uv run python scripts/calibrate.py
+
+# Scripted dry run of the event night (issue #68): own database gtmlab_dryrun, API on :8199, fake LLM,
+# fake event clock. Writes agent/dry-run-report.md. make dry-run ARGS="--keep --seed 7"
+dry-run: db    ## offline: 10 teams play one compressed night through the HTTP API; exits 1 on any failed check
+	cd agent && uv run python scripts/dry_run.py $(ARGS)
 
 # On-demand LLM evals (CONTRIBUTING §6). BACKEND=bedrock spends real money: quote the cost first.
 # make eval SUITE=voseo BUDGET_USD=0.10 [BACKEND=fake]

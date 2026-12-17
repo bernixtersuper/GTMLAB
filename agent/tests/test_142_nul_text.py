@@ -1,6 +1,9 @@
 """Issue #142: a NUL (or other text Postgres cannot store) in a request answers 422 with a
 Spanish message, never 500. One boundary check (`textguard`) plus a `psycopg.DataError` net."""
 
+import json
+import logging
+
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
@@ -95,3 +98,42 @@ def test_142_contains_unstorable():
     assert contains_unstorable({"a": [{"b": "x\x00"}]})
     assert contains_unstorable(["\udc00"])
     assert not contains_unstorable({"a": [1, None, True, "ñ🙂"]})
+
+
+def _escaped(body: object) -> bytes:
+    """The body as JSON text with every NUL spelled as the escape \\u0000 (what a client sends)."""
+    raw = json.dumps(body)
+    assert "\\u0000" in raw or "%00" in raw or raw == "{}"  # path case has no body
+    return raw.encode()
+
+
+@pytest.mark.parametrize(
+    "content_type", ["application/json", None, "application/json; charset=utf-8"]
+)
+@pytest.mark.parametrize(("method", "path", "code", "body"), CASES[:17])
+def test_142_escaped_nul_on_every_endpoint_logs_no_error(
+    c, caplog, method, path, code, body, content_type
+):
+    headers = dict(auth(c, code))
+    if content_type:
+        headers["content-type"] = content_type
+    with caplog.at_level(logging.DEBUG):
+        r = c.request(method, path, headers=headers, content=_escaped(body))
+    assert r.status_code == 422, r.text
+    assert r.json() == {"detail": UNSTORABLE_ES}
+    assert not [x for x in caplog.records if x.levelno >= logging.ERROR]
+
+
+def test_142_data_error_net_logs_one_warning_and_no_traceback(c, caplog):
+    async def boom(request: Request) -> None:
+        async with request.app.state.pool.connection() as conn:
+            await conn.execute('select (\'{"a":"\\u0000"}\')::jsonb')
+
+    c.app.add_api_route("/__boom2", boom, methods=["GET"])
+    with caplog.at_level(logging.DEBUG):
+        r = c.get("/__boom2")
+    assert r.status_code == 422
+    assert not [x for x in caplog.records if x.levelno >= logging.ERROR]
+    warnings = [x for x in caplog.records if x.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert warnings[0].exc_info is None

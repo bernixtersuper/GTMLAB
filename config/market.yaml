@@ -133,7 +133,7 @@ affinity:
   age: {inside: 5, per_year_outside: 2, max_penalty: 25}  # soft penalty by distance to the range
   # [price / effective budget, points]; linear in between, flat after the last point.
   # Effective budget = budget_usd × market-event factors (§2.6). Price 0 is never penalised.
-  price_curve: [[0, 5], [0.10, 5], [0.30, -5], [0.60, -20], [1.00, -35]]
+  price_curve: [[0, 5], [0.10, 5], [0.30, -8], [0.60, -25], [1.00, -45]]
   # innovation level -> adopter -> points (Rogers): new things win early adopters, lose laggards.
   innovation:
     high: {innovator: 8, early_adopter: 6, early_majority: 0, late_majority: -8, laggard: -15}
@@ -159,7 +159,7 @@ channel_buys:
     people_per_persona: 40
     ad_frequency: 2.5           # impressions per reached person (Meta campaigns: ~2–3)
     influencer_click_rate: 0.06  # of an influencer's reach (already engaged followers), who click
-    event_engage_rate: 0.15     # of an event's reach, who stop at the stand and try it
+    event_engage_rate: 0.10     # of an event's reach, who stop at the stand and try it
     interest_click_weight: 3    # someone with the product's interest is 3× as likely to click
 
   # Ads: clicks_real = budget / cpc_usd; impressions = clicks_real / ctr (reported);

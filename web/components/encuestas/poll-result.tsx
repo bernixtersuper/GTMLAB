@@ -65,7 +65,7 @@ function Matrix({
 }) {
   const shown = rows.filter((r) => r.n > 0);
   return (
-    <div className="overflow-x-auto rounded-xl border">
+    <div className="scroll-hint overflow-x-auto rounded-xl border">
       <table className="w-full min-w-[34rem] border-collapse text-sm">
         <thead>
           <tr className="border-b bg-surface-2 text-left">

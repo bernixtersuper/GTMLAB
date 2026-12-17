@@ -671,3 +671,66 @@ html.hud-cursor-on a {
 .hud-ghost {
   animation: hud-ghost 450ms ease-out forwards;
 }
+
+/*
+ * Small screens (#161). Everything below sits under max-width 1023px, so desktop (>= 1024px) is
+ * untouched. Touch targets are at least 44 x 44 px (WCAG 2.5.5); inline text links are exempt
+ * because min-height does not apply to non-replaced inline boxes. Checkboxes, radios and switches
+ * keep their drawn size: their label is the tap target.
+ */
+@media (max-width: 1023px) {
+  a[href],
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  summary,
+  select,
+  textarea,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]) {
+    min-height: 44px;
+  }
+  button:not([role="checkbox"], [role="switch"], [role="radio"], [role="combobox"]),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"] {
+    min-width: 44px;
+  }
+  /* Taps don't wait for a double-tap-zoom check, and a tap doesn't flash the grey iOS highlight */
+  a, button, [role="button"], [role="tab"], summary, label, select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* A rubber-band pull on a sheet or dialog doesn't scroll the page behind it */
+  [role="dialog"] {
+    overscroll-behavior: contain;
+  }
+  /* Notches and the home bar: pages that pin things to the edge add the inset to their own padding */
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-x {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  /*
+   * Horizontal scrollers show a soft edge on the side that has more (the "local" covers hide it at
+   * the ends), so a clipped table reads as scrollable. Colour comes from --hint-bg.
+   */
+  [data-slot="table-container"],
+  .scroll-hint {
+    --hint-bg: var(--surface);
+    background-image:
+      linear-gradient(to right, var(--hint-bg), var(--hint-bg)),
+      linear-gradient(to left, var(--hint-bg), var(--hint-bg)),
+      linear-gradient(to right, rgb(255 255 255 / 0.14), transparent),
+      linear-gradient(to left, rgb(255 255 255 / 0.14), transparent);
+    background-position: left center, right center, left center, right center;
+    background-repeat: no-repeat;
+    background-size: 20px 100%, 20px 100%, 14px 100%, 14px 100%;
+    background-attachment: local, local, scroll, scroll;
+  }
+}

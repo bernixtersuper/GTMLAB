@@ -17,7 +17,7 @@ function ByZone({ launches }: { launches: Launch[] }) {
   const zones = [...new Set(launches.flatMap((l) => l.traction.by_zone?.map((z) => z.zone) ?? []))];
   if (!zones.length) return <p className="text-muted-foreground">Todavía no hay resultados por zona. Aparecen después de tu primer lanzamiento.</p>;
   return (
-    <Panel className="overflow-x-auto p-0">
+    <Panel className="scroll-hint overflow-x-auto p-0">
       <Table>
         <TableHeader>
           <TableRow>

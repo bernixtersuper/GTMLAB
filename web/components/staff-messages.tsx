@@ -49,7 +49,7 @@ function MessageToast({ m, onOpen }: { m: StaffMessage; onOpen: () => void }) {
       role={urgent ? "alert" : "status"}
       aria-live={urgent ? "assertive" : "polite"}
       className={cn(
-        "relative flex w-[min(24rem,calc(100vw-2rem))] gap-3 rounded-xl border p-4 pr-10 shadow-lg",
+        "relative flex w-[min(24rem,calc(100vw-2rem))] gap-3 rounded-xl border p-4 pr-10 shadow-lg max-sm:pr-12",
         urgent ? "border-danger bg-[color-mix(in_srgb,var(--destructive)_16%,var(--popover))]" : "border-section/50 bg-popover",
       )}
     >

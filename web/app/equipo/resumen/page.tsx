@@ -57,7 +57,7 @@ export default function Resumen() {
 
       <Section title="Tracción">
         {ls.length ? (
-          <Panel className="overflow-x-auto p-0">
+          <Panel className="scroll-hint overflow-x-auto p-0">
             <Table>
               <TableHeader>
                 <TableRow>

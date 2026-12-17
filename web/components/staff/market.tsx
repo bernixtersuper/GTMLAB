@@ -437,7 +437,7 @@ function Gaps({
     return gaps.error ? <Failed message={gaps.error.message} retry={gaps.reload} /> : <p className="text-muted-foreground">Cargando…</p>;
   if (!gaps.data.length) return <Empty title="No hay datos pendientes">Cuando una encuesta pregunte algo que el mercado no tiene, aparece acá.</Empty>;
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="scroll-hint overflow-x-auto rounded-lg border">
       <Table className="text-base">
         <TableHeader>
           <TableRow className="hover:bg-transparent">

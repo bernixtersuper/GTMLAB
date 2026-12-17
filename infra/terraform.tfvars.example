@@ -10,3 +10,7 @@ budget_limit_usd = 200
 extra_cors_origins = ["https://gtmlab-bice.vercel.app"]
 
 # create_github_oidc_provider = false # only if the account already has token.actions.githubusercontent.com
+
+# Venue public IP(s) or CIDRs (comma-separated) if known before doors open. Otherwise the organizer
+# clicks "Marcar mi red actual como red del evento" in the Cuentas tab on the venue wifi.
+# trusted_networks = "203.0.113.10/32"

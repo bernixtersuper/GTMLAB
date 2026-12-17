@@ -86,7 +86,7 @@ make cloud-seed
 make cloud-verify
 ```
 
-Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran through the engine: 003-launch-2 reach … clicks … buyers …`. That is the acceptance criterion "dry-run URL launches with the engine". It logs in as the organizer and as Equipo Ensayo with codes from the `gtmlab/demo-codes` secret. Re-running it after the launch exists only repeats the market check.
+Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran through the engine: 003-launch-2 reach … clicks … buyers …`. That is the acceptance criterion "dry-run URL launches with the engine". It logs in as the organizer with the code from the `gtmlab/organizer-code` secret and gets a fresh code for Equipo Ensayo from the API. Re-running it after the launch exists only repeats the market check.
 
 ### 6. Web (Vercel) and CD (ADR-0010)
 
@@ -178,7 +178,7 @@ The deployed-stack steps are step 5 above (`make cloud-verify`) and the checklis
 | Problem | Action |
 | --- | --- |
 | Deploy fails health checks | Nothing. The ECS circuit breaker rolls back to the previous task definition. |
-| New image misbehaves | `make rollback TAG=<previous tag>` (previous image: `f635590`, or the SHA from `aws ecs describe-task-definition --task-definition gtmlab-agent`). Migrations stay applied; they are additive and the older image ignores them. |
+| New image misbehaves | `make rollback TAG=<previous tag>` (previous image: `f635590`, or the SHA from `aws ecs describe-task-definition --task-definition gtmlab-agent`). Migrations stay applied and are additive, **except 033 (#157)**: it moves every login code to a hash, so an image from before it cannot log anyone in. Rolling back past the #157 deploy means the RDS snapshot taken before it (`make cloud-snapshot`) restored as in the "Bad data in the DB" row, plus the previous image. Image-only rollback is not enough. |
 | LLM misbehaves or costs too much | Organizer panel kill switch, or `make deploy ARGS='-var llm_backend=fake'`. The platform routers and the engine keep working. |
 | Compute spend | `make deploy ARGS='-var desired_count=0'`; `aws rds stop-db-instance --region sa-east-1 --db-instance-identifier gtmlab` (restarts itself after 7 days). |
 | Bad data in the DB (bad market load, wrong migration) | Rows are append-only and the persona table is immutable, so there is no down-migration. Restore the `gtmlab-pre-003-*` snapshot to a new instance (`aws rds restore-db-instance-from-db-snapshot --db-instance-identifier gtmlab-restore ...`), point the `gtmlab/database-url` secret at it, and force a new deployment. Last resort. |
@@ -201,7 +201,7 @@ make cloud-reset CONFIRM=wipe-event-data
 2. **Snapshot.** `snapshot.sh gtmlab-pre-reset-<UTC timestamp>`, waits until it is available. This is the rollback point.
 3. **Wipe.** A one-off Fargate task with the service's task definition and command `python -m gtmlab_agent.reset`, connecting with the `GTMLAB_DATABASE_URL` secret (owner role). One transaction runs `TRUNCATE ... RESTART IDENTITY CASCADE` on every table in `public` except the kept ones. A failure rolls everything back and the script stops.
 4. **Restart.** `update-service --force-new-deployment` (same task definition), waits for `services-stable`, checks `/health`.
-5. **Reseed and verify.** `seed.sh` (new random codes, printed once, also stored in `gtmlab/demo-codes`; the old codes stop working) and `verify.sh`.
+5. **Reseed and verify.** `seed.sh` (new random 8-character codes, printed once and kept nowhere else; the old codes stop working) and `verify.sh`.
 
 What is wiped: teams, staff, every append-only log, launches, cash, submissions, chat state (LangGraph `checkpoints*`), live cases, and `llm_call`. **`llm_call` is the spend meter**: the kill switch sums it (`Gateway.spent_usd`, no `GTMLAB_METER_SINCE` is set in the cloud), so the rehearsal's spend no longer counts towards the USD 150. `app_flag` goes back to its defaults (agent on, scoring open, gallery closed).
 
@@ -214,3 +214,32 @@ Why TRUNCATE and not DROP DATABASE: a drop needs every connection closed (the se
 Rollback: restore `gtmlab-pre-reset-*` to a new instance and point the `gtmlab/database-url` secret at it, as in the "Bad data in the DB" row below. Delete the snapshot on 20 Dec with the others.
 
 Local equivalent: `make reset-local CONFIRM=wipe-event-data [LOCAL_DB=gtmlab]` runs the same code on the compose Postgres (it empties your local teams). Tested by `agent/tests/test_156_reset_event_data.py`. Never run the script against AWS to try it out.
+
+## Códigos para el evento (#157)
+
+Codes are stored hashed; nobody can read one back. A code is shown once, when it is created or rotated. Rotating or disabling an account closes all of its open sessions. The service runs as production unless `GTMLAB_ENV=local` is set, so a missing variable never accepts the public dev codes, and production refuses every code shorter than 8 characters.
+
+**Go-live order (the deploy that ships #157)**
+
+1. `make cloud-snapshot`. Migration 033 moves every code to a hash; an older image cannot log in against it, so this snapshot plus the previous image is the only rollback.
+2. `make deploy` (terraform apply: the `gtmlab/organizer-code` secret, `GTMLAB_ENV=production`; `gtmlab/demo-codes` is deleted, so the old plain codes are gone). Then let CD ship the image from `main` (or run the deploy workflow), so the running task definition has `GTMLAB_ENV`.
+3. After the deploy every old session and every 6-character seed code is dead (migration 033 bumps each account's session version and production refuses short codes). The organizer cannot log in yet.
+4. `make cloud-organizer-code` creates the organizer code (20 characters, `XXXX-XXXX-XXXX-XXXX-XXXX`) and prints it once. The script hashes it on your machine: only the hash reaches the ECS task, so it is not in CloudTrail or CloudWatch. The plain code is kept in Secrets Manager. Recover it with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/organizer-code --query SecretString --output text`.
+5. Log in at `/staff` as the organizer, open **Cuentas** and press **Rotar todo (equipos y staff)**. The list shows once: copy it or print it, hand each team its code and give the jurors and the mentor theirs. (`make cloud-seed` does the same from the CLI and prints the codes once; it is only needed on a fresh database.)
+6. `make cloud-verify`. It logs in as the organizer and takes a fresh code for Equipo Ensayo from the API.
+   Then check the client IP the limiter sees: try one wrong code from your own machine and look at the newest `login_failed` row (`select input from audit_event where kind = 'login_failed' order by id desc limit 1`, through the reset-style one-off task or the RDS query path you use). `input.ip` must be your public IP. If it is a `10.x` address or a CloudFront address, the `X-Forwarded-For` assumption is wrong: stop and fix it before doors open, because all viewers would share one limit.
+7. **At doors open, mark the venue network.** Almost everyone will be on the venue wifi, so they share one public IP and the normal per-IP login limit would act as a global limit. Connect your laptop to the venue wifi, open `/staff` > Cuentas > **Red del evento** and press **Marcar mi red actual como red del evento** (check that "Tu IP ahora" is the venue's public IP). If you know the IP beforehand, set `trusted_networks = "<ip>/32"` in the tfvars instead (`GTMLAB_TRUSTED_NETWORKS`). Inside that network the limit is 300 failures per 5 minutes per IP plus the normal limit per device (the web sends a random `X-Device-Id`), blocks start at 30 s and double up to 2 minutes, and a block keeps the attempts that caused it, so the real rate stays 300 per 5 minutes. Only ranges of /24 (IPv4) or /48 (IPv6) and narrower are accepted (`0.0.0.0/0` and `10.0.0.0/8` are refused). The admin code keeps its strict limit there too. The list shows the failed logins each network saw in the last 5 minutes; **Sacar** removes it.
+8. Rotate the organizer code again after the event (`make cloud-organizer-code`).
+
+Rehearsals: after any rehearsal, rotate everything again so the event codes are new.
+
+**On the night**
+
+- A team lost its code: Cuentas, row of the team, **Nuevo código**. Give it the new code; the old one and its sessions stop working.
+- Add a juror or mentor: Cuentas, **Nuevo jurado / mentor**, name and role, **Crear cuenta**. Write down the code from the dialog and hand it over. The new juror can score right away; team totals average only the jurors who scored a full sheet, so someone who joins late does not need to review every team.
+- A code leaked or someone left: **Desactivar** on the row (or **Nuevo código** to replace it). Disabling keeps the scores and messages of that person. **Reactivar** undoes it. Open message streams close when the session is revoked.
+- Logins are rate limited **per IP** (IPv6 per /64; the venue network from step 7 gets the looser limits above): 30 wrong codes in 5 minutes, then a 60 s block that doubles each time the same IP trips it again. Right codes are not counted, so other people's mistakes only matter when they share your public address (venue wifi, carrier NAT): if that address trips the limit, everyone behind it gets 429 until the block ends (about a minute, retries during the block do not extend it). The admin code allows 5 wrong tries per 15 minutes per IP and the right admin code always works. The Cuentas tab shows failed logins and raises an alert on a flood (120 failed logins in a minute) or on wrong tries at the admin code.
+- The limiter is in the memory of one task, so the event stays at `desired_count=1`. With two tasks the limits would be per task and a user could see 429 from one and 401 from the other.
+- The organizer account cannot be created, rotated or disabled from the app, only with `make cloud-organizer-code`. Its sessions last 12 hours.
+
+Follow-up, not built: a second factor (TOTP) for the organizer.

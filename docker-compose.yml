@@ -21,6 +21,7 @@ services:
       db: { condition: service_healthy }
     environment:
       GTMLAB_DATABASE_URL: postgresql://gtmlab:gtmlab@db:5432/gtmlab
+      GTMLAB_ENV: local
       GTMLAB_JWT_SECRET: local-dev-secret-not-for-prod-0000000
       GTMLAB_LLM_BACKEND: ${GTMLAB_LLM_BACKEND:-fake}
       GTMLAB_CHECKPOINTS_PATH: /config/checkpoints.yaml

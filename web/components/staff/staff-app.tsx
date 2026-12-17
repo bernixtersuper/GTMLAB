@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError, getSession, setSession, type Session } from "@/lib/api";
 import { useResource, type JuryTeam, type Vertical } from "@/lib/jury";
 import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff";
+import { AccountsPanel } from "./accounts";
 import { AgentPanel } from "./agent";
 import { AlliancesPanel } from "./alliances";
 import { DiarioPanel } from "./diario";
@@ -132,6 +133,7 @@ export function StaffApp() {
               <TabsTrigger value="alianzas" className={STAFF_TAB}>Alianzas</TabsTrigger>
               <TabsTrigger value="logros" className={STAFF_TAB}>Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className={STAFF_TAB}>Mensajes</TabsTrigger>
+              {isOrganizer && <TabsTrigger value="cuentas" className={STAFF_TAB}>Cuentas</TabsTrigger>}
               {isOrganizer && <TabsTrigger value="agente" className={STAFF_TAB}>Agente</TabsTrigger>}
             </TabsList>
             </div>
@@ -218,6 +220,12 @@ export function StaffApp() {
             </div>
             <MessagesPanel teams={teams ?? []} isOrganizer={isOrganizer} />
           </TabsContent>
+
+          {isOrganizer && (
+            <TabsContent value="cuentas">
+              <AccountsPanel verticalNames={verticalNames} />
+            </TabsContent>
+          )}
 
           {isOrganizer && (
             <TabsContent value="agente" className="space-y-4">

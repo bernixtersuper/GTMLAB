@@ -13,6 +13,31 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://gtmlab:gtmlab@localhost:5433/gtmlab"
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
+    # Fails closed: without GTMLAB_ENV the service runs as production, which refuses the public dev
+    # codes of seed_dev.sql and any code shorter than 8 characters (#157). `make dev`, compose,
+    # the tests and the dry run set GTMLAB_ENV=local.
+    env: Literal["local", "dev", "production"] = "production"
+    # Pepper for access-code hashes; defaults to the JWT secret. Changing it invalidates every code.
+    code_pepper: str | None = None
+    # Failed logins per client IP (IPv6: per /64) per 5 minutes before 429 (#157), then a block of
+    # 60 s that doubles each time the same IP trips it again. Only failures count and a right code
+    # resets the counter. The limit is high enough for a venue wifi where many people share one
+    # public address, but a shared IP that does trip it is locked for the block (they all wait).
+    # Blocked attempts are not counted and do not extend the block.
+    login_fail_per_ip: int = 30
+    # Venue networks (CIDRs, comma-separated; the organizer can also mark one in the Cuentas tab).
+    # There the per-IP limit is much higher (300 failures per 5 minutes, a real rate: a block keeps
+    # the attempts that caused it) and blocks are short (30 s, doubling to 120 s). See trusted.py.
+    # Only ranges of /24 (IPv4) or /48 (IPv6) and narrower are accepted.
+    trusted_networks: str = ""
+    trusted_fail_per_ip: int = 300
+    trusted_block_s: float = 30.0
+    # Failed logins in one minute, across all IPs, that raise the flood alert. It never blocks.
+    login_fail_per_min_global: int = 120
+    # Organizer-shaped codes: wrong guesses per 15 minutes per IP (#157), then a 15 minute block.
+    # The right admin code always works, even from a blocked IP.
+    organizer_fail_per_window: int = 5
+    organizer_token_ttl_s: int = 12 * 3600
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).
     llm_backend: Literal["fake", "bedrock"] = "fake"
     # spec 003 FR-18: classify canvases with the LLM even on the fake backend (dev, tests). With

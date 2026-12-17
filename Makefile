@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify cloud-reset reset-local rollback
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-organizer-code cloud-snapshot cloud-verify cloud-reset reset-local rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -15,7 +15,7 @@ db:            ## just Postgres, for tests and `make dev`
 
 # make dev CLOCK=2026-12-18T22:05:00-03:00 starts the server clock there (review the night early)
 dev: db        ## agent service with reload, against the compose Postgres
-	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
+	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_ENV=local GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest
@@ -74,11 +74,14 @@ infra-first-deploy: ## ECR first, push an image, then everything else
 	$(TF) apply -target=aws_ecr_repository.agent
 	infra/scripts/deploy.sh
 
-deploy:        ## build + push the agent image and roll the service (ARGS='-var desired_count=2' passes through)
+deploy:        ## build + push the agent image and roll the service (ARGS='-var image_tag=... ' passes through; keep desired_count=1)
 	infra/scripts/deploy.sh $(ARGS)
 
 cloud-seed:    ## demo teams/staff with random codes (printed once)
 	infra/scripts/seed.sh
+
+cloud-organizer-code: ## create or rotate the organizer code (printed once, kept in Secrets Manager)
+	infra/scripts/rotate-organizer-code.sh
 
 cloud-snapshot: ## manual RDS snapshot before a deploy with new migrations (rollback point)
 	infra/scripts/snapshot.sh $(NAME)

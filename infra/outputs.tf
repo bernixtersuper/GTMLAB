@@ -29,8 +29,8 @@ output "task_network" {
   }
 }
 
-output "demo_codes_secret" {
-  value = aws_secretsmanager_secret.demo_codes.name
+output "organizer_code_secret" {
+  value = aws_secretsmanager_secret.organizer_code.name
 }
 
 output "deploy_role_arn" {

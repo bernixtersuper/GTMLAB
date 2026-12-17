@@ -255,3 +255,53 @@ export const MESSAGE_LINKS: { value: string; label: string }[] = [
   { value: "/equipo/demo", label: "Pitch" },
   { value: "/equipo/logros", label: "Logros" },
 ];
+
+/** `GET /organizer/staff` item (#157). Never carries a code. */
+export type StaffAccount = {
+  id: string;
+  role: "juror" | "mentor";
+  name: string;
+  code_hint: string | null;
+  created_at: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+  status: "active" | "disabled";
+};
+
+/** `GET /organizer/teams/accounts` item (#157). Only the last two characters of the code. */
+export type TeamAccount = {
+  id: string;
+  name: string;
+  vertical_id: string | null;
+  code_hint: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+  status: "active" | "disabled";
+};
+
+/** `GET /organizer/security`: failed logins (no codes are stored). */
+export type SecurityStatus = {
+  failed_logins_1h: number;
+  failed_logins_24h: number;
+  organizer_failed_24h: number;
+  last_failed_at: string | null;
+  organizer_alert: boolean;
+  failed_logins_1m: number;
+  flood_alert: boolean;
+};
+
+/** A code the API returns once, after creating or rotating an account. */
+export type IssuedCode = { title: string; name: string; code: string };
+
+/** `GET /organizer/trusted-networks`: venue networks with looser login limits. */
+export type TrustedNetworks = {
+  networks: {
+    id: number | null;
+    cidr: string;
+    label: string | null;
+    source: "db" | "env";
+    failed_5m: number;
+  }[];
+  my_ip: string;
+  my_ip_trusted: boolean;
+};

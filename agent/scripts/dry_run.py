@@ -1873,6 +1873,7 @@ def main() -> int:
     night = Night(args)
     t0 = time.time()
     atexit.register(night.stop)
+    night.log_path.write_bytes(b"")  # one log per run; the restarts between phases append
     print(f"Dry run: db {args.db}, API :{args.port}, seed {args.seed}")
     ok = False
     try:

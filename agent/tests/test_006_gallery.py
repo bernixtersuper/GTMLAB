@@ -38,7 +38,8 @@ async def teams(gallery_settings):
     async with p.connection() as conn:
         await conn.execute(
             "insert into team (id, code, name) values ('ga-a','GAA001','Galería A'),"
-            " ('ga-b','GAB001','Galería B'), ('ga-c','GAC001','Galería C') on conflict do nothing"
+            " ('ga-b','GAB001','Galería B'), ('ga-c','GAC001','Galería C'),"
+            " ('ga-d','GAD001','Galería D'), ('ga-e','GAE001','Galería E') on conflict do nothing"
         )
         await conn.execute(
             "insert into staff (id, role, code, name) values ('juror-1','juror','JURY01','J'),"
@@ -234,9 +235,9 @@ def test_reaction_rules(client):
     )
     assert (
         client.post(
-            "/gallery/items/pitch:ga-b/reactions", headers=a, json={"reaction": "me-encanta"}
+            "/gallery/items/pitch:ga-e/reactions", headers=a, json={"reaction": "me-encanta"}
         ).status_code
-        == 404
+        == 404  # ga-e never published
     )
     assert client.post(
         "/gallery/items/..%2Fx/reactions", headers=a, json={"reaction": "me-encanta"}
@@ -249,3 +250,47 @@ def test_reaction_rules(client):
         ).status_code
         == 200
     )
+
+
+def test_issue_143_team_reacts_to_another_teams_pitch(client):
+    d, a = auth(client, "GAD001"), auth(client, "GAA001")
+    upload_deck(client, d)
+    assert (
+        client.post("/gallery/pitch", headers=d, json={"pitch_line": "Pitch D"}).status_code == 201
+    )
+    url = "/gallery/items/pitch:ga-d/reactions"
+    body = {"reaction": "gran-pitch"}
+    open_gallery(client)
+    assert client.post(url, headers=a, json=body).status_code == 200
+    item = next(
+        i
+        for i in find_team(client.get("/gallery", headers=a).json(), "ga-d")["items"]
+        if i["kind"] == "pitch"
+    )
+    assert "gran-pitch" in str(item)
+    assert client.post(url, headers=d, json=body).status_code == 403  # own pitch keeps working
+    # withdrawn: the latest entry is an unpublish, so the item is gone again
+    assert client.delete("/gallery/pitch", headers=d).status_code in (200, 204)
+    assert client.post(url, headers=a, json={"reaction": "me-encanta"}).status_code == 404
+
+
+async def test_issue_143_gallery_entry_rls_follows_the_open_flag(teams):
+    from gtmlab_agent.context import Ctx
+    from gtmlab_agent.db import scoped_tx
+
+    team_b = Ctx(role="team", team_id="ga-b", actor_id="ga-b")
+    async with teams.connection() as conn:
+        await conn.execute(
+            "insert into gallery_entry (team_id, action, video_url, created_by)"
+            " values ('ga-e', 'publish', 'https://x.com/v', 'ga-e')"
+        )
+
+    async def seen():
+        async with scoped_tx(teams, team_b) as conn:
+            rows = await (await conn.execute("select team_id from gallery_entry")).fetchall()
+        return {r["team_id"] for r in rows}
+
+    assert "ga-e" not in await seen()  # closed (the autouse fixture closes it)
+    async with teams.connection() as conn:
+        await conn.execute("update app_flag set value = 'true' where key = 'gallery_open'")
+    assert "ga-e" in await seen()

@@ -12,13 +12,34 @@ from anthropic import AsyncAnthropicBedrock
 
 from gtmlab_agent.llm.types import Effort, LLMResult, Message, OnDelta
 
-# Models whose API rejects `output_config.effort`: Haiku 4.5 (effort starts at Opus 4.5 and Sonnet 4.6
-# and is on every 5.5 model). Structured outputs (`output_config.format`) work on all of them.
+# What each model accepts on the request (docs: platform.claude.com/docs/en/build-with-claude/effort
+# and /extended-thinking, checked 2026-12-17). Matching is by substring of the profile ID.
+# - `output_config.effort`: every model except Haiku 4.5 (starts at Opus 4.5 and Sonnet 4.6, and is
+#   on every 5.5 model). Structured outputs (`output_config.format`) work on all of them.
+# - `temperature`: Haiku 4.5, Sonnet 4.6 and Opus 4.6 take it, but only while extended thinking is
+#   off. The 5.5 models and Opus 4.7+ fix sampling, so it is dropped there (the input-hash cache
+#   keeps production answers stable, evals see the model's own variance).
+# - `thinking: {"type": "adaptive"}`: Sonnet 4.6 and Opus 4.6. The model decides how much to think,
+#   scaled by `effort`. Haiku 4.5 only has budgeted thinking, and the 5.5 models manage their own.
 NO_EFFORT = ("anthropic.claude-haiku-4-5",)
+TAKES_TEMPERATURE = (
+    "anthropic.claude-haiku-4-5",
+    "anthropic.claude-sonnet-4-6",
+    "anthropic.claude-opus-4-6",
+)
+ADAPTIVE_THINKING = ("anthropic.claude-sonnet-4-6", "anthropic.claude-opus-4-6")
 
 
 def supports_effort(model: str) -> bool:
     return not any(m in model for m in NO_EFFORT)
+
+
+def supports_temperature(model: str) -> bool:
+    return any(m in model for m in TAKES_TEMPERATURE)
+
+
+def supports_adaptive_thinking(model: str) -> bool:
+    return any(m in model for m in ADAPTIVE_THINKING)
 
 
 def build_request(
@@ -30,8 +51,13 @@ def build_request(
     tools: list[dict[str, Any]] | None,
     output_format: dict[str, Any] | None,
     max_tokens: int,
+    temperature: float | None = None,
+    thinking: bool = False,
 ) -> dict[str, Any]:
-    """Keyword arguments for `messages.stream`, adapted to what `model` accepts."""
+    """Keyword arguments for `messages.stream`, adapted to what `model` accepts.
+
+    `thinking` asks for adaptive thinking and wins over `temperature` (the API rejects both).
+    """
     output_config: dict[str, Any] = {}
     if supports_effort(model):
         output_config["effort"] = effort
@@ -47,6 +73,10 @@ def build_request(
         kw["output_config"] = output_config
     if tools:
         kw["tools"] = tools
+    if thinking and supports_adaptive_thinking(model):
+        kw["thinking"] = {"type": "adaptive"}
+    elif temperature is not None and supports_temperature(model):
+        kw["temperature"] = temperature
     return kw
 
 
@@ -65,6 +95,8 @@ class BedrockRuntime:
         output_format: dict[str, Any] | None,
         max_tokens: int,
         on_delta: OnDelta | None,
+        temperature: float | None = None,
+        thinking: bool = False,
     ) -> LLMResult:
         kw = build_request(
             model=model,
@@ -74,6 +106,8 @@ class BedrockRuntime:
             tools=tools,
             output_format=output_format,
             max_tokens=max_tokens,
+            temperature=temperature,
+            thinking=thinking,
         )
         async with self._client.messages.stream(**kw) as stream:
             async for event in stream:

@@ -105,7 +105,7 @@ def test_003_fr11_chat_calls_query_market_and_streams_answer(make):
     assert next(e for e in events if e["event"] == "tool_end")["data"]["ok"] is True
     assert "".join(e["data"] for e in events if e["event"] == "token") == answer
     assert events[-1]["event"] == "done"
-    assert fake.calls[0]["model"] == pricing.HAIKU
+    assert fake.calls[0]["model"] == pricing.FAST
     assert [t["name"] for t in fake.calls[0]["tools"]] == ["query_market"]
 
 

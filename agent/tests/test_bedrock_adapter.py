@@ -77,7 +77,9 @@ def _req(model, fmt=None):
     )
 
 
-@pytest.mark.parametrize("model", [pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.SONNET_4_6])
+@pytest.mark.parametrize(
+    "model", [pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.SONNET_4_6, pricing.OPUS_4_6]
+)
 def test_request_keeps_effort_on_models_that_support_it(model):
     assert _req(model)["output_config"] == {"effort": "low"}
     assert _req(model, FMT)["output_config"] == {"effort": "low", "format": FMT}
@@ -88,10 +90,70 @@ def test_request_drops_effort_for_haiku_4_5():
     assert _req(pricing.HAIKU_4_5, FMT)["output_config"] == {"format": FMT}
 
 
-def test_defaults_are_haiku_4_5_and_sonnet_4_6_and_all_priced():
-    assert pricing.HAIKU == pricing.HAIKU_4_5 and pricing.SONNET == pricing.SONNET_4_6
-    for m in (pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.HAIKU_4_5, pricing.SONNET_4_6):
+def _kw(model, **extra):
+    return build_request(
+        model=model,
+        effort="high",
+        system=[],
+        messages=[],
+        tools=None,
+        output_format=None,
+        max_tokens=10,
+        **extra,
+    )
+
+
+@pytest.mark.parametrize("model", [pricing.HAIKU_4_5, pricing.SONNET_4_6, pricing.OPUS_4_6])
+def test_temperature_zero_is_sent_where_the_model_takes_it(model):
+    assert _kw(model, temperature=0.0)["temperature"] == 0.0
+    assert "temperature" not in _kw(model)  # unset means the model default, not 0
+
+
+@pytest.mark.parametrize("model", [pricing.HAIKU_5_5, pricing.SONNET_5_5])
+def test_temperature_is_dropped_where_sampling_is_fixed(model):
+    assert "temperature" not in _kw(model, temperature=0.0)
+
+
+@pytest.mark.parametrize("model", [pricing.SONNET_4_6, pricing.OPUS_4_6])
+def test_adaptive_thinking_on_4_6_models_and_it_replaces_temperature(model):
+    kw = _kw(model, thinking=True, temperature=0.0)
+    assert kw["thinking"] == {"type": "adaptive"}
+    assert "temperature" not in kw  # the API rejects temperature with thinking
+    assert kw["output_config"] == {"effort": "high"}
+    assert "thinking" not in _kw(model)
+
+
+@pytest.mark.parametrize("model", [pricing.HAIKU_4_5, pricing.HAIKU_5_5, pricing.SONNET_5_5])
+def test_thinking_is_not_sent_to_models_without_adaptive_thinking(model):
+    assert "thinking" not in _kw(model, thinking=True)
+
+
+async def test_runtime_passes_temperature_and_thinking_to_the_request():
+    client = StubClient()
+    kw = dict(
+        effort="high",
+        system=[],
+        messages=[],
+        tools=None,
+        output_format=None,
+        max_tokens=10,
+        on_delta=None,
+    )
+    await BedrockRuntime(client=client).create(model=pricing.OPUS_4_6, temperature=0.0, **kw)
+    assert client.kw["temperature"] == 0.0 and "thinking" not in client.kw
+    await BedrockRuntime(client=client).create(model=pricing.OPUS_4_6, thinking=True, **kw)
+    assert client.kw["thinking"] == {"type": "adaptive"} and "temperature" not in client.kw
+
+
+def test_defaults_are_sonnet_4_6_fast_opus_4_6_smart_and_all_priced():
+    assert pricing.FAST == pricing.SONNET_4_6 and pricing.SMART == pricing.OPUS_4_6
+    assert pricing.OPUS_4_6 == "global.anthropic.claude-opus-4-6-v1"
+    models = (pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.HAIKU_4_5, pricing.SONNET_4_6)
+    for m in (*models, pricing.OPUS_4_6):
         assert pricing.usd(m, {"input_tokens": 1_000_000}) > 0
     both = {"input_tokens": 1_000_000, "output_tokens": 1_000_000}
     assert str(pricing.usd(pricing.HAIKU_4_5, both)) == "6.000000"
     assert str(pricing.usd(pricing.SONNET_4_6, both)) == "18.000000"
+    assert str(pricing.usd(pricing.OPUS_4_6, both)) == "30.000000"
+    cache = {"cache_creation_input_tokens": 1_000_000, "cache_read_input_tokens": 1_000_000}
+    assert str(pricing.usd(pricing.OPUS_4_6, cache)) == "6.750000"

@@ -30,9 +30,9 @@ class AgentSwitch(BaseModel):
 
 
 @router.get("/agent")
-async def agent_status(ctx: Organizer, request: Request) -> dict[str, object]:
+async def agent_status(ctx: Organizer, request: Request) -> dict[str, Any]:
     gw = request.app.state.gateway
-    return {"enabled": await gw.agent_enabled(), "spent_usd": str(await gw.spent_usd())}
+    return {"enabled": await gw.agent_enabled(), **await gw.spend_status()}
 
 
 @router.post("/agent")

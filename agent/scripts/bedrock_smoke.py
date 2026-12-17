@@ -9,7 +9,7 @@ import asyncio
 import time
 
 from gtmlab_agent.llm.bedrock import BedrockRuntime
-from gtmlab_agent.llm.pricing import HAIKU, SONNET
+from gtmlab_agent.llm.pricing import FAST, SMART
 
 SCHEMA = {
     "type": "json_schema",
@@ -43,7 +43,7 @@ async def one(model: str, output_format: dict | None) -> None:
 
 
 async def main() -> None:
-    for model in (HAIKU, SONNET):
+    for model in (FAST, SMART):
         await one(model, None)
         await one(model, SCHEMA)
 

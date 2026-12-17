@@ -28,9 +28,10 @@ class Settings(BaseSettings):
     # on any failure the deterministic narrative is shown.
     case_wording_llm: bool = False
     aws_region: str = "sa-east-1"  # ADR-0009
-    # Kill switch trips at this LLM spend (design §7): USD 20 for dev/evals, USD 25 on event night,
-    # counted from meter_since (unset = all time).
-    spend_cap_usd: Decimal = Decimal("20")
+    # Kill switch trips at this LLM spend (design §7), counted from meter_since (unset = all time).
+    # USD 150 since the owner lifted the cap on 17 Dec (ADR-0007: "nothing silly like USD 200"). The
+    # organizer panel warns at 80%.
+    spend_cap_usd: Decimal = Decimal("150")
     meter_since: datetime | None = None
     # AGENT_ENABLED=0 boots only the platform routers (design §4.4, FR-19).
     agent_enabled: bool = True

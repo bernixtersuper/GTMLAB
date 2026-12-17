@@ -4,7 +4,7 @@ Supersedes the Next.js hosting part of ADR-0006 and ADR-0008 (Amplify) and the U
 
 | Piece | Where |
 | --- | --- |
-| Web (Next.js) | Vercel, Git integration. Production on `main`, one preview per PR. Root directory `web`. |
+| Web (Next.js) | Vercel, Git integration. Only `main` deploys (production, `https://gtmlab-bice.vercel.app`, no custom domain). Team `bernardo-ortizs-projects`, project `gtmlab`, root directory `web`. |
 | Agent API (FastAPI, LangGraph) | ECS Fargate behind the internal ALB and CloudFront (`infra/agent.tf`, `infra/edge.tf`), sa-east-1 (ADR-0009) |
 | Database | RDS Postgres 16 (`infra/data.tf`) |
 | Secrets | Secrets Manager |
@@ -16,8 +16,8 @@ The agent stays on AWS because it needs a long-running container (SSE streams, `
 ## How the pieces connect
 
 - **Browser to API:** the web app calls the CloudFront URL directly (`NEXT_PUBLIC_API_URL`, baked in at build time). Next.js never touches the database.
-- **CORS:** `settings.cors_origins` (env `GTMLAB_CORS_ORIGINS`, built by Terraform) lists the CloudFront domain plus `extra_cors_origins`, which holds the Vercel production domain. Preview URLs change on every deployment and can't be listed, so the agent has a new `cors_origin_regex` setting (env `GTMLAB_CORS_ORIGIN_REGEX`, Terraform `cors_origin_regex`). It is a full match, anchored on the project's Vercel team slug, and empty by default (previews blocked).
-- **Previews call the production API.** There is one API and one database; a second stack would double the cost and the seeding work for a 2-day event. Consequence: a preview build writes to the live database. Acceptable before the event; if a PR needs a destructive test, run it locally against the dev database. The preview environment in Vercel can be pointed at a different URL later without changing anything here.
+- **CORS:** `settings.cors_origins` (env `GTMLAB_CORS_ORIGINS`, built by Terraform) lists the CloudFront domain plus `extra_cors_origins`, which holds the Vercel production domain. Production is the only deployed origin, so the list is enough and the agent has no origin regex.
+- **No preview deployments.** Vercel limits deployments, so `web/vercel.json` (`git.deploymentEnabled`: `{"**": false, "main": true}`) turns off everything except `main`. Review of web changes stays local. The question of previews and production sharing the production API and database no longer arises.
 - **Agent deploy:** push to `main` runs the `agent` workflow (tests, lint, types). When it succeeds, `deploy` assumes the AWS role, builds the ARM64 image on a native ARM runner, pushes it to ECR tagged with the 7-character SHA, registers a new revision of the task definition with that image, points the service at it, waits for the service to be stable and calls `/health` through CloudFront. The ECS circuit breaker (already enabled, `rollback = true`) reverts a revision whose tasks fail the ALB health check, and the workflow then fails. Web-only pushes don't deploy the agent. `config/**` now triggers `agent` too, because the image bundles it.
 - **Terraform and CD split ownership.** Terraform owns the shape of the task definition (env, secrets, roles). CD owns which revision the service runs, so the service has `ignore_changes = [task_definition]`. CD always copies the latest revision of the family and swaps the image. After a `terraform apply` that changes the task definition, `make deploy` (or the next CD run) activates it. Terraform is still applied by hand by the owner; CD gets no Terraform, state or IAM permissions.
 

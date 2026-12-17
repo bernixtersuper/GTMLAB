@@ -16,17 +16,13 @@ from gtmlab_agent.llm.types import Effort, LLMResult, Message, OnDelta
 # and /extended-thinking, checked 2026-12-17). Matching is by substring of the profile ID.
 # - `output_config.effort`: every model except Haiku 4.5 (starts at Opus 4.5 and Sonnet 4.6, and is
 #   on every 5.5 model). Structured outputs (`output_config.format`) work on all of them.
-# - `temperature`: Haiku 4.5, Sonnet 4.6 and Opus 4.6 take it, but only while extended thinking is
-#   off. The 5.5 models and Opus 4.7+ fix sampling, so it is dropped there (the input-hash cache
-#   keeps production answers stable, evals see the model's own variance).
+# - `temperature`: Bedrock answers 400 "temperature: Extra inputs are not permitted" for Haiku 4.5,
+#   Sonnet 4.6 and Opus 4.6 (probed 2026-12-17, account 979627728565), and the 5.5 models fix
+#   sampling. So no model takes it: the input-hash cache keeps production answers stable.
 # - `thinking: {"type": "adaptive"}`: Sonnet 4.6 and Opus 4.6. The model decides how much to think,
 #   scaled by `effort`. Haiku 4.5 only has budgeted thinking, and the 5.5 models manage their own.
 NO_EFFORT = ("anthropic.claude-haiku-4-5",)
-TAKES_TEMPERATURE = (
-    "anthropic.claude-haiku-4-5",
-    "anthropic.claude-sonnet-4-6",
-    "anthropic.claude-opus-4-6",
-)
+TAKES_TEMPERATURE: tuple[str, ...] = ()
 ADAPTIVE_THINKING = ("anthropic.claude-sonnet-4-6", "anthropic.claude-opus-4-6")
 
 
@@ -76,7 +72,9 @@ def build_request(
     if thinking and supports_adaptive_thinking(model):
         kw["thinking"] = {"type": "adaptive"}
     elif temperature is not None and supports_temperature(model):
-        kw["temperature"] = temperature
+        # anthropic 2.16's `messages.stream` has no `temperature` parameter, so it would go in
+        # the body. Unused while TAKES_TEMPERATURE is empty (see above).
+        kw["extra_body"] = {"temperature": temperature}
     return kw
 
 

@@ -3,6 +3,9 @@
 import { useEffect, useRef } from "react";
 
 const FRAMES = 4;
+/** Distance between sprites along the pointer path, in px, and the cap on live ghosts. */
+const SPACING = 26;
+const MAX_GHOSTS = 28;
 const YELLOW = "#eec416";
 const CYAN = "#38bdf8";
 const PINK = "#f472b6";
@@ -24,57 +27,58 @@ export function HudCursor() {
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.documentElement.classList.add("hud-cursor-on");
     let frame = 0;
-    let lastSwap = 0;
     let lastX = 0;
     let lastY = 0;
-    let drawnX = 0;
-    let drawnY = 0;
-    let settle: ReturnType<typeof setTimeout>;
-
-    /** Leave the sprite that was just replaced where it was; it fades out quickly, so only a few remain. */
-    const leaveGhost = () => {
-      const g = document.createElement("div");
-      g.className = "hud-cursor hud-ghost pointer-events-none fixed top-0 left-0 z-40";
-      g.dataset.frame = String(frame);
-      g.style.transform = `translate3d(${drawnX}px, ${drawnY}px, 0)`;
-      g.appendChild(el.firstElementChild!.cloneNode(true));
-      g.addEventListener("animationend", () => g.remove(), { once: true });
-      layer.appendChild(g);
-      while (layer.childElementCount > 5) layer.firstElementChild?.remove();
-    };
-
+    let acc = 0;
     const show = (i: number) => {
       frame = i;
       el.dataset.frame = String(i);
     };
+    let settle: ReturnType<typeof setTimeout>;
+
+    /** Leave a copy of the current sprite at (x, y); it fades out quickly. */
+    const leaveGhost = (x: number, y: number) => {
+      const g = document.createElement("div");
+      g.className = "hud-cursor hud-ghost pointer-events-none fixed top-0 left-0 z-40";
+      g.dataset.frame = String(frame);
+      g.style.transform = `translate3d(${x - 16}px, ${y - 16}px, 0)`;
+      g.appendChild(el.firstElementChild!.cloneNode(true));
+      g.addEventListener("animationend", () => g.remove(), { once: true });
+      layer.appendChild(g);
+      while (layer.childElementCount > MAX_GHOSTS) layer.firstElementChild?.remove();
+    };
     const onMove = (e: PointerEvent) => {
       const native = e.pointerType === "touch" || (e.target instanceof Element && e.target.closest("input, button, a, textarea"));
       el.style.opacity = native ? "0" : "1";
-      let jx = 0;
-      let jy = 0;
-      const now = performance.now();
-      if (!calm && Math.hypot(e.clientX - lastX, e.clientY - lastY) > 2) {
-        if (now - lastSwap > 70) {
-          lastSwap = now;
-          leaveGhost();
+      const x = e.clientX;
+      const y = e.clientY;
+      const dx = x - lastX;
+      const dy = y - lastY;
+      const dist = Math.hypot(dx, dy);
+      if (!calm && !native && dist > 0 && dist < 2000) {
+        // One sprite every SPACING px of travel, whatever the speed: a fast flick fills the path with more of them.
+        acc += dist;
+        let walked = 0;
+        let steps = 0;
+        while (acc >= SPACING && steps < 40) {
+          acc -= SPACING;
+          walked = dist - acc;
+          steps++;
+          const t = walked / dist;
+          leaveGhost(lastX + dx * t, lastY + dy * t);
           show((frame + 1 + Math.floor(Math.random() * (FRAMES - 1))) % FRAMES);
-        }
-        if (frame === 3) {
-          jx = Math.round((Math.random() - 0.5) * 3);
-          jy = Math.round((Math.random() - 0.5) * 2);
         }
         el.dataset.moving = "1";
         clearTimeout(settle);
         settle = setTimeout(() => {
           show(0);
+          acc = 0;
           delete el.dataset.moving;
         }, 140);
       }
-      lastX = e.clientX;
-      lastY = e.clientY;
-      drawnX = e.clientX - 16 + jx;
-      drawnY = e.clientY - 16 + jy;
-      el.style.transform = `translate3d(${drawnX}px, ${drawnY}px, 0)`;
+      lastX = x;
+      lastY = y;
+      el.style.transform = `translate3d(${x - 16}px, ${y - 16}px, 0)`;
     };
     const onLeave = () => {
       el.style.opacity = "0";

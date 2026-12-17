@@ -634,5 +634,5 @@ html.hud-cursor-on a {
   }
 }
 .hud-ghost {
-  animation: hud-ghost 420ms ease-out forwards;
+  animation: hud-ghost 450ms ease-out forwards;
 }

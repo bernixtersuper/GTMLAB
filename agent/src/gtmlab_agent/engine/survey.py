@@ -71,6 +71,9 @@ class SurveyConfig:
     cost_usd: float = 0.0
     hypothetical_threshold: float = 50.0
     behaviour_budget_share: float = 0.30
+    hypothetical_inflation: float = 0.25  # poll options: chance a "no" flips to "yes" (Mom Test)
+    options_min: int = 2
+    options_max: int = 6
 
 
 def parse_survey_config(doc: Mapping[str, Any]) -> SurveyConfig:
@@ -93,6 +96,11 @@ def parse_survey_config(doc: Mapping[str, Any]) -> SurveyConfig:
             behaviour_budget_share=float(
                 raw.get("behaviour_budget_share", d.behaviour_budget_share)
             ),
+            hypothetical_inflation=float(
+                raw.get("hypothetical_inflation", d.hypothetical_inflation)
+            ),
+            options_min=int(raw.get("options_min", d.options_min)),
+            options_max=int(raw.get("options_max", d.options_max)),
         )
     except (TypeError, ValueError) as e:
         raise SurveyConfigError(f"surveys: {e}") from e
@@ -100,6 +108,8 @@ def parse_survey_config(doc: Mapping[str, Any]) -> SurveyConfig:
         raise SurveyConfigError("surveys: need sample_size >= 1, cap_per_window >= 0, cost >= 0")
     if not 0 <= cfg.hypothetical_threshold <= 100 or not 0 < cfg.behaviour_budget_share <= 1:
         raise SurveyConfigError("surveys: threshold in [0, 100], budget share in (0, 1]")
+    if not 0 <= cfg.hypothetical_inflation <= 1 or not 2 <= cfg.options_min <= cfg.options_max:
+        raise SurveyConfigError("surveys: inflation in [0, 1], 2 <= options_min <= options_max")
     return cfg
 
 

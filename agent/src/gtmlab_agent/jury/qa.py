@@ -24,6 +24,7 @@ from gtmlab_agent import achievements as ach
 from gtmlab_agent import company, evidence, prompts, social
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
+from gtmlab_agent.engine import poll
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, LLMRole
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.rubric import Rubric
@@ -153,7 +154,9 @@ async def team_surveys(conn: evidence.Conn, team_id: str) -> list[dict[str, Any]
             "question_kind": r["question_kind"],
             "target": r["target"],
             "wording": r["wording"],
-            **(r["result"] or {}),
+            # a poll's full breakdowns are too long for a prompt: options, shares and the
+            # archetype that answered each best
+            **(poll.digest(r["result"]) if r["question_kind"] == "poll" else r["result"] or {}),
             "gap": r["gap"],
         }
         for r in rows
@@ -318,8 +321,10 @@ TOOLS: dict[str, tuple[dict[str, Any], ToolFn]] = {
         {
             "name": "get_surveys",
             "description": (
-                "Encuestas al mercado del equipo: pregunta, tipo, cuántos dijeron que sí sobre la"
-                " muestra, cortes por zona, edad y NSE, o si el mercado no tenía el dato."
+                "Encuestas al mercado del equipo: pregunta y, para las de opciones, cada opción con"
+                " su porcentaje y el arquetipo que más la eligió; para las anteriores, tipo,"
+                " cuántos dijeron que sí sobre la muestra y cortes por zona, edad y NSE, o si el"
+                " mercado no tenía el dato."
             ),
             "input_schema": _NONE,
         },

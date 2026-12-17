@@ -15,7 +15,16 @@ from gtmlab_agent.db import Pool
 from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
 
-LLMRole = Literal["assessor", "brief", "jury_qa", "classifier", "market_chat", "influencer", "eval"]
+LLMRole = Literal[
+    "assessor",
+    "brief",
+    "jury_qa",
+    "classifier",
+    "market_chat",
+    "influencer",
+    "survey_options",
+    "eval",
+]
 
 
 @dataclass(frozen=True)
@@ -34,6 +43,8 @@ ROLES: dict[LLMRole, RoleConfig] = {
     "classifier": RoleConfig(pricing.HAIKU, "low", 600),
     # spec 002 FR-14: one short reply wording per approach, stored with the reply
     "influencer": RoleConfig(pricing.HAIKU, "low", 400),
+    # spec 003 FR-13: one structured answer per survey (its options), cached by input hash
+    "survey_options": RoleConfig(pricing.HAIKU, "low", 500),
     "eval": RoleConfig(pricing.HAIKU, "low", 1500),
 }
 

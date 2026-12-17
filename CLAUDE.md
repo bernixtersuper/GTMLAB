@@ -16,7 +16,7 @@ Go-to-market simulator plus coaching agent for Tech Trek, Picanthon y Talo (18�
 - Never commit to `main`. Work on `<author>/<slug>` branches; PRs are squash-merged.
 - `make test` must never reach the network or Bedrock. Use the fake LLM.
 - Changing `prompts/`, tool descriptions or model/effort settings requires running the affected eval suites (`make eval SUITE=… BUDGET_USD=…`) and pasting results into the PR.
-- The USD 100 cap is lifted (owner, 17 Dec; see ADR-0010); the in-app spend kill switch stays at USD 150, warning at 80%. Still say the expected cost before running evals or creating AWS resources. All infrastructure goes through Terraform in `infra/` plus AWS CLI scripts (ADR-0008).
+- The USD 100 cap is lifted (owner, 17 Dec; see ADR-0010); the in-app spend kill switch starts at USD 150 and organizers can raise it from the panel up to USD 400 (#162), warnings at 80% and 95%. Still say the expected cost before running evals or creating AWS resources. All infrastructure goes through Terraform in `infra/` plus AWS CLI scripts (ADR-0008).
 
 ## Non-negotiables
 

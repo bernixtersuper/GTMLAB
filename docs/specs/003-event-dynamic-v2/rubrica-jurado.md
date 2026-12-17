@@ -21,72 +21,91 @@ Aprobada 2026-12-11. Contenido canónico de la rúbrica: cualquier cambio acá s
 
 ## Los seis criterios
 
+El jurado decide; la evaluación de la IA es solo una ayuda (ADR-0004). En todos los criterios se premia el trabajo humano del equipo: cómo razonó, validó y decidió. No se premia lo bien que le salió a la IA o a la tracción simulada: un equipo con mala tracción y buenas decisiones puede sacar más que uno con buena tracción sin razonamiento.
+
 ### 1. Problema real
 
-¿El problema que dicen resolver existe y le duele a quien dicen que le vendés, o es una excusa
-para el producto que ya querían hacer desde antes?
+¿El dolor que dicen resolver existe de verdad, y lo comprobaron ellos hablando con gente o mirando datos?
 
-**Evidencia:** la ficha del Lab canvas (cómo describen el problema), el pitch.
+**Evidencia en la app:** ficha del Lab canvas y sus versiones, encuestas, entrevistas y hipótesis citadas en el log de decisiones.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| No se entiende a quién le duele ni por qué | Un dolor genérico, sin decir a quién afecta en concreto | Un dolor plausible para el ICP declarado, sin evidencia propia que lo sostenga | Plausible y con alguna referencia (una encuesta, una interview) que lo respalda | El equipo trae datos o entrevistas propias del Lab que lo sostienen directamente |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | No se entiende a quién le duele ni por qué. Ej.: "ayudamos a las personas a organizarse mejor". |
+| 2 | Un dolor genérico y supuesto, sin decir a quién afecta ni qué hicieron para chequearlo. Ej.: "a los chicos les cuesta ahorrar". |
+| 3 | Un dolor plausible para el ICP declarado, pero se apoya en que "es obvio", no en algo que el equipo haya validado. |
+| 4 | Validaron el dolor con algo propio (una encuesta o una entrevista) y lo dicen, aunque la muestra sea chica. Ej.: "6 de 8 entrevistados nos dijeron que pierden turnos por no tener recordatorio". |
+| 5 | Validaron, vieron algo que los contradijo o los sorprendió y ajustaron la definición del problema en consecuencia, con el cambio registrado en el log. Ej.: "pensábamos que era el precio; en las entrevistas apareció que era la desconfianza, y reescribimos el problema". |
 
 ### 2. ICP (perfil de cliente ideal)
 
-¿Está definido con precisión observable — no "jóvenes de 18 a 35" — y con un tamaño de mercado
-propio, no inventado?
+¿Eligieron a quién venderle con criterios observables y justificaron el tamaño de ese mercado con algo propio?
 
-**Evidencia:** Lab canvas, checkpoint cp1 ("ICP y beachhead").
+**Evidencia en la app:** Lab canvas, encuestas y checkpoint cp1 ("ICP y beachhead") con su justificación.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| Genérico, no accionable ("jóvenes", "emprendedores") | Algo más específico, pero sin tamaño de mercado | Específico y con un tamaño estimado, sin decir de dónde sale el número | Específico, con tamaño estimado y su fuente | Específico, con beachhead, tamaño estimado y fuente, comparado explícitamente contra el número real que devolvió el simulador |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | Genérico, no accionable. Ej.: "jóvenes", "emprendedores". |
+| 2 | Algo más específico, pero sin tamaño de mercado ni razón para haberlo elegido. Ej.: "estudiantes universitarios de Buenos Aires". |
+| 3 | Específico y con un tamaño estimado, pero no dicen de dónde sale el número ni por qué empezaron por ese segmento. |
+| 4 | Específico, con tamaño y fuente, y explican por qué ese segmento primero (beachhead) frente a otro que descartaron. |
+| 5 | Todo lo anterior, y contrastaron el ICP contra lo que devolvió el simulador y las encuestas: si el mercado les mostró que se equivocaron, lo dicen y lo corrigen. El valor está en el razonamiento, no en que el número sea alto. |
 
 ### 3. Precio y canales
 
-¿Las decisiones de precio y de canal de venta están justificadas con datos propios del Lab
-(CAC, LTV, conversión por canal), o son arbitrarias?
+¿Eligieron precio y canal por lo que les mostraron sus propios números, o los pusieron a dedo?
 
-**Evidencia:** Mercado (tracción, unit economics), checkpoint cp3 (unit economics finales).
+**Evidencia en la app:** los lanzamientos (conversión, compradores, CAC), el ledger de caja y las versiones de la ficha (precio y canal declarados). Cuando el cambio está en el log de decisiones, ahí está el porqué.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| Sin relación visible con ningún dato del Lab | Coherente con la intuición, pero sin ningún número que lo respalde | Coherente con los datos, aunque no lo explicitan | Cita algún dato del Lab al justificar precio o canal | Cada cambio de precio o de canal cita el lanzamiento, encuesta o caso que lo motivó |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | Sin relación visible con ningún dato del Lab. Ej.: "pusimos $5.000 porque nos pareció". |
+| 2 | Coherente con la intuición, pero sin ningún número que lo respalde. |
+| 3 | Coherente con los datos, aunque no explican qué dato miraron ni qué alternativa descartaron. |
+| 4 | Citan un dato propio al justificar (CAC por canal, conversión del lanzamiento) y mencionan qué otra opción evaluaron. |
+| 5 | Cada cambio de precio o canal cita el lanzamiento, encuesta o caso que lo motivó, y entienden por qué el resultado fue el que fue (incluso cuando salió mal). Un buen resultado sin ese razonamiento no suma. |
 
 ### 4. Adaptabilidad
 
-¿Pivotearon cuando la evidencia lo pedía, y perseveraron cuando la evidencia sostenía el rumbo?
-Este es el criterio que depende más de la plataforma y menos del relato del pitch (ver BR-04 en
-`requirements.md`): un pivot que no está en el log de decisiones, no cuenta como tal acá.
+¿Cambiaron de rumbo cuando la evidencia lo pedía y se quedaron cuando la evidencia los sostenía, y lo dejaron escrito?
 
-**Evidencia:** log de decisiones, resoluciones de casos, los 3 lanzamientos.
+**Evidencia en la app:** log de decisiones (pivots y "seguimos así"), resoluciones de casos y los 3 lanzamientos. Un pivot que no está en el log no cuenta.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| Ningún cambio pese a señales claras del mercado, o cambios sin ningún fundamento visible | Algún cambio, pero sin conexión clara con un lanzamiento o caso | Al menos un cambio citando alguna evidencia | La mayoría de los cambios (o la decisión de no cambiar) citan el lanzamiento/caso que los motivó | Cada pivot — o cada "seguimos así" — cita explícitamente el lanzamiento o caso que lo motivó, a lo largo de toda la noche |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | Ningún cambio pese a señales claras del mercado, o cambios sin fundamento visible. Ej.: conversión de 0,5 % en los tres lanzamientos y mismo plan. |
+| 2 | Algún cambio, pero sin conexión clara con un lanzamiento o caso. |
+| 3 | Al menos un cambio que cita evidencia concreta. Ej.: "bajamos el precio porque el lanzamiento 1 convirtió poco". |
+| 4 | La mayoría de los cambios (o la decisión de no cambiar) citan el lanzamiento o caso que los motivó, y dicen qué esperaban que pasara. |
+| 5 | Cada pivot, y cada "seguimos así", cita su evidencia y su hipótesis, y en el lanzamiento siguiente chequean si funcionó. Un equipo con tracción baja que decidió bien puede sacar 5; uno con tracción alta por suerte, no. |
 
 ### 5. Pitch y ejecución
 
-Claridad de la presentación, calidad de las respuestas en vivo. Es el único criterio que se juzga
-casi enteramente en el momento, no desde la plataforma.
+¿Presentan con claridad y responden en vivo con lo que hicieron, no con lo que suena bien?
 
-**Evidencia:** el pitch, las preguntas.
+**Evidencia en la app:** el pitch y las preguntas del jurado. Se juzga en el momento; ninguna fuente de la plataforma lo reemplaza.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| Confuso, no responde las preguntas | Se entiende la idea, pero las respuestas son evasivas | Claro, responde con generalidades | Claro, la mayoría de las respuestas citan un dato propio | Claro, cada respuesta cita un dato propio del Lab |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | Confuso, no responde las preguntas. |
+| 2 | Se entiende la idea, pero las respuestas son evasivas. Ej.: "eso lo vamos a ver más adelante". |
+| 3 | Claro, responde con generalidades. |
+| 4 | Claro, la mayoría de las respuestas citan un dato o una decisión propia, y reconocen lo que no saben. |
+| 5 | Claro, cada respuesta cita un dato o una decisión propia y cada integrante puede defenderlas. Si la respuesta es una frase de la IA repetida sin entenderla, no pasa de 3. |
 
 ### 6. Competencia y alternativas
 
-¿Entienden contra qué compiten? El simulador lo deja afuera a propósito (no hay otros equipos
-compitiendo por el mismo consumidor dentro del Lab), así que esto se juzga solo en el pitch.
+¿Entienden contra qué compite su producto y por qué un cliente los elegiría a ellos?
 
-**Evidencia:** solo el pitch y las preguntas.
+**Evidencia en la app:** solo el pitch y las preguntas. El simulador deja afuera la competencia a propósito.
 
-| 1 | 2 | 3 | 4 | 5 |
-| --- | --- | --- | --- | --- |
-| No lo mencionan | Lo mencionan sin nombrar a nadie concreto | Nombran una alternativa, sin comparar | Comparan contra una alternativa concreta | Comparan contra varias alternativas y explican su diferencial con claridad |
+| Puntaje | Cómo se ve |
+| --- | --- |
+| 1 | No lo mencionan. |
+| 2 | Lo mencionan sin nombrar a nadie concreto. Ej.: "hay muchas apps parecidas". |
+| 3 | Nombran una alternativa, sin comparar. |
+| 4 | Comparan contra una alternativa concreta, con algo que verificaron ellos (la usaron, hablaron con sus clientes). |
+| 5 | Comparan contra varias alternativas, incluida la de "no hacer nada", y explican su diferencial con evidencia propia. Una lista de competidores copiada de la IA, sin haberlos mirado, vale 3 como mucho. |
 
 ## Planilla de puntaje (por equipo)
 

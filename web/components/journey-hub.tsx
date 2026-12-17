@@ -43,6 +43,8 @@ const SIDE_ACCENT: Record<string, string> = {
   gallery: sectionColor("gallery"),
 };
 
+const RECURRING_ES = "Se repite en cada lanzamiento";
+
 const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;
 
 /** Pointer position inside an element as CSS vars (--x, --y), written straight to it so moving never re-renders. */
@@ -177,6 +179,19 @@ function Station({
     >
       {done ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-4" /> : <Icon className="size-6" />}
       {unlocking && <LockOpen className="unlock-lock absolute size-5" />}
+      {recurring && (
+        // 005 FR-08: a corner badge on the station, like a notification dot; the meaning is in the body's sr-only text
+        <span
+          title={RECURRING_ES}
+          className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full ring-2 ring-background"
+          style={{
+            background: locked ? "var(--surface-2)" : accent,
+            color: locked ? "var(--muted-foreground)" : "var(--background)",
+          }}
+        >
+          <Repeat className="size-2.5" strokeWidth={3} />
+        </span>
+      )}
     </span>
   );
   const hint = locked && step ? unlockHint(step, journey) : undefined;
@@ -185,9 +200,9 @@ function Station({
       <span className="num block text-sm text-faint" aria-hidden>
         {String(n).padStart(2, "0")}
       </span>
-      <span className={cn("flex items-center gap-1.5 font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground", !locked && "route-title")} style={{ "--vc": accent } as React.CSSProperties}>
+      <span className={cn("block font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground", !locked && "route-title")} style={{ "--vc": accent } as React.CSSProperties}>
         {meta.title}
-        {recurring && <Repeat className="size-3.5 shrink-0 text-faint" aria-label="Se repite en cada lanzamiento" />}
+        {recurring && <span className="sr-only">. {RECURRING_ES}</span>}
       </span>
       <span className={cn("mt-0.5 block text-sm", done ? "text-success" : current ? "text-foreground" : "text-muted-foreground")}>{STATUS_ES[status]}</span>
       {done && recurring && round && (

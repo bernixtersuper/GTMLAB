@@ -14,7 +14,7 @@ Teams, jurors, mentors and the organizer log in with one code each. Codes were s
 - The organizer cannot be created, rotated or disabled through the API (and RLS refuses it). `infra/scripts/rotate-organizer-code.sh` does it, and keeps the plain code only in Secrets Manager (`gtmlab/organizer-code`) so the owner can recover it. The `gtmlab/demo-codes` secret is gone: no other code is kept in plain text.
 - The service fails closed: `GTMLAB_ENV` defaults to `production`, which refuses the public dev codes (`seed_dev.sql`) and any code shorter than 8 characters. Local runs, tests and the dry run set `GTMLAB_ENV=local`.
 - Scripts generate and hash codes on the operator's machine, so ECS overrides, CloudTrail and CloudWatch only see hashes.
-- Login limits are per IP (the viewer address CloudFront appends to `X-Forwarded-For`) and never block a right code. Global floods only raise an alert.
+- Login limits are per IP (the viewer address CloudFront appends to `X-Forwarded-For`) and never block a right code. Global floods only raise an alert. The venue wifi is one public IP for almost everyone, so the organizer marks it as a trusted network (table `trusted_network` or `GTMLAB_TRUSTED_NETWORKS`): a high per-IP limit, a normal limit per `X-Device-Id` (only honoured inside a trusted network, since the client controls it), and short, non-growing blocks. The admin code keeps its strict per-IP limit everywhere.
 
 ## Consequences
 

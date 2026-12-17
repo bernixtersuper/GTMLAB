@@ -27,6 +27,21 @@ export function setSession(s: Session | null) {
   }
 }
 
+/** A random id per browser, sent only with the login. The venue wifi puts everyone behind one IP, so the
+ * server limits login typos per device inside a trusted network (it never trusts this id elsewhere). */
+function deviceId(): string | null {
+  try {
+    let id = localStorage.getItem("gtmlab.device");
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem("gtmlab.device", id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -49,6 +64,10 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const s = getSession();
   const headers = new Headers(init.headers);
   if (s) headers.set("Authorization", `Bearer ${s.token}`);
+  if (path === "/auth/login") {
+    const d = deviceId();
+    if (d) headers.set("X-Device-Id", d);
+  }
   if (init.body && typeof init.body === "string" && !headers.has("Content-Type"))
     headers.set("Content-Type", "application/json");
   let res: Response;

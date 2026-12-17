@@ -292,3 +292,16 @@ export type SecurityStatus = {
 
 /** A code the API returns once, after creating or rotating an account. */
 export type IssuedCode = { title: string; name: string; code: string };
+
+/** `GET /organizer/trusted-networks`: venue networks with looser login limits. */
+export type TrustedNetworks = {
+  networks: {
+    id: number | null;
+    cidr: string;
+    label: string | null;
+    source: "db" | "env";
+    failed_5m: number;
+  }[];
+  my_ip: string;
+  my_ip_trusted: boolean;
+};

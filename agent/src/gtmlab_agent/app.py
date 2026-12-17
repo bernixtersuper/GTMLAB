@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import achievements, consigna, schedule, shutdown, social, verticals
+from gtmlab_agent import achievements, consigna, schedule, shutdown, social, trusted, verticals
 from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
@@ -110,11 +110,19 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.pool = pool
         async with pool.connection() as conn:
             await hash_plain_codes(conn, settings.code_pepper or settings.jwt_secret)
-        app.state.login_limiter = LoginLimiter(settings.login_fail_per_min_ip)
-        app.state.organizer_limiter = LoginLimiter(settings.organizer_fail_per_window, 900.0)
+        app.state.login_limiter = LoginLimiter(settings.login_fail_per_ip)
+        # venue networks: a high per-IP limit, and a normal limit per (IP, device); short blocks
+        app.state.trusted_ip_limiter = LoginLimiter(
+            settings.trusted_fail_per_ip, 300.0, settings.trusted_block_s, growth=False
+        )
+        app.state.trusted_device_limiter = LoginLimiter(
+            settings.login_fail_per_ip, 300.0, settings.trusted_block_s, growth=False
+        )
+        app.state.organizer_limiter = LoginLimiter(settings.organizer_fail_per_window, 900.0, 900.0)
         app.state.shutdown = asyncio.Event()  # set on SIGTERM/SIGINT; long streams end on it
         restore_signals = shutdown.install(app.state.shutdown)
         app.state.settings = settings
+        await trusted.load(app)
         app.state.clock = _clock(settings.clock_start)  # tests may override
         app.state.gateway = Gateway(
             pool,
@@ -136,7 +144,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "X-Device-Id"],
     )
 
     app.include_router(auth.router)

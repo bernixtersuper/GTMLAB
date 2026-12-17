@@ -16,10 +16,11 @@ from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 from pydantic import BaseModel, Field, StringConstraints
 
-from gtmlab_agent import codes, verticals
+from gtmlab_agent import codes, trusted, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.routers.auth import client_ip
 from gtmlab_agent.settings import Settings
 
 router = APIRouter(prefix="/organizer")
@@ -352,3 +353,92 @@ async def security(ctx: Organizer, request: Request) -> dict[str, Any]:
         "failed_logins_1m": row["failed_1m"],
         "flood_alert": row["failed_1m"] >= request.app.state.settings.login_fail_per_min_global,
     }
+
+
+# ---- trusted event networks ----
+
+
+class NetworkIn(BaseModel):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+
+
+@router.get("/trusted-networks")
+async def list_trusted_networks(ctx: Organizer, request: Request) -> dict[str, Any]:
+    """Networks with the looser venue login limits, and the failed logins each one saw lately."""
+    app = request.app
+    async with scoped_tx(app.state.pool, ctx) as conn:
+        rows = await (
+            await conn.execute(
+                "select id, cidr, label, created_by, created_at from trusted_network order by id"
+            )
+        ).fetchall()
+        recent = await (
+            await conn.execute(
+                "select input->>'ip' as ip, at from audit_event"
+                " where kind like 'login_failed%%' and at > now() - interval '5 minutes'"
+            )
+        ).fetchall()
+    ips = [r["ip"] for r in recent if r["ip"]]
+    entries = [
+        {
+            "id": r["id"],
+            "cidr": r["cidr"],
+            "label": r["label"],
+            "source": "db",
+            "created_at": _iso(r["created_at"]),
+        }
+        for r in rows
+    ] + [
+        {"id": None, "cidr": str(n), "label": "GTMLAB_TRUSTED_NETWORKS", "source": "env",
+         "created_at": None}
+        for n in trusted.parse_env(app.state.settings.trusted_networks)
+    ]  # fmt: skip
+    for e in entries:
+        net = trusted.parse_cidr(e["cidr"])
+        e["failed_5m"] = sum(1 for ip in ips if trusted.contains([net], ip))
+    mine = client_ip(request)
+    return {
+        "networks": entries,
+        "my_ip": mine,
+        "my_ip_trusted": trusted.contains(app.state.trusted_nets, mine),
+    }
+
+
+@router.post("/trusted-networks/mine", status_code=201)
+async def trust_my_network(ctx: Organizer, request: Request, body: NetworkIn) -> dict[str, Any]:
+    """Remember the organizer's current viewer IP (/32, or the /64 for IPv6) as the event network."""
+    ip = client_ip(request)
+    try:
+        net = trusted.mine(ip)
+    except ValueError as e:
+        raise HTTPException(422, "No pudimos leer tu dirección IP.") from e
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        row = await (
+            await conn.execute(
+                "insert into trusted_network (cidr, label, created_by) values (%s, %s, %s)"
+                " on conflict (cidr) do update set label = excluded.label"
+                " returning id, cidr, label, created_at",
+                (str(net), body.label or None, ctx.actor_id),
+            )
+        ).fetchone()
+        await _audit(conn, ctx, "trusted_network_add", {"cidr": str(net)})
+    await trusted.load(request.app)
+    assert row is not None
+    return {"id": row["id"], "cidr": row["cidr"], "label": row["label"]}
+
+
+@router.delete("/trusted-networks/{network_id}")
+async def remove_trusted_network(
+    network_id: int, ctx: Organizer, request: Request
+) -> dict[str, Any]:
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        row = await (
+            await conn.execute(
+                "delete from trusted_network where id = %s returning cidr", (network_id,)
+            )
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "No encontramos esa red.")
+        await _audit(conn, ctx, "trusted_network_remove", {"cidr": row["cidr"]})
+    await trusted.load(request.app)
+    return {"removed": row["cidr"]}

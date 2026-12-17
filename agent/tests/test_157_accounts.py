@@ -33,7 +33,7 @@ def settings() -> Iterator[Settings]:
         database_url=f"{ADMIN_DSN.rsplit('/', 1)[0]}/{name}",
         jwt_secret=PEPPER,
         llm_backend="fake",
-        login_fail_per_min_ip=1000,
+        login_fail_per_ip=1000,
         login_fail_per_min_global=1000,
     )
     with TestClient(create_app(s, backend=FakeLLM([]))):
@@ -251,7 +251,7 @@ def test_failed_logins_are_audited_without_the_code_and_counted(c, settings):
 
 
 def test_login_rate_limit_returns_429(settings):
-    s = settings.model_copy(update={"login_fail_per_min_ip": 3, "login_fail_per_min_global": 100})
+    s = settings.model_copy(update={"login_fail_per_ip": 3, "login_fail_per_min_global": 100})
     with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
         for _ in range(3):
             assert login(c2, "WRONG123").status_code == 401
@@ -297,17 +297,75 @@ def test_organizer_code_is_long_hashed_and_wrong_guesses_are_limited(settings):
     assert rows(settings, "select 1 from audit_event where kind = 'login_failed_organizer'")
 
 
-def test_limiter_blocks_per_ip_and_backoff_grows_while_blocked():
-    lim = LoginLimiter(2)
+def test_limiter_blocks_per_ip_backoff_grows_only_when_it_trips_again():
+    lim = LoginLimiter(2, window_s=300, block_s=60)
     assert lim.record("ip", 0) == 0 and lim.record("ip", 1) == 0
     first = lim.record("ip", 2)  # third attempt in the window
-    assert first > 0
-    later = lim.record("ip", 3)  # an attempt while blocked pushes the unblock time out
-    assert later >= first
+    assert 60 <= first <= 61
+    assert lim.record("ip", 30) == lim.blocked_for("ip", 30)  # blocked: not counted
+    assert lim.blocked_for("ip", 61) > 0 and lim.blocked_for("ip", 63) == 0  # not extended
     assert lim.record("other", 3) == 0  # other IPs are untouched
-    assert lim.record("ip", 400) == 0  # window and block expired
-    lim.forgive("ip")
-    assert lim.record("ip", 401) == 0
+    for t in (70, 71):
+        assert lim.record("ip", t) == 0
+    second = lim.record("ip", 72)  # tripped again after the block: twice as long
+    assert 120 <= second <= 121
+    assert lim.blocked_for("ip", 72 + 125) == 0
+
+
+def test_limiter_success_clears_the_backoff():
+    lim = LoginLimiter(1, window_s=300, block_s=60)
+    lim.record("ip", 0)
+    assert lim.record("ip", 1) > 0  # first trip: 60 s
+    lim.success("ip")
+    assert lim.record("ip", 100) == 0
+    assert 60 <= lim.record("ip", 101) <= 61  # backoff started over
+
+
+def test_ipv6_viewers_share_one_counter_per_64():
+    lim = LoginLimiter(2, window_s=300, block_s=60)
+    a, b = "2001:db8:1:2::1", "2001:db8:1:2:ffff::9"  # same /64
+    assert lim.record(a, 0) == 0 and lim.record(b, 1) == 0
+    assert lim.record("2001:db8:1:2:1234::1", 2) > 0  # a third address in the /64 is blocked
+    assert lim.record("2001:db8:1:3::1", 2) == 0  # another /64 is not
+    assert lim.record("203.0.113.9", 2) == 0 and lim.record("203.0.113.10", 2) == 0  # IPv4: exact
+
+
+def test_a_shared_ip_that_retries_while_blocked_gets_in_once_the_block_ends(settings):
+    """Venue wifi: people mistype, then keep retrying with their right codes every few seconds."""
+    s = settings.model_copy(update={"login_fail_per_ip": 5})
+    good = "WIFI2345"
+    with psycopg.connect(s.database_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into team (id, code_hash, code_hint, name) values ('t-wifi',%s,'45','Wifi')"
+            " on conflict do nothing",
+            (codes.hash_code(PEPPER, good),),
+        )
+    with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
+        for _ in range(5):
+            assert login(c2, "WRONG123").status_code == 401
+        assert login(c2, good).status_code == 429  # the sixth attempt trips the block
+        limiter = c2.app.state.login_limiter
+        t0 = time.monotonic()
+        now = [t0]
+        limiter.clock = lambda: now[0]  # simulated time
+        results = []
+        for i in range(150):  # 150 correct attempts, one every 4 s, from the blocked IP
+            now[0] = t0 + i * 4
+            results.append(login(c2, good).status_code)
+        assert results[0] == 429 and 200 in results
+        first_ok = results.index(200)
+        assert first_ok * 4 <= 70  # in once the 60 s block ended, not after minutes of silence
+        assert all(r == 200 for r in results[first_ok:])
+
+
+def test_organizer_shaped_floods_are_counted_and_not_audited_while_blocked(settings):
+    s = settings.model_copy(update={"organizer_fail_per_window": 3})
+    before = len(rows(settings, "select 1 from audit_event where kind = 'login_failed_organizer'"))
+    with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
+        statuses = [login(c2, codes.generate_organizer_code()).status_code for _ in range(12)]
+    after = len(rows(settings, "select 1 from audit_event where kind = 'login_failed_organizer'"))
+    assert statuses.count(401) == 3 and statuses.count(429) == 9
+    assert after - before == 4  # three counted failures and the one that tripped it; none after
 
 
 def test_event_reset_wipes_accounts_and_the_reseed_logs_in(settings):
@@ -358,7 +416,7 @@ def prod(settings, **extra):
 
 
 def test_ip_is_the_viewer_cloudfront_wrote_not_the_edge_or_the_spoof(settings):
-    s = prod(settings, login_fail_per_min_ip=2)
+    s = prod(settings, login_fail_per_ip=2)
     cf = "130.176.1.1"  # the ALB's peer: always a CloudFront address
 
     def attempt(c2, viewer, spoof="1.1.1.1"):
@@ -376,7 +434,7 @@ def test_ip_is_the_viewer_cloudfront_wrote_not_the_edge_or_the_spoof(settings):
 
 
 def test_forwarded_for_is_ignored_outside_production(settings):
-    s = settings.model_copy(update={"login_fail_per_min_ip": 2})  # env local
+    s = settings.model_copy(update={"login_fail_per_ip": 2})  # env local
     with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
         codes_ = []
         for i in range(3):  # a client cannot dodge the limit by rotating its own header
@@ -410,15 +468,15 @@ async def test_a_flood_from_other_ips_never_blocks_a_correct_code(settings):
 
 
 async def test_concurrent_failures_cannot_slip_past_the_limit(settings):
-    s = settings.model_copy(update={"login_fail_per_min_ip": 5})
+    s = settings.model_copy(update={"login_fail_per_ip": 5})
     async with aclient(s, "10.2.0.1") as (ac, _):
         rs = await asyncio.gather(
             *(ac.post("/auth/login", json={"code": f"WRONG{i:03d}"}) for i in range(40))
         )
         got = sorted(r.status_code for r in rs)
         assert got.count(401) == 5 and got.count(429) == 35
-        waits = [int(r.headers["retry-after"]) for r in rs if r.status_code == 429]
-        assert max(waits) > min(waits)  # attempts while blocked push the backoff out
+        waits = {int(r.headers["retry-after"]) for r in rs if r.status_code == 429}
+        assert max(waits) - min(waits) <= 1  # attempts while blocked do not extend the block
 
 
 async def test_open_message_stream_ends_when_the_session_is_revoked(settings):
@@ -537,3 +595,137 @@ def test_admin_cli_sets_the_organizer_code_hashed_and_revokes_sessions(settings,
             asyncio.run(admin_cli._run("organizer-code"))
     row = rows(settings, "select code, code_hash from staff where id = 'org-1'")[0]
     assert row["code"] is None and row["code_hash"] == codes.hash_code(PEPPER, code)
+
+
+# ---- trusted event networks ----
+
+
+async def _typo_then_login(ac, device, good):
+    h = {"x-device-id": device} if device else {}
+    out = []
+    for i in range(3):
+        r = await ac.post("/auth/login", json={"code": f"TYPO{i}XYZ"}, headers=h)
+        out.append(r.status_code)
+    r = await ac.post("/auth/login", json={"code": good}, headers=h)
+    return out, r.status_code
+
+
+def _venue_team(settings, good="VENUE234"):
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into team (id, code_hash, code_hint, name) values ('t-venue',%s,'34','Venue')"
+            " on conflict do nothing",
+            (codes.hash_code(PEPPER, good),),
+        )
+    return good
+
+
+async def test_forty_devices_on_one_trusted_ip_make_typos_and_still_log_in(settings):
+    good = _venue_team(settings)
+    s = settings.model_copy(update={"trusted_networks": "198.51.100.0/24", "login_fail_per_ip": 5})
+    async with aclient(s, "198.51.100.7") as (ac, _):
+        for n in range(40):  # 120 failures from one public IP, 3 per device
+            typos, final = await _typo_then_login(ac, f"device-{n:04d}-abcdef", good)
+            assert typos == [401, 401, 401] and final == 200, n
+
+
+async def test_untrusted_ip_still_blocks_at_the_normal_limit_and_ignores_device_ids(settings):
+    good = _venue_team(settings)
+    s = settings.model_copy(update={"trusted_networks": "198.51.100.0/24", "login_fail_per_ip": 5})
+    async with aclient(s, "203.0.113.50") as (ac, _):  # not in the venue network
+        results = []
+        for n in range(8):  # a fresh device id every time does not help
+            r = await ac.post(
+                "/auth/login",
+                json={"code": f"TYPO{n}XYZ"},
+                headers={"x-device-id": f"device-{n:04d}-abcdef"},
+            )
+            results.append(r.status_code)
+        assert results == [401] * 5 + [429] * 3
+        assert (await ac.post("/auth/login", json={"code": good})).status_code == 429
+
+
+async def test_inside_the_venue_one_device_hits_the_normal_limit_others_do_not(settings):
+    good = _venue_team(settings)
+    s = settings.model_copy(update={"trusted_networks": "198.51.100.0/24", "login_fail_per_ip": 5})
+    async with aclient(s, "198.51.100.9") as (ac, _):
+        bad = {"x-device-id": "noisy-device-0001"}
+        got = [
+            (await ac.post("/auth/login", json={"code": f"BAD{i}WXYZ"}, headers=bad)).status_code
+            for i in range(8)
+        ]
+        assert got == [401] * 5 + [429] * 3  # the normal limit, per device
+        r = await ac.post(
+            "/auth/login", json={"code": good}, headers={"x-device-id": "quiet-device-0002"}
+        )
+        assert r.status_code == 200  # another device on the same IP is fine
+        r = await ac.post("/auth/login", json={"code": good})  # no device id: only the IP limit
+        assert r.status_code == 200
+
+
+def test_trusted_blocks_are_short_and_never_grow():
+    lim = LoginLimiter(1, window_s=300, block_s=30, growth=False)
+    lim.record("ip", 0)
+    first = lim.record("ip", 1)
+    assert first <= 31
+    lim.record("ip", 40)
+    again = lim.record("ip", 41)
+    assert again <= 31  # same length the second time
+
+
+async def test_the_organizer_code_keeps_the_strict_limit_inside_the_venue_too(settings):
+    s = settings.model_copy(
+        update={"trusted_networks": "198.51.100.0/24", "organizer_fail_per_window": 2}
+    )
+    async with aclient(s, "198.51.100.20") as (ac, _):
+        got = [
+            (await ac.post("/auth/login", json={"code": codes.generate_organizer_code()},
+                           headers={"x-device-id": f"device-{i:04d}-abcdef"})).status_code
+            for i in range(4)
+        ]  # fmt: skip
+        assert got == [401, 401, 429, 429]
+
+
+def _staff(settings, sid, role, code):
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into staff (id, role, code_hash, code_hint, name) values (%s,%s,%s,%s,%s)"
+            " on conflict (id) do update set code_hash = excluded.code_hash",
+            (sid, role, codes.hash_code(PEPPER, code), codes.hint(code), sid),
+        )
+    return code
+
+
+async def test_organizer_marks_lists_and_removes_the_event_network(settings):
+    org_code = _staff(settings, "o-trust", "organizer", "ORGTRUST2345")
+    async with aclient(settings, "198.51.100.77") as (ac, _):
+        r = await ac.post("/auth/login", json={"code": org_code})
+        org = {"Authorization": "Bearer " + r.json()["token"]}
+        r = await ac.post("/organizer/trusted-networks/mine", headers=org, json={"label": "Wifi"})
+        assert r.status_code == 201 and r.json()["cidr"] == "198.51.100.77/32"
+        await ac.post("/auth/login", json={"code": "NOPE5678"})
+        lst = (await ac.get("/organizer/trusted-networks", headers=org)).json()
+        assert lst["my_ip"] == "198.51.100.77" and lst["my_ip_trusted"] is True
+        net = next(n for n in lst["networks"] if n["cidr"] == "198.51.100.77/32")
+        assert net["label"] == "Wifi" and net["failed_5m"] >= 1
+        assert (
+            await ac.delete(f"/organizer/trusted-networks/{net['id']}", headers=org)
+        ).status_code == 200
+        lst = (await ac.get("/organizer/trusted-networks", headers=org)).json()
+        assert lst["my_ip_trusted"] is False
+        assert (
+            await ac.delete("/organizer/trusted-networks/999999", headers=org)
+        ).status_code == 404
+    kinds = [e["kind"] for e in rows(settings, "select kind from audit_event")]
+    assert {"trusted_network_add", "trusted_network_remove"} <= set(kinds)
+
+
+def test_only_organizers_manage_trusted_networks(c, settings):
+    for sid, role, code in (("j-trust", "juror", "JTRUST23"), ("m-trust", "mentor", "MTRUST23")):
+        h = auth(c, _staff(settings, sid, role, code))
+        assert c.get("/organizer/trusted-networks", headers=h).status_code == 403
+        assert c.post("/organizer/trusted-networks/mine", headers=h, json={}).status_code == 403
+        assert c.delete("/organizer/trusted-networks/1", headers=h).status_code == 403
+    _venue_team(settings)
+    h = auth(c, "VENUE234")  # a team
+    assert c.get("/organizer/trusted-networks", headers=h).status_code == 403

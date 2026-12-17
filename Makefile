@@ -74,7 +74,7 @@ infra-first-deploy: ## ECR first, push an image, then everything else
 	$(TF) apply -target=aws_ecr_repository.agent
 	infra/scripts/deploy.sh
 
-deploy:        ## build + push the agent image and roll the service (ARGS='-var desired_count=2' passes through)
+deploy:        ## build + push the agent image and roll the service (ARGS='-var image_tag=... ' passes through; keep desired_count=1)
 	infra/scripts/deploy.sh $(ARGS)
 
 cloud-seed:    ## demo teams/staff with random codes (printed once)

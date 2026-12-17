@@ -22,7 +22,7 @@ The handoff below is from 1 Dec and the rest of this file keeps that date. Since
 | --- | --- | --- |
 | How | `make up` (Docker: Postgres + agent, fake LLM), `make seed` | `make deploy` (build arm64 image, push, `terraform apply`) |
 | API | http://localhost:8000 (`/docs` for Swagger) | https://d1nkxzw33fi89k.cloudfront.net (`/docs` for Swagger) |
-| Login codes | `agent/scripts/seed_dev.sql` (teams `EQ1A2B`…, staff `JUR001`, `MEN001`, `ORG001`) | Random. Read them with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/demo-codes --query SecretString --output text`; `make cloud-seed` rotates them |
+| Login codes | `agent/scripts/seed_dev.sql` (teams `EQ1A2B`…, staff `JUR001`, `MEN001`, `ORG001`) | Random 8-character codes, stored hashed and shown once (Cuentas tab, or `make cloud-seed`, which rotates them). The organizer code is 20 characters, created by `make cloud-organizer-code` and kept in `gtmlab/organizer-code` |
 | Model | fake | **bedrock** by default (`variables.tf`): Sonnet 4.6 fast, Opus 4.6 smart. The 1 Dec stack on AWS still runs fake until the next deploy |
 
 Try it: `POST /auth/login {"code": "<code>"}` → bearer token → `POST /coach/chat {"message": "¿qué tengo que entregar?"}` (SSE), `GET /checkpoints`, `POST /decisions`, `POST /submissions`. Jurors: `GET /jury/teams`, `/jury/teams/{id}/timeline|submissions|brief`. Organizers: `/organizer/agent|teams|flags`. Full contract: design.md §4.3b.

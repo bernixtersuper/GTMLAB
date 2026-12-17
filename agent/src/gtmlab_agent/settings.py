@@ -19,12 +19,21 @@ class Settings(BaseSettings):
     env: Literal["local", "dev", "production"] = "production"
     # Pepper for access-code hashes; defaults to the JWT secret. Changing it invalidates every code.
     code_pepper: str | None = None
-    # Failed logins per client IP per minute before 429 (#157). Only failures count, so a venue full
-    # of people behind one wifi can still log in. The global figure never blocks anyone: past it,
-    # the organizer panel shows a flood alert.
-    login_fail_per_min_ip: int = 10
+    # Failed logins per client IP (IPv6: per /64) per 5 minutes before 429 (#157), then a block of
+    # 60 s that doubles each time the same IP trips it again. Only failures count and a right code
+    # resets the counter. The limit is high enough for a venue wifi where many people share one
+    # public address, but a shared IP that does trip it is locked for the block (they all wait).
+    # Blocked attempts are not counted and do not extend the block.
+    login_fail_per_ip: int = 30
+    # Venue networks (CIDRs, comma-separated; the organizer can also mark one in the Cuentas tab).
+    # There the per-IP limit is much higher and blocks are short and do not grow (see trusted.py).
+    trusted_networks: str = ""
+    trusted_fail_per_ip: int = 300
+    trusted_block_s: float = 30.0
+    # Failed logins in one minute, across all IPs, that raise the flood alert. It never blocks.
     login_fail_per_min_global: int = 120
-    # Organizer-shaped codes: failures per 15 minutes per IP (#157). The right code always works.
+    # Organizer-shaped codes: wrong guesses per 15 minutes per IP (#157), then a 15 minute block.
+    # The right admin code always works, even from a blocked IP.
     organizer_fail_per_window: int = 5
     organizer_token_ttl_s: int = 12 * 3600
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).

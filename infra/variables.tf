@@ -101,3 +101,9 @@ variable "create_github_oidc_provider" {
   default     = true
   description = "false if the account already has a token.actions.githubusercontent.com provider (one per account); it is then looked up instead."
 }
+
+variable "trusted_networks" {
+  type        = string
+  default     = ""
+  description = "Venue public IPs or CIDRs, comma-separated (GTMLAB_TRUSTED_NETWORKS). Login limits are much looser there because almost everyone shares the venue wifi IP. The organizer can also mark the current network from the Cuentas tab."
+}

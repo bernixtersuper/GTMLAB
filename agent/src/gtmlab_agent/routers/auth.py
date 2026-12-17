@@ -6,9 +6,10 @@ from dataclasses import asdict
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import codes
+from gtmlab_agent import codes, trusted
 from gtmlab_agent.auth import TOKEN_TTL_S, CurrentCtx, issue_token
 from gtmlab_agent.context import Ctx
+from gtmlab_agent.login_limit import limiter_key
 
 router = APIRouter()
 
@@ -24,7 +25,7 @@ class LoginOut(BaseModel):
     name: str
 
 
-def _client_ip(request: Request) -> str:
+def client_ip(request: Request) -> str:
     """The viewer's address, for rate limiting and the audit log.
 
     In production the path is browser -> CloudFront -> internal ALB, and only CloudFront can reach
@@ -57,9 +58,21 @@ async def _audit_failed(request: Request, ip: str, kind: str) -> None:
 async def login(body: LoginIn, request: Request) -> LoginOut:
     app = request.app
     settings = app.state.settings
-    ip = _client_ip(request)
+    ip = client_ip(request)
     strict = codes.looks_like_organizer_code(body.code)
-    limiter = app.state.organizer_limiter if strict else app.state.login_limiter
+    # Venue networks get a high per-IP limit plus a normal limit per device (X-Device-Id). The
+    # device id is client-controlled, so it is only looked at inside a trusted network. Organizer-
+    # shaped codes keep the strict per-IP limiter everywhere.
+    trusted_net = not strict and trusted.contains(app.state.trusted_nets, ip)
+    dev = trusted.device_id(request.headers.get("x-device-id")) if trusted_net else None
+    if strict:
+        guards = [(app.state.organizer_limiter, ip)]
+    elif trusted_net:
+        guards = [(app.state.trusted_ip_limiter, ip)]
+        if dev:
+            guards.append((app.state.trusted_device_limiter, f"{limiter_key(ip)}|{dev}"))
+    else:
+        guards = [(app.state.login_limiter, ip)]
 
     def blocked(wait: int) -> HTTPException:
         return HTTPException(
@@ -69,15 +82,18 @@ async def login(body: LoginIn, request: Request) -> LoginOut:
         )
 
     # Regular codes: the attempt is counted before any await, so a burst of concurrent requests
-    # cannot pass the check together; a right code is forgiven below. Organizer-shaped codes are
-    # verified first and a right one always gets in; only wrong guesses are counted.
-    if not strict and (wait := limiter.record(ip)):
+    # cannot pass the check together; a right code is not counted (below). Organizer-shaped codes
+    # are verified first and a right one always gets in; only wrong guesses are counted. While an
+    # IP is blocked nothing is recorded, audited or hashed for it, except the lookup itself.
+    if not strict and (wait := max(lim.record(key) for lim, key in guards)):
         raise blocked(wait)
+    was_blocked = bool(strict and guards[0][0].blocked_for(ip))
     pepper = settings.code_pepper or settings.jwt_secret
     code = codes.normalize(body.code)
     digest = codes.hash_code(pepper, code)  # same work for known and unknown codes
     async with app.state.pool.connection() as conn:
-        await codes.hash_plain_codes(conn, pepper)  # seeds insert plain codes
+        if not was_blocked:
+            await codes.hash_plain_codes(conn, pepper)  # seeds insert plain codes
         row = await (
             await conn.execute(
                 "select id, 'team' as role, id as team_id, name, code_hash, session_version,"
@@ -102,18 +118,19 @@ async def login(body: LoginIn, request: Request) -> LoginOut:
                 (row["id"],),
             )
     if known and row is not None and row["disabled_at"] is None:
-        if not strict:
-            limiter.forgive(ip)
+        for lim, key in guards:
+            lim.success(key)
         ctx = Ctx(role=row["role"], team_id=row["team_id"], actor_id=row["id"])
         ttl = settings.organizer_token_ttl_s if ctx.role == "organizer" else TOKEN_TTL_S
         token = issue_token(settings.jwt_secret, ctx, ttl, row["session_version"])
         return LoginOut(token=token, role=ctx.role, team_id=ctx.team_id, name=row["name"])
-    wait = limiter.record(ip) if strict else 0  # organizer: count the wrong guess now
-    await _audit_failed(
-        request,
-        ip,
-        ("login_disabled" if known else "login_failed_organizer" if strict else "login_failed"),
-    )
+    wait = guards[0][0].record(ip) if strict else 0  # organizer: count the wrong guess now
+    if not was_blocked:  # a blocked IP is not audited again: that would be an unthrottled write
+        await _audit_failed(
+            request,
+            ip,
+            ("login_disabled" if known else "login_failed_organizer" if strict else "login_failed"),
+        )
     if wait:
         raise blocked(wait)
     if known:

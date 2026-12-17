@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Copy, KeyRound, Pencil, Plus, Printer, RefreshCw, ShieldAlert, UserCheck } from "lucide-react";
+import { Ban, Check, Copy, KeyRound, Pencil, Plus, Printer, RefreshCw, ShieldAlert, Trash2, UserCheck, Wifi } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Failed, Panel, Pill, Stat } from "@/components/kit";
@@ -17,9 +17,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { post, useApi } from "@/lib/api";
+import { api, post, useApi } from "@/lib/api";
 import { dateTime } from "@/lib/format";
-import type { IssuedCode, SecurityStatus, StaffAccount, TeamAccount } from "@/lib/staff";
+import type { IssuedCode, SecurityStatus, StaffAccount, TeamAccount, TrustedNetworks } from "@/lib/staff";
 
 const ROLE_LABEL: Record<string, string> = { juror: "Jurado", mentor: "Mentor" };
 
@@ -254,6 +254,7 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
   const teams = useApi<TeamAccount[]>("/organizer/teams/accounts");
   const staff = useApi<StaffAccount[]>("/organizer/staff");
   const security = useApi<SecurityStatus>("/organizer/security");
+  const nets = useApi<TrustedNetworks>("/organizer/trusted-networks");
   const [issued, setIssued] = useState<IssuedCode | null>(null);
   const [bulk, setBulk] = useState<Bulk | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -266,7 +267,28 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
     teams.reload();
     staff.reload();
     security.reload();
+    nets.reload();
   };
+
+  async function trustMine() {
+    try {
+      await post("/organizer/trusted-networks/mine", { label: "Wifi del evento" });
+      toast.success("Marcaste tu red actual como red del evento.");
+      nets.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar la red.");
+    }
+  }
+
+  async function untrust(id: number, cidr: string) {
+    try {
+      await api(`/organizer/trusted-networks/${id}`, { method: "DELETE" });
+      toast.success(`Sacaste ${cidr} de las redes del evento.`);
+      nets.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo sacar la red.");
+    }
+  }
 
   async function create() {
     setCreating(true);
@@ -367,6 +389,50 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
           )}
         </div>
       )}
+
+      <section className="space-y-3" aria-labelledby="acc-nets">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h3 id="acc-nets">Red del evento</h3>
+          <Button variant="outline" size="sm" onClick={trustMine} disabled={!nets.data || nets.data.my_ip_trusted}>
+            <Wifi /> Marcar mi red actual como red del evento
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          En el wifi del lugar casi todos comparten una IP pública. Las redes marcadas acá tienen un límite de intentos fallidos mucho más alto y
+          bloqueos cortos. Conectate al wifi del evento y marcala antes de abrir las puertas.
+          {nets.data && (
+            <>
+              {" "}
+              Tu IP ahora: <span className="num">{nets.data.my_ip}</span>
+              {nets.data.my_ip_trusted ? " (red del evento)." : "."}
+            </>
+          )}
+        </p>
+        {nets.error ? (
+          <Failed message={nets.error} retry={nets.reload} />
+        ) : nets.data && nets.data.networks.length > 0 ? (
+          <ul className="divide-y rounded-xl border bg-surface">
+            {nets.data.networks.map((n) => (
+              <li key={n.cidr} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <span className="num font-medium">{n.cidr}</span>
+                  {n.label && <span className="ml-2 text-sm text-muted-foreground">{n.label}</span>}
+                  <p className="text-sm text-muted-foreground">Ingresos fallidos (5 min): {n.failed_5m}</p>
+                </div>
+                {n.id != null ? (
+                  <Button variant="ghost" size="sm" onClick={() => untrust(n.id as number, n.cidr)}>
+                    <Trash2 /> Sacar
+                  </Button>
+                ) : (
+                  <Pill>Config</Pill>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          nets.data && <p className="rounded-xl border border-dashed px-5 py-4 text-center text-muted-foreground">Todavía no marcaste ninguna red.</p>
+        )}
+      </section>
 
       <section className="space-y-3" aria-labelledby="acc-teams">
         <div className="flex flex-wrap items-end justify-between gap-3">

@@ -12,11 +12,15 @@ Teams, jurors, mentors and the organizer log in with one code each. Codes were s
 - Rows inserted with a plain `code` (seed scripts, tests) are hashed at boot and on login, and the plain value is nulled. The app database role cannot select `code` or `code_hash`.
 - Each account has a `session_version` that is part of the JWT. Rotating or disabling bumps it, and every request checks it, so old sessions die.
 - The organizer cannot be created, rotated or disabled through the API (and RLS refuses it). `infra/scripts/rotate-organizer-code.sh` does it, and keeps the plain code only in Secrets Manager (`gtmlab/organizer-code`) so the owner can recover it. The `gtmlab/demo-codes` secret is gone: no other code is kept in plain text.
-- Public dev codes (`seed_dev.sql`) are refused when `GTMLAB_ENV=production`.
+- The service fails closed: `GTMLAB_ENV` defaults to `production`, which refuses the public dev codes (`seed_dev.sql`) and any code shorter than 8 characters. Local runs, tests and the dry run set `GTMLAB_ENV=local`.
+- Scripts generate and hash codes on the operator's machine, so ECS overrides, CloudTrail and CloudWatch only see hashes.
+- Login limits are per IP (the viewer address CloudFront appends to `X-Forwarded-For`) and never block a right code. Global floods only raise an alert.
 
 ## Consequences
 
+- Migration 033 cannot be rolled back with an image alone: an image from before it cannot log anyone in. Rolling back past this deploy means restoring the RDS snapshot taken before it, plus the previous image.
+- The deploy kills old sessions and short codes; go-live needs `make cloud-organizer-code` and a bulk rotation (RUNBOOK-003).
 - A lost code cannot be recovered, only replaced. This is why the UI shows it once with a clear warning.
 - Every authenticated request costs one primary-key lookup for the session check.
-- The login limiter lives in process memory. With one ECS task that is exact; with several, the limit applies per task.
+- The login limiter lives in process memory, so the event runs at `desired_count = 1`; with several tasks the limit would apply per task.
 - A second factor for the organizer is a follow-up.

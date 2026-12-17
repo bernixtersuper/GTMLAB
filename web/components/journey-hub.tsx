@@ -71,35 +71,51 @@ function ProgressRing({ done, total, accent }: { done: number; total: number; ac
   );
 }
 
-/** "Lo que sigue ahora": the current step as one big card. A slow light runs along its border; no tilt. */
+/** Hero variant. "plain": sub-items and arrow. "ring": the same plus the progress ring. */
+const HERO_VARIANT: "plain" | "ring" = "plain";
+
+/**
+ * "Lo que sigue ahora": the current step as one big card, whole card clickable (owner feedback #3).
+ * Sub-items say what the step asks for; a soft accent glow sits behind the card, outside its box.
+ */
 function Hero({ meta, step, done, extra }: { meta: StepMeta; step: JourneyStep | undefined; done: number; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
   return (
-    <Link
-      href={meta.href}
-      style={{ "--vc": accent } as React.CSSProperties}
-      className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 sm:flex-row sm:items-center sm:gap-8 sm:p-9"
-    >
-      <span className="block flex-1">
-        <span className="inline-flex items-center gap-2 text-sm" style={{ color: accent }}>
-          <span className="size-2 rounded-full" style={{ background: accent }} aria-hidden />
-          {STATUS_ES.current}
+    <div className="relative animate-unlock" style={{ "--vc": accent } as React.CSSProperties}>
+      <span className="hero-glow" aria-hidden />
+      <Link
+        href={meta.href}
+        className="hero-card group relative flex flex-col gap-6 rounded-3xl border bg-surface p-6 outline-offset-4 focus-visible:outline-2 sm:flex-row sm:items-center sm:gap-10 sm:p-9"
+      >
+        <span className="block flex-1">
+          <span className="block text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{STATUS_ES.current}</span>
+          <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
+          <span className="mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 sm:gap-8">
+            <span className="block">
+              <span className="block text-sm text-muted-foreground">Qué resolvés</span>
+              <span className="mt-1 block leading-snug text-foreground/90">{meta.goal}</span>
+            </span>
+            {step?.needs_es && (
+              <span className="block">
+                <span className="block text-sm text-muted-foreground">Para avanzar</span>
+                <span className="mt-1 block leading-snug text-foreground/90">{step.needs_es}</span>
+              </span>
+            )}
+          </span>
+          {extra}
+          {step?.override && <span className="mt-3 block text-sm text-warning">Te lo abrió la organización.</span>}
         </span>
-        <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
-        <span className="mt-3 block max-w-xl text-lg leading-snug text-foreground/85">{meta.goal}</span>
-        {extra}
-        {step?.override && <span className="mt-3 block text-sm text-warning">Te lo abrió la organización.</span>}
-      </span>
-      <span className="flex items-center justify-between gap-6 sm:flex-col sm:justify-center">
-        <ProgressRing done={done} total={STEPS.length} accent={accent} />
-        <span
-          className="flex size-12 shrink-0 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1"
-          aria-hidden
-        >
-          <ArrowRight className="size-5" />
+        <span className="flex items-center justify-between gap-6 sm:flex-col sm:justify-center">
+          {HERO_VARIANT === "ring" && <ProgressRing done={done} total={STEPS.length} accent={accent} />}
+          <span
+            className="ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1 sm:ml-0"
+            aria-hidden
+          >
+            <ArrowRight className="size-5" />
+          </span>
         </span>
-      </span>
-    </Link>
+      </Link>
+    </div>
   );
 }
 
@@ -233,41 +249,37 @@ function useSideStats(): Record<string, string | null> {
   };
 }
 
-/** Side quests: a stacked list, each row lifts on hover. No icons, no tilt. */
+/** Side quests: cards that swipe on phones, four up from lg. No icons, no tilt: a calm lift on hover. */
 export function SideQuests() {
   const stats = useSideStats();
   return (
-    <ul className="overflow-hidden rounded-2xl border bg-surface">
+    <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
       {SIDE_QUESTS.map((q, i) => {
         const accent = SIDE_ACCENT[q.id] ?? "var(--foreground)";
         const stat = stats[q.id];
         return (
-          <li key={q.id} className="animate-unlock border-t first:border-t-0" style={{ animationDelay: `${i * 70}ms` }}>
-            <Link
-              href={q.href}
-              style={{ "--vc": accent } as React.CSSProperties}
-              className="quest-row group relative flex items-center gap-4 px-5 py-4 outline-none focus-visible:bg-surface-2 sm:gap-6 sm:px-6 sm:py-5"
-            >
-              <span className="quest-bar absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: accent }} aria-hidden />
-              <span className="block min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-6">
-                <span className="block font-heading text-xl font-semibold tracking-tight sm:w-40 sm:shrink-0">{q.title}</span>
-                <span className="mt-1 block leading-snug text-muted-foreground sm:mt-0">{q.goal}</span>
-                {stat && (
-                  <span className="num mt-2 block text-sm sm:hidden" style={{ color: accent }}>
-                    {stat}
-                  </span>
-                )}
+          <Link
+            key={q.id}
+            href={q.href}
+            style={{ "--vc": accent, animationDelay: `${i * 70}ms` } as React.CSSProperties}
+            className="quest-card group animate-unlock flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-5 outline-offset-4 focus-visible:outline-2 sm:w-auto"
+          >
+            <span className="flex h-8 items-center justify-between gap-3">
+              <span className="num text-sm" style={{ color: accent }}>
+                {stat}
               </span>
-              {stat && (
-                <span className="num hidden shrink-0 text-sm sm:block" style={{ color: accent }}>
-                  {stat}
-                </span>
-              )}
-              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-[transform,color] duration-200 group-hover:translate-x-1 group-hover:text-[var(--vc)] group-focus-visible:translate-x-1" aria-hidden />
-            </Link>
-          </li>
+              <span
+                className="flex size-8 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1"
+                aria-hidden
+              >
+                <ArrowRight className="size-4" />
+              </span>
+            </span>
+            <span className="mt-5 block font-heading text-xl font-semibold tracking-tight">{q.title}</span>
+            <span className="mt-1 block leading-snug text-muted-foreground">{q.goal}</span>
+          </Link>
         );
       })}
-    </ul>
+    </div>
   );
 }

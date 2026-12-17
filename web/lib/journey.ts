@@ -92,3 +92,8 @@ export function unlockHint(step: JourneyStep, journey: JourneyStep[]): string {
   if (!by) return "Todavía está cerrado.";
   return `Primero terminá ${STEP_BY_ID[by.id].title}: ${by.needs_es}`;
 }
+
+/** Onboarding counter: the big two-digit numeral ("01"), shown before a small "de 4" (005 FR-04). */
+export function stepNumeral(n: number): string {
+  return String(Math.trunc(n)).padStart(2, "0");
+}

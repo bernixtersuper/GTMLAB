@@ -157,3 +157,12 @@ async def test_002_fr10_rulings_cannot_be_changed_or_deleted(client, teams):
     async with teams.connection() as conn:
         with pytest.raises(psycopg.errors.Error):
             await conn.execute("delete from case_ruling")
+
+
+async def test_002_fr16_fr20_jury_reads_decision_log_and_team_gets_403(client, teams):
+    h, _ = await resolved_case(client, teams, "rl-a", "RLA001")
+    got = client.get("/jury/teams/rl-a/decisions", headers=auth(client, "JURY01"))
+    assert got.status_code == 200
+    assert any(d["kind"] == "case" for d in got.json())
+    assert client.get("/jury/teams/rl-a/decisions", headers=h).status_code == 403
+    assert client.get("/jury/teams/rl-a/decisions").status_code == 401

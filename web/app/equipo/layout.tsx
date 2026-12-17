@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Bell, Lock, Rocket, Trophy, X } from "lucide-react";
+import { ArrowLeft, Lock, Rocket, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -8,40 +8,16 @@ import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
 import { AgendaSummary } from "@/components/agenda";
 import { SectionScope } from "@/components/section-scope";
+import { StaffMessages } from "@/components/staff-messages";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { dateTime } from "@/lib/format";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
 import { sectionForPath } from "@/lib/section";
 import { clock, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
-import type { AchievementTree, StaffMessage } from "@/lib/types";
+import type { AchievementTree } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const URGENT_SOON_MS = 15 * 60_000; // FR-31: emphasis in the last 15 minutes
-
-function useSeen(teamId: string | null | undefined) {
-  const key = `gtmlab.seen.${teamId ?? "-"}`;
-  const [seen, setSeen] = useState<string[]>([]);
-  useEffect(() => {
-    try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from localStorage
-      setSeen(JSON.parse(localStorage.getItem(key) ?? "[]"));
-    } catch {
-      /* private mode: nothing remembered */
-    }
-  }, [key]);
-  const mark = (ids: string[]) => {
-    const next = [...new Set([...seen, ...ids])].slice(-200);
-    setSeen(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(next));
-    } catch {
-      /* ignore */
-    }
-  };
-  return { seen, mark };
-}
 
 /**
  * 004 FR-08: announce each newly unlocked achievement once, on any tab. Remembered per team in
@@ -122,46 +98,13 @@ function Countdown() {
   );
 }
 
-function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClose: () => void }) {
-  return (
-    <SheetContent side="right" className="w-full gap-0 border-l bg-background p-0 sm:max-w-md">
-      <div className="border-b px-5 py-4">
-        <SheetTitle className="text-lg font-semibold">Mensajes del staff</SheetTitle>
-        <SheetDescription>Avisos de la organización, mentores y jurado.</SheetDescription>
-      </div>
-      <div className="flex-1 space-y-2 overflow-y-auto p-4">
-        {messages.length === 0 && <p className="py-8 text-center text-muted-foreground">Todavía no hay mensajes.</p>}
-        {messages.map((m) => (
-          <div key={m.id} className={cn("rounded-xl border p-4", m.level === "urgent" ? "border-input bg-surface-2" : "bg-surface")}>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium text-muted-foreground">{{ organizer: "Organización", mentor: "Mentores", juror: "Jurado" }[m.from_role]}</span>
-              {m.level === "urgent" && <span className="text-sm font-medium text-foreground">Urgente</span>}
-              <span className="num ml-auto text-sm text-muted-foreground">{dateTime(m.created_at)}</span>
-            </div>
-            <p className="mt-1.5">{m.body}</p>
-            {m.link && (
-              <Link href={m.link.startsWith("case:") ? "/equipo/casos" : m.link} onClick={onClose} className="mt-2 inline-block text-sm font-medium hover:underline">
-                Ir →
-              </Link>
-            )}
-          </div>
-        ))}
-      </div>
-    </SheetContent>
-  );
-}
-
 function EventBar() {
-  const { session, cash, messages, achievements, launchWindow, journey } = useTeam();
+  const { session, cash, achievements, launchWindow, journey } = useTeam();
   const path = usePathname();
   // 005: Lanzar shows only while its step is open, so a locked path never offers a way around it
   const launchStep = journey?.find((j) => j.id === "launch");
   const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar" && launchStep?.status !== "locked";
-  const [panel, setPanel] = useState<"none" | "messages">("none");
-  const { seen, mark } = useSeen(session?.team_id);
   useUnlockToasts(session?.team_id, achievements);
-  const unseen = (messages ?? []).filter((m) => !seen.includes(m.id));
-  const urgent = unseen.find((m) => m.level === "urgent");
   const low = cash?.runway_launches != null && cash.runway_launches < 1.5;
 
   return (
@@ -193,38 +136,9 @@ function EventBar() {
               </Link>
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative shrink-0"
-            aria-label={`Mensajes${unseen.length ? `, ${unseen.length} sin leer` : ""}`}
-            onClick={() => {
-              setPanel("messages");
-              mark((messages ?? []).map((m) => m.id));
-            }}
-          >
-            <Bell />
-            {unseen.length > 0 && (
-              <span className="absolute top-2 right-2 size-2 rounded-full bg-foreground" />
-            )}
-          </Button>
+          <StaffMessages />
         </div>
-        {urgent && (
-          <div className="border-t bg-surface">
-            <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-6">
-              <span className="size-1.5 shrink-0 rounded-full bg-brand" />
-              <p className="min-w-0 flex-1">{urgent.body}</p>
-              <button aria-label="Cerrar aviso" onClick={() => mark([urgent.id])} className="rounded p-1 text-muted-foreground hover:bg-white/[0.06] hover:text-foreground">
-                <X className="size-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </header>
-
-      <Sheet open={panel === "messages"} onOpenChange={(o) => setPanel(o ? "messages" : "none")}>
-        <MessagesPanel messages={messages ?? []} onClose={() => setPanel("none")} />
-      </Sheet>
     </>
   );
 }

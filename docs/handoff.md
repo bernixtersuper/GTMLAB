@@ -2,6 +2,20 @@
 
 Uriel built this branch with Claude Code and had to leave before finishing, so this note is how the next person picks it up. Spec: [`docs/specs/001-gtm-lab-agent/`](specs/001-gtm-lab-agent/) (requirements → design → plan; task IDs T-xx come from `plan.md`). Repo rules: [`CONTRIBUTING.md`](../CONTRIBUTING.md) and [`CLAUDE.md`](../CLAUDE.md).
 
+## State on 17 Dec
+
+The handoff below is from 1 Dec and the rest of this file keeps that date. Since then the team app, the engine and the deploy moved a lot; epic [#102](https://github.com/bernixtersuper/GTMLAB/issues/102) (feedback of 17 Dec) tracks the work, and PRs #108 to #134 are merged. Read these first:
+
+- Specs: [`docs/specs/README.md`](specs/README.md) has the status of 001 to 006 checked against `main`.
+- Web is on Vercel and the USD 100 cap is gone ([ADR-0010](adr/0010-vercel-web-aws-agent-and-github-actions-cd.md)). Blocker 3 below (no web front end) and the Engine schema one are closed.
+- Open items:
+  - [#66](https://github.com/bernixtersuper/GTMLAB/issues/66): Bedrock model access and the 003 eval suites (blocker 1 below is still true until it closes).
+  - [#68](https://github.com/bernixtersuper/GTMLAB/issues/68): dry run and code freeze.
+  - [#69](https://github.com/bernixtersuper/GTMLAB/issues/69): AWS teardown and data retention after the event.
+  - [#109](https://github.com/bernixtersuper/GTMLAB/pull/109) (open PR for issue [#105](https://github.com/bernixtersuper/GTMLAB/issues/105)): rewrite the jury rubric around human work.
+  - [#127](https://github.com/bernixtersuper/GTMLAB/issues/127): staff and jury polish.
+  - [#135](https://github.com/bernixtersuper/GTMLAB/issues/135): close SSE streams on shutdown so reloads and deploys don't hang (PR [#136](https://github.com/bernixtersuper/GTMLAB/pull/136) open).
+
 ## What runs where
 
 | | Local | AWS (sa-east-1) |

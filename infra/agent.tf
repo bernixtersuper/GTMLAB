@@ -141,6 +141,7 @@ resource "aws_ecs_task_definition" "agent" {
     name         = "agent"
     image        = "${aws_ecr_repository.agent.repository_url}:${var.image_tag}"
     essential    = true
+    stopTimeout  = 30 # SIGTERM to SIGKILL; above uvicorn's --timeout-graceful-shutdown (10 s)
     portMappings = [{ containerPort = 8000, protocol = "tcp" }]
     environment = [
       { name = "GTMLAB_LLM_BACKEND", value = var.llm_backend },
@@ -180,7 +181,7 @@ resource "aws_lb_target_group" "agent" {
   protocol             = "HTTP"
   target_type          = "ip"
   vpc_id               = aws_vpc.main.id
-  deregistration_delay = 30
+  deregistration_delay = 15 # SSE streams end on SIGTERM and reconnect; a longer drain buys nothing
   health_check {
     path                = "/health"
     healthy_threshold   = 2

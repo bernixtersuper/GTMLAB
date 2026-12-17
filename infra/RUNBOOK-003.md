@@ -86,7 +86,7 @@ make cloud-seed
 make cloud-verify
 ```
 
-Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran through the engine: 003-launch-2 reach … clicks … buyers …`. That is the acceptance criterion "dry-run URL launches with the engine". It logs in as the organizer and as Equipo Ensayo with codes from the `gtmlab/demo-codes` secret. Re-running it after the launch exists only repeats the market check.
+Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran through the engine: 003-launch-2 reach … clicks … buyers …`. That is the acceptance criterion "dry-run URL launches with the engine". It logs in as the organizer with the code from the `gtmlab/organizer-code` secret and gets a fresh code for Equipo Ensayo from the API. Re-running it after the launch exists only repeats the market check.
 
 ### 6. Web (Vercel) and CD (ADR-0010)
 
@@ -214,3 +214,24 @@ Why TRUNCATE and not DROP DATABASE: a drop needs every connection closed (the se
 Rollback: restore `gtmlab-pre-reset-*` to a new instance and point the `gtmlab/database-url` secret at it, as in the "Bad data in the DB" row below. Delete the snapshot on 20 Dec with the others.
 
 Local equivalent: `make reset-local CONFIRM=wipe-event-data [LOCAL_DB=gtmlab]` runs the same code on the compose Postgres (it empties your local teams). Tested by `agent/tests/test_156_reset_event_data.py`. Never run the script against AWS to try it out.
+
+## Códigos para el evento (#157)
+
+Codes are stored hashed; nobody can read one back. A code is shown once, when it is created or rotated. Rotating or disabling an account closes all of its open sessions.
+
+**Before doors open**
+
+1. `make cloud-seed` (first time only: creates the 10 teams, `team-ensayo` and the demo staff).
+2. `make cloud-organizer-code` creates the organizer code (20 characters, `XXXX-XXXX-XXXX-XXXX-XXXX`) and prints it once. It is also kept in Secrets Manager. Recover it with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/organizer-code --query SecretString --output text`.
+3. Log in at `/staff` as the organizer, open **Cuentas** and press **Generar códigos nuevos para todos**. The list shows once: copy it or print it and hand each team its code. Do this after any rehearsal, so the event codes are new.
+4. Rotate the organizer code again after the event (`make cloud-organizer-code`).
+
+**On the night**
+
+- A team lost its code: Cuentas, row of the team, **Nuevo código**. Give it the new code; the old one and its sessions stop working.
+- Add a juror or mentor: Cuentas, **Nuevo jurado / mentor**, name and role, **Crear cuenta**. Write down the code from the dialog and hand it over. The new juror can score right away; team totals average only the jurors who scored a full sheet, so someone who joins late does not need to review every team.
+- A code leaked or someone left: **Desactivar** on the row (or **Nuevo código** to replace it). Disabling keeps the scores and messages of that person. **Reactivar** undoes it.
+- The panel shows failed logins. Logins are rate limited (10 wrong codes per minute per IP, then 429 with backoff); the admin code has a stricter limit (5 wrong tries per 15 minutes per IP) and each failed try shows as an alert.
+- The organizer account cannot be created, rotated or disabled from the app, only with `make cloud-organizer-code`. Its sessions last 12 hours.
+
+Follow-up, not built: a second factor (TOTP) for the organizer.

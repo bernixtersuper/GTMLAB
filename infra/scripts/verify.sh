@@ -2,21 +2,20 @@
 # Post-deploy check for spec 003 (T-50): the market is loaded and a dry-run launch runs through the
 # engine. Writes one launch for the dry-run team `team-ensayo` ("Equipo Ensayo"); that data stays.
 #
-#   verify.sh                      URL from Terraform, codes from Secrets Manager (gtmlab/demo-codes)
+#   verify.sh                      URL from Terraform, organizer code from Secrets Manager
+#                                  (gtmlab/organizer-code); the dry-run team gets a fresh code from the API
 #   API_URL=http://localhost:8030 ORG_CODE=ORG001 TEAM_CODE=EQ1A2B verify.sh      against a local stack
 set -euo pipefail
 export AWS_PAGER=""
 cd "$(dirname "$0")/.."
 
-if [ -z "${API_URL:-}" ] || [ -z "${ORG_CODE:-}" ] || [ -z "${TEAM_CODE:-}" ]; then
+if [ -z "${API_URL:-}" ] || [ -z "${ORG_CODE:-}" ]; then
   export AWS_REGION=$(terraform output -raw region)
   API_URL=${API_URL:-$(terraform output -raw api_url)}
-  CODES=$(aws secretsmanager get-secret-value --secret-id "$(terraform output -raw demo_codes_secret)" \
-    --query SecretString --output text)
-  ORG_CODE=${ORG_CODE:-$(sed -n 's/^Organización 1 (organizer): //p' <<<"$CODES")}
-  TEAM_CODE=${TEAM_CODE:-$(sed -n 's/^Equipo Ensayo: //p' <<<"$CODES")}
+  ORG_CODE=${ORG_CODE:-$(aws secretsmanager get-secret-value --secret-id "$(terraform output -raw organizer_code_secret)" \
+    --query SecretString --output text)}
 fi
-[ -n "$ORG_CODE" ] && [ -n "$TEAM_CODE" ] || { echo "missing codes: run make cloud-seed first"; exit 1; }
+[ -n "$ORG_CODE" ] || { echo "missing organizer code: run make cloud-organizer-code first"; exit 1; }
 
 ok() { printf 'ok   %s\n' "$*"; }
 die() { printf 'FAIL %s\n' "$*" >&2; exit 1; }
@@ -41,6 +40,8 @@ N=$(req POST /organizer/market/query "$ORG" '{}' | jq '.total // .n // .count //
 [ "${N:-0}" = 10000 ] || die "market query returned ${N:-nothing} personas, expected 10000"
 ok "market loaded: $N personas, $ZONES zones"
 
+# a fresh code for the dry-run team, so no team code has to be kept anywhere
+[ -n "${TEAM_CODE:-}" ] || TEAM_CODE=$(req POST /organizer/teams/team-ensayo/rotate-code "$ORG" | jq -r .code)
 TEAM=$(login "$TEAM_CODE"); [ -n "$TEAM" ] && [ "$TEAM" != null ] || die "team login"
 W=$(req GET /launches/window "$TEAM")
 if [ "$(jq -r .launches_done <<<"$W")" -gt 0 ]; then

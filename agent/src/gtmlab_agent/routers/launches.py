@@ -14,7 +14,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import alliances, classify, classify_llm, company, launches, verticals
+from gtmlab_agent import alliances, approaches, classify, classify_llm, company, launches, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.company import Conn
@@ -90,8 +90,8 @@ def _window_view(w: launches.Window, cash_usd: float) -> dict[str, Any]:
 
 
 async def _cost_factors(conn: Conn, team: str, budget: channels.Budget) -> dict[str, float]:
-    """channel id -> share of its list price this team pays; 409 when a shared buy names a team
-    that isn't the caller's active ally (FR-16)."""
+    """channel id -> share of its list price this team pays: the ally split (FR-16, 409 when a
+    shared buy names a team that isn't the caller's active ally) times an influencer deal (FR-14)."""
     out: dict[str, float] = {}
     for channel_id, ally in launches.shared_allies(budget).items():
         factor = await launches.shared_cost_factor(conn, team, ally)
@@ -99,6 +99,11 @@ async def _cost_factors(conn: Conn, team: str, budget: channels.Budget) -> dict[
             no_ally = await alliances.active_ally(conn, team) is None
             raise HTTPException(409, NO_ALLY_ES if no_ally else NOT_ALLY_ES)
         out[channel_id] = factor
+    # an accepted influencer deal (FR-14) prices the buy at the deal's share of the list price
+    deals = await approaches.active_deals(conn, team) if budget.influencers else {}
+    for buy in budget.influencers:
+        if deal := deals.get(buy.id):
+            out[buy.id] = round(out.get(buy.id, 1.0) * float(deal["price_factor"]), 6)
     return out
 
 

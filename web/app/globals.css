@@ -349,54 +349,79 @@ a:focus-visible .route-now {
 }
 
 /*
- * 005 hub, owner feedback #3. Hero: a blurred accent shape behind the card (outside its box) that
- * breathes very slowly. Side quests: lift and shadow on hover. Ring: fills once on enter.
+ * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
+ * body, >= 4.6:1 muted on every route accent). A soft light follows the pointer; pressing dips the
+ * card and a ripple spreads from the press point. Side quests use .vcard (above).
  */
-.hero-glow {
-  position: absolute;
-  inset: 18% 4% -14% 4%;
-  z-index: 0;
-  border-radius: 9999px;
-  background: color-mix(in srgb, var(--vc) 55%, transparent);
-  filter: blur(64px);
-  opacity: 0.32;
-  pointer-events: none;
-  animation: hero-breathe 7s ease-in-out infinite alternate;
-}
-@keyframes hero-breathe {
-  from { opacity: 0.26; transform: scale(0.97); }
-  to { opacity: 0.38; transform: scale(1.02); }
-}
 .hero-card {
-  transition: border-color 200ms ease-out;
+  --x: 50%;
+  --y: 50%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--vc);
+  color: #0a0a0a;
+  transition: transform 160ms ease-out, box-shadow 200ms ease-out;
 }
-.hero-card:hover,
-.hero-card:focus-visible {
-  border-color: color-mix(in srgb, var(--vc) 40%, var(--border));
+.hero-card .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 72%, var(--vc));
 }
-@keyframes ring-fill {
-  from { stroke-dashoffset: var(--ring-c); }
+.hero-card .hero-rule {
+  border-color: color-mix(in srgb, #0a0a0a 18%, transparent);
 }
-.ring-fill {
-  animation: ring-fill 700ms ease-out both;
+.hero-card .hero-arrow {
+  border-color: color-mix(in srgb, #0a0a0a 30%, transparent);
+  transition: transform 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out;
 }
-.quest-card {
-  transition: transform 200ms ease-out, box-shadow 200ms ease-out, border-color 200ms ease-out;
+.hero-card:hover .hero-arrow,
+.hero-card:focus-visible .hero-arrow {
+  background: #0a0a0a;
+  color: var(--vc);
 }
-.quest-card:hover,
-.quest-card:focus-visible {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--vc) 30%, var(--border));
-  box-shadow: 0 18px 36px -22px color-mix(in srgb, var(--vc) 55%, black);
+.hero-spot,
+.hero-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+.hero-spot {
+  opacity: 0;
+  background: radial-gradient(420px circle at var(--x) var(--y), rgb(255 255 255 / 0.32), transparent 60%);
+  transition: opacity 200ms ease-out;
+}
+.hero-card:hover .hero-spot {
+  opacity: 1;
+}
+.hero-card:hover {
+  box-shadow: 0 24px 48px -28px var(--vc);
+}
+.hero-card:active {
+  transform: scale(0.985);
+}
+.hero-ripple {
+  opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgb(255 255 255 / 0.45) 0, rgb(255 255 255 / 0.3) 5%, transparent 9%);
+  background-size: 100% 100%;
+}
+@keyframes hero-ripple {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(6); }
+}
+.hero-card[data-pressed] .hero-ripple {
+  transform-origin: var(--x) var(--y);
+  animation: hero-ripple 280ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-glow,
-  .ring-fill {
-    animation: none;
+  .hero-spot {
+    display: none;
   }
-  .quest-card:hover,
-  .quest-card:focus-visible {
+  .hero-card:active {
     transform: none;
+  }
+  .hero-card[data-pressed] .hero-ripple {
+    animation: none;
   }
 }
 

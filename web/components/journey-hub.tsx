@@ -14,10 +14,9 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useApi } from "@/lib/api";
+import { useRef } from "react";
 import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
-import { useTeam } from "@/lib/team";
-import type { Cash, Decision, FeedPost } from "@/lib/types";
+import type { Cash } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
@@ -31,7 +30,7 @@ export const STEP_LOOK: Record<StepId, { Icon: LucideIcon; accent: string }> = {
   pitch: { Icon: Presentation, accent: "#facc15" },
 };
 
-/** Side quests carry no icon (owner feedback #2): colour and, where it exists, a live figure. */
+/** Side quests carry no icon (owner feedback #2); the colour only tints the hover glow. */
 const SIDE_ACCENT: Record<string, string> = {
   social: "#38bdf8",
   alliances: "#fb923c",
@@ -41,81 +40,83 @@ const SIDE_ACCENT: Record<string, string> = {
 
 const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;
 
-/** Steps done out of the whole route, as a ring. Says where the team is, so it earns its place. */
-function ProgressRing({ done, total, accent }: { done: number; total: number; accent: string }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="relative flex size-24 shrink-0 items-center justify-center" role="img" aria-label={`${done} de ${total} pasos listos`}>
-      <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90" aria-hidden>
-        <circle cx="40" cy="40" r={r} fill="none" stroke="var(--border)" strokeWidth="5" />
-        <circle
-          className="ring-fill"
-          cx="40"
-          cy="40"
-          r={r}
-          fill="none"
-          stroke={accent}
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - done / total)}
-          style={{ "--ring-c": c } as React.CSSProperties}
-        />
-      </svg>
-      <span className="num text-xl" aria-hidden>
-        {done}
-        <span className="text-faint">/{total}</span>
-      </span>
-    </span>
-  );
+/** Pointer position inside an element as CSS vars (--x, --y), written straight to it so moving never re-renders. */
+function trackPointer(el: HTMLElement, e: React.PointerEvent, tiltDeg = 0) {
+  const r = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width;
+  const py = (e.clientY - r.top) / r.height;
+  el.style.setProperty("--x", `${(px * 100).toFixed(1)}%`);
+  el.style.setProperty("--y", `${(py * 100).toFixed(1)}%`);
+  if (tiltDeg && e.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.style.setProperty("--ry", `${((px - 0.5) * 2 * tiltDeg).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${(-(py - 0.5) * 2 * tiltDeg).toFixed(2)}deg`);
+  }
 }
 
-/** Hero variant. "plain": sub-items and arrow. "ring": the same plus the progress ring. */
-const HERO_VARIANT: "plain" | "ring" = "plain";
+function resetPointer(el: HTMLElement) {
+  el.style.setProperty("--rx", "0deg");
+  el.style.setProperty("--ry", "0deg");
+  el.style.setProperty("--x", "50%");
+  el.style.setProperty("--y", "0%");
+}
+
+const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
 
 /**
- * "Lo que sigue ahora": the current step as one big card, whole card clickable (owner feedback #3).
- * Sub-items say what the step asks for; a soft accent glow sits behind the card, outside its box.
+ * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
+ * text (AA on every accent). On hover a soft light follows the pointer inside the card; on press it
+ * dips and a ripple spreads from the press point (< 300 ms). Both are off under reduced motion.
  */
-function Hero({ meta, step, done, extra }: { meta: StepMeta; step: JourneyStep | undefined; done: number; extra?: React.ReactNode }) {
+function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
+  const ref = useRef<HTMLAnchorElement>(null);
+  function press(e: React.PointerEvent<HTMLAnchorElement>) {
+    const el = ref.current;
+    if (!el) return;
+    trackPointer(el, e);
+    // Restart the ripple: drop the attribute, force a reflow, set it again.
+    el.removeAttribute("data-pressed");
+    void el.offsetWidth;
+    el.setAttribute("data-pressed", "");
+  }
   return (
-    <div className="relative animate-unlock" style={{ "--vc": accent } as React.CSSProperties}>
-      <span className="hero-glow" aria-hidden />
-      <Link
-        href={meta.href}
-        className="hero-card group relative flex flex-col gap-6 rounded-3xl border bg-surface p-6 outline-offset-4 focus-visible:outline-2 sm:flex-row sm:items-center sm:gap-10 sm:p-9"
-      >
-        <span className="block flex-1">
-          <span className="block text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">{STATUS_ES.current}</span>
-          <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
-          <span className="mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 sm:gap-8">
+    <Link
+      ref={ref}
+      href={meta.href}
+      onPointerMove={(e) => ref.current && trackPointer(ref.current, e)}
+      onPointerDown={press}
+      onPointerLeave={() => ref.current && resetPointer(ref.current)}
+      onAnimationEnd={(e) => e.animationName === "hero-ripple" && ref.current?.removeAttribute("data-pressed")}
+      style={{ "--vc": accent } as React.CSSProperties}
+      className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground sm:flex-row sm:items-center sm:gap-10 sm:p-9"
+    >
+      <span className="hero-spot" aria-hidden />
+      <span className="hero-ripple" aria-hidden />
+      <span className="relative block flex-1">
+        <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{STATUS_ES.current}</span>
+        <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
+        <span className="hero-rule mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 sm:gap-8">
+          <span className="block">
+            <span className="hero-muted block text-sm font-medium">Qué resolvés</span>
+            <span className="mt-1 block leading-snug">{meta.goal}</span>
+          </span>
+          {step?.needs_es && (
             <span className="block">
-              <span className="block text-sm text-muted-foreground">Qué resolvés</span>
-              <span className="mt-1 block leading-snug text-foreground/90">{meta.goal}</span>
+              <span className="hero-muted block text-sm font-medium">Para avanzar</span>
+              <span className="mt-1 block leading-snug">{step.needs_es}</span>
             </span>
-            {step?.needs_es && (
-              <span className="block">
-                <span className="block text-sm text-muted-foreground">Para avanzar</span>
-                <span className="mt-1 block leading-snug text-foreground/90">{step.needs_es}</span>
-              </span>
-            )}
-          </span>
-          {extra}
-          {step?.override && <span className="mt-3 block text-sm text-warning">Te lo abrió la organización.</span>}
+          )}
         </span>
-        <span className="flex items-center justify-between gap-6 sm:flex-col sm:justify-center">
-          {HERO_VARIANT === "ring" && <ProgressRing done={done} total={STEPS.length} accent={accent} />}
-          <span
-            className="ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1 sm:ml-0"
-            aria-hidden
-          >
-            <ArrowRight className="size-5" />
-          </span>
-        </span>
-      </Link>
-    </div>
+        {extra}
+        {step?.override && <span className="mt-3 block text-sm font-medium">Te lo abrió la organización.</span>}
+      </span>
+      <span
+        className="hero-arrow relative ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border transition-transform duration-200 group-hover:translate-x-1 group-focus-visible:translate-x-1 sm:ml-0"
+        aria-hidden
+      >
+        <ArrowRight className="size-5" />
+      </span>
+    </Link>
   );
 }
 
@@ -224,62 +225,47 @@ export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; 
   const cur = journey?.find((j) => j.status === "current");
   const meta = STEPS.find((m) => m.id === cur?.id);
   if (!meta) return null;
-  const done = journey?.filter((j) => j.status === "done").length ?? 0;
   // On Caja the team's own balance is the one figure worth showing up front.
   const extra =
     meta.id === "cash" && cash ? (
-      <span className="num mt-4 block text-2xl" style={{ color: STEP_LOOK.cash.accent }}>
+      <span className="num mt-4 block text-2xl">
         USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}
       </span>
     ) : undefined;
-  return <Hero meta={meta} step={cur} done={done} extra={extra} />;
+  return <Hero meta={meta} step={cur} extra={extra} />;
 }
 
-/** One live figure per side quest, from data the team already has. Null when there is nothing honest to show. */
-function useSideStats(): Record<string, string | null> {
-  const { session, achievements } = useTeam();
-  const feed = useApi<FeedPost[]>("/feed");
-  const decisions = useApi<Decision[]>("/decisions");
-  const mine = feed.data?.filter((p) => p.team.id === session?.team_id).length;
-  return {
-    social: mine == null ? null : mine === 1 ? "1 posteo tuyo" : `${mine} posteos tuyos`,
-    alliances: null,
-    achievements: achievements ? `${achievements.unlocked_count} de ${achievements.nodes.length}` : null,
-    decisions: decisions.data ? (decisions.data.length === 1 ? "1 anotada" : `${decisions.data.length} anotadas`) : null,
-  };
-}
-
-/** Side quests: cards that swipe on phones, four up from lg. No icons, no tilt: a calm lift on hover. */
-export function SideQuests() {
-  const stats = useSideStats();
+/** One side quest: the vertical-card treatment (tilt and pointer glow), no icon, no arrow (owner feedback #5). */
+function QuestCard({ quest, i }: { quest: (typeof SIDE_QUESTS)[number]; i: number }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const accent = SIDE_ACCENT[quest.id] ?? "var(--foreground)";
   return (
-    <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-1 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-      {SIDE_QUESTS.map((q, i) => {
-        const accent = SIDE_ACCENT[q.id] ?? "var(--foreground)";
-        const stat = stats[q.id];
-        return (
-          <Link
-            key={q.id}
-            href={q.href}
-            style={{ "--vc": accent, animationDelay: `${i * 70}ms` } as React.CSSProperties}
-            className="quest-card group animate-unlock flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-5 outline-offset-4 focus-visible:outline-2 sm:w-auto"
-          >
-            <span className="flex h-8 items-center justify-between gap-3">
-              <span className="num text-sm" style={{ color: accent }}>
-                {stat}
-              </span>
-              <span
-                className="flex size-8 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1"
-                aria-hidden
-              >
-                <ArrowRight className="size-4" />
-              </span>
-            </span>
-            <span className="mt-5 block font-heading text-xl font-semibold tracking-tight">{q.title}</span>
-            <span className="mt-1 block leading-snug text-muted-foreground">{q.goal}</span>
-          </Link>
-        );
-      })}
+    <Link
+      ref={ref}
+      href={quest.href}
+      onPointerMove={(e) => ref.current && trackPointer(ref.current, e, MAX_TILT_DEG)}
+      onPointerDown={(e) => ref.current && trackPointer(ref.current, e, MAX_TILT_DEG)}
+      onPointerLeave={() => ref.current && resetPointer(ref.current)}
+      onBlur={() => ref.current && resetPointer(ref.current)}
+      style={{ "--vc": accent, animationDelay: `${i * 70}ms` } as React.CSSProperties}
+      className="vcard animate-unlock flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-6 sm:w-auto"
+    >
+      <span className="vcard-rest" aria-hidden />
+      <span className="vcard-shine" aria-hidden />
+      <span className="vcard-edge" aria-hidden />
+      <span className="block font-heading text-xl font-semibold tracking-tight">{quest.title}</span>
+      <span className="mt-2 block leading-snug text-muted-foreground">{quest.goal}</span>
+    </Link>
+  );
+}
+
+/** Side quests: cards that swipe on phones, four up from lg. */
+export function SideQuests() {
+  return (
+    <div className="vgrid -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+      {SIDE_QUESTS.map((q, i) => (
+        <QuestCard key={q.id} quest={q} i={i} />
+      ))}
     </div>
   );
 }

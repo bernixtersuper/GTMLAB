@@ -50,12 +50,12 @@ function MessageToast({ m, onOpen }: { m: StaffMessage; onOpen: () => void }) {
       aria-live={urgent ? "assertive" : "polite"}
       className={cn(
         "relative flex w-[min(24rem,calc(100vw-2rem))] gap-3 rounded-xl border p-4 pr-10 shadow-lg",
-        urgent ? "border-danger bg-[color-mix(in_srgb,var(--destructive)_16%,var(--popover))]" : "border-brand/50 bg-popover",
+        urgent ? "border-danger bg-[color-mix(in_srgb,var(--destructive)_16%,var(--popover))]" : "border-section/50 bg-popover",
       )}
     >
       {urgent && <TriangleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />}
       <div className="min-w-0">
-        <p className={cn("text-sm font-semibold", urgent ? "text-danger" : "text-brand")}>
+        <p className={cn("text-sm font-semibold", urgent ? "text-danger" : "text-section")}>
           {urgent && "Urgente · "}
           {FROM[m.from_role]}
         </p>
@@ -105,7 +105,7 @@ function Panel({ messages, newIds, onClose }: { messages: StaffMessage[]; newIds
               className={cn(
                 "rounded-xl border p-4",
                 urgent ? "border-l-4 border-danger/40 border-l-danger bg-danger-soft" : "bg-surface",
-                !urgent && unread && "border-brand/50 bg-brand/[0.06]",
+                !urgent && unread && "border-section/50 bg-section/[0.08]",
                 !unread && "opacity-80",
               )}
             >
@@ -215,7 +215,7 @@ export function StaffMessages() {
             aria-hidden
             className={cn(
               "num absolute -top-0.5 -right-0.5 grid min-w-5 place-items-center rounded-full px-1 text-xs leading-5 font-semibold",
-              urgent ? "bg-background text-danger ring-1 ring-danger" : "bg-brand text-background",
+              urgent ? "bg-background text-danger ring-1 ring-danger" : "bg-section text-background",
             )}
           >
             {unread.length > 9 ? "9+" : unread.length}

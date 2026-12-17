@@ -181,7 +181,7 @@ resource "aws_lb_target_group" "agent" {
   protocol             = "HTTP"
   target_type          = "ip"
   vpc_id               = aws_vpc.main.id
-  deregistration_delay = 15 # SSE streams end on SIGTERM and reconnect; no reason to wait 300 s
+  deregistration_delay = 15 # SSE streams end on SIGTERM and reconnect; a longer drain buys nothing
   health_check {
     path                = "/health"
     healthy_threshold   = 2

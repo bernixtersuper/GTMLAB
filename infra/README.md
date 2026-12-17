@@ -56,7 +56,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 
 `GET /messages/stream` is open for as long as a team tab is. On a deploy or scale-in ECS sends SIGTERM and the agent ends every stream at once (`shutdown.py`); browsers reconnect with backoff to the new task. Three timers, in order:
 
-- ALB `deregistration_delay` **15 s** (`agent.tf`, default 300 s): how long the ALB keeps the old target before dropping it. Streams close on SIGTERM, so a long drain buys nothing.
+- ALB `deregistration_delay` **15 s** (`agent.tf`, was 30 s): how long the ALB keeps the old target before dropping it. Streams close on SIGTERM, so a long drain buys nothing.
 - uvicorn `--timeout-graceful-shutdown` **10 s** (Dockerfile CMD via `__main__.py`, and `make dev`): after that open connections are cancelled.
 - ECS container `stopTimeout` **30 s** (`agent.tf`): SIGKILL after this. It must stay above the graceful timeout.
 

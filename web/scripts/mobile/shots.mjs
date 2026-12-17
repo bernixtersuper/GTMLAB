@@ -49,7 +49,7 @@ export const SCREENS = [
   ["staff-slide", "ORG001", "/staff/slide"],
 ];
 
-const STAFF_TABS = ["Puntajes", "Mercado (consultor)", "Diario", "Alianzas", "Logros", "Mensajes", "Agente"];
+const STAFF_TABS = ["Puntajes", "Mercado (consultor)", "Diario", "Alianzas", "Logros", "Mensajes", "Cuentas", "Agente"];
 
 /**
  * Interactive states, shot after the screen's own screenshot: [suffix, screen name, action(page)].
@@ -89,7 +89,7 @@ async function session(code) {
   return tokens[code];
 }
 
-export async function openScreen(browser, [name, code, path, opt], width, height) {
+export async function openScreen(browser, [, code, path, opt], width, height) {
   const ctx = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,

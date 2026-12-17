@@ -393,7 +393,7 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
       <section className="space-y-3" aria-labelledby="acc-nets">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h3 id="acc-nets">Red del evento</h3>
-          <Button variant="outline" size="sm" onClick={trustMine} disabled={!nets.data || nets.data.my_ip_trusted}>
+          <Button variant="outline" size="sm" className="max-sm:h-auto max-sm:py-2 max-sm:whitespace-normal" onClick={trustMine} disabled={!nets.data || nets.data.my_ip_trusted}>
             <Wifi /> Marcar mi red actual como red del evento
           </Button>
         </div>

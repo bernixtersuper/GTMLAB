@@ -1,153 +1,106 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
-import { type AgendaRow, agenda, DESCRIPTIONS, shortTitle } from "@/lib/agenda";
+import Link from "next/link";
+import { StationNode } from "@/components/agenda-node";
+import { PopoverClose } from "@/components/ui/popover";
+import { type AgendaRow, accentOf, shortTitle, summary, tierOf } from "@/lib/agenda";
 import { time } from "@/lib/format";
 import { clock, useNow } from "@/lib/team";
 import type { Schedule } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** The line under a title: the curated description, else whatever follows the colon in the title. */
-function describe(row: AgendaRow): string | null {
-  const own = DESCRIPTIONS[row.item.id];
-  if (own) return own;
-  const tail = row.item.title_es.split(":").slice(1).join(":").trim();
-  return tail ? tail[0].toUpperCase() + tail.slice(1) : null;
-}
-
 /**
- * The night as a vertical agenda (FR-31, BR-12), with the stations of the hub route: done is filled
- * and checked, now is highlighted, next is emphasised with its countdown, later is plain. Past items
- * fold into one toggle. Built only from the event schedule, so organizer changes show up as they land.
+ * The dropdown under the countdown: only where the night is and what comes next. Everything else
+ * lives on /equipo/agenda. Built from the event schedule (BR-12), so organizer moves show up as they land.
  */
-export function Agenda({ schedule, className }: { schedule: Schedule; className?: string }) {
+export function AgendaSummary({ schedule }: { schedule: Schedule }) {
   const now = useNow();
-  const scroller = useRef<HTMLDivElement>(null);
-  const [showPast, setShowPast] = useState(false);
-  const [open, setOpen] = useState<Set<string>>(new Set());
-  const rows = now ? agenda(schedule, now.getTime()) : [];
-  const past = rows.filter((r) => r.state === "done");
-  const shown = showPast ? rows : rows.filter((r) => r.state !== "done");
-  const anchorId = (rows.find((r) => r.state === "now") ?? rows.find((r) => r.state === "next"))?.item.id;
-  const ready = now != null;
-
-  // On open the current (or next) item sits at the top; unfolding the past shows it from its start.
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const target = anchorId ? el.querySelector<HTMLElement>(`[data-id="${anchorId}"]`) : null;
-    el.scrollTop = showPast || !target ? 0 : Math.max(0, target.offsetTop - 8);
-  }, [ready, anchorId, showPast]);
-
-  const toggle = (id: string) =>
-    setOpen((s) => {
-      const n = new Set(s);
-      if (!n.delete(id)) n.add(id);
-      return n;
-    });
-
+  if (!now) return <div className="h-40" aria-busy="true" />;
+  const t = now.getTime();
+  const s = summary(schedule, t);
   return (
-    <div
-      ref={scroller}
-      tabIndex={-1}
-      data-agenda-scroller
-      className={cn("relative max-h-[min(34rem,var(--radix-popover-content-available-height,34rem))] overflow-y-auto overscroll-contain px-4 py-4 outline-hidden", className)}
-    >
-      <p className="text-sm text-muted-foreground">La organización puede mover los horarios.</p>
-      {!ready ? (
-        <div className="h-40" aria-busy="true" />
-      ) : (
-        <>
-          {past.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowPast((v) => !v)}
-              aria-expanded={showPast}
-              className="mt-3 rounded-md py-1 text-sm font-medium text-muted-foreground outline-offset-2 hover:text-foreground"
-            >
-              Ya pasó ({past.length}) <span aria-hidden>{showPast ? "↑" : "↓"}</span>
-            </button>
-          )}
-          {past.length === rows.length && <p className="mt-3 text-foreground">La noche terminó. Gracias por jugarla.</p>}
-          <ol aria-label="Agenda de la noche" className="mt-2">
-            {shown.map((row, i) => (
-              <Item
-                key={row.item.id}
-                row={row}
-                last={i === shown.length - 1}
-                countdown={row.state === "next" ? clock(row.startMs - now.getTime()) : null}
-                expanded={open.has(row.item.id)}
-                onToggle={() => toggle(row.item.id)}
-              />
+    <div className="px-4 pt-4 pb-3">
+      <section aria-labelledby="agenda-now">
+        <h3 id="agenda-now" className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
+          Ahora
+        </h3>
+        {s.phase === "after" ? (
+          <p className="mt-2 font-heading text-xl font-semibold">La noche terminó.</p>
+        ) : s.phase === "before" ? (
+          <>
+            <p className="mt-2 font-heading text-xl font-semibold">Todavía no empezó</p>
+            <p className="mt-0.5 text-muted-foreground">
+              Arranca a las <span className="num text-foreground">{time(new Date(s.firstMs ?? t).toISOString())}</span>, en{" "}
+              <span className="num text-foreground">{clock((s.firstMs ?? t) - t)}</span>.
+            </p>
+          </>
+        ) : s.current ? (
+          <div className="mt-2 flex gap-3">
+            <span className="mt-1.5">
+              <StationNode state="now" size="lg" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-heading text-xl leading-tight font-semibold">{shortTitle(s.current.item)}</p>
+              {s.currentEndMs != null && s.currentEndMs > s.current.startMs && (
+                <p className="mt-0.5 text-muted-foreground">
+                  Termina en <span className="num text-foreground">{clock(s.currentEndMs - t)}</span>
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-2 font-heading text-xl font-semibold">Entre etapas</p>
+        )}
+      </section>
+
+      {s.next.length > 0 && (
+        <section aria-labelledby="agenda-next" className="mt-5">
+          <h3 id="agenda-next" className="text-xs font-medium tracking-[0.14em] text-muted-foreground uppercase">
+            Lo próximo
+          </h3>
+          <ol className="mt-2 space-y-3">
+            {s.next.map((r, i) => (
+              <Next key={r.item.id} row={r} first={i === 0} ms={r.startMs - t} />
             ))}
           </ol>
-        </>
+        </section>
       )}
+      {s.logistics && (
+        <p className="mt-4 text-sm text-faint">
+          Después, <span className="text-muted-foreground">{shortTitle(s.logistics.item).toLowerCase()}</span>, a las{" "}
+          <span className="num">{time(s.logistics.item.starts_at)}</span>.
+        </p>
+      )}
+
+      <div className="mt-5 border-t pt-3">
+        <PopoverClose asChild>
+          <Link href="/equipo/agenda" className="font-medium text-foreground outline-offset-4 hover:underline">
+            Ver la noche completa →
+          </Link>
+        </PopoverClose>
+      </div>
     </div>
   );
 }
 
-function Item({
-  row,
-  last,
-  countdown,
-  expanded,
-  onToggle,
-}: {
-  row: AgendaRow;
-  last: boolean;
-  countdown: string | null;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const { item, state, kind } = row;
-  const done = state === "done";
-  const live = state === "now";
-  const next = state === "next";
-  const desc = describe(row);
-  const always = live || next;
-  const body = (
-    <>
-      <span className="flex flex-wrap items-baseline gap-x-2">
-        <span className={cn("font-heading leading-snug", live || next ? "font-semibold text-foreground" : done ? "text-muted-foreground" : "text-foreground/90")}>{shortTitle(item)}</span>
-        <span className="text-sm text-faint">{kind}</span>
-      </span>
-      {live && <span className="block text-sm text-brand">Ahora</span>}
-      {next && countdown && (
-        <span className="block text-sm text-foreground">
-          Empieza en <span className="num font-semibold">{countdown}</span>
-        </span>
-      )}
-      {desc && (always || expanded) && <span className="mt-1 block text-sm leading-snug text-muted-foreground">{desc}</span>}
-    </>
-  );
+function Next({ row, first, ms }: { row: AgendaRow; first: boolean; ms: number }) {
+  const hito = tierOf(row.item) === 1;
+  const accent = accentOf(row.item);
   return (
-    <li data-id={item.id} aria-current={live ? "step" : undefined} className="flex gap-3">
-      <span className={cn("num w-12 shrink-0 pt-0.5 text-sm", next || live ? "font-semibold text-foreground" : done ? "text-faint" : "text-muted-foreground")}>{time(item.starts_at)}</span>
-      <span className="flex w-5 shrink-0 flex-col items-center" aria-hidden>
-        <span
-          className={cn(
-            "route-node mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-            live && "route-now",
-            done && "border-faint bg-faint text-background",
-            live && "border-brand bg-brand/20",
-            next && "border-foreground bg-background",
-            state === "later" && "border-border bg-background",
-          )}
-          style={{ "--vc": "var(--brand)" } as React.CSSProperties}
-        >
-          {done && <Check className="size-3" strokeWidth={3} />}
-        </span>
-        {!last && <span className={cn("min-h-3 w-0.5 flex-1 rounded-full", done ? "bg-faint/60" : "bg-border")} />}
+    <li className="flex gap-3">
+      <span className="mt-1">
+        <StationNode state={first ? "next" : "later"} size="md" />
       </span>
-      {desc && !always ? (
-        <button type="button" onClick={onToggle} aria-expanded={expanded} className="-mt-0.5 mb-3 min-w-0 flex-1 rounded-md py-0.5 text-left outline-offset-2 hover:bg-white/[0.04]">
-          {body}
-        </button>
-      ) : (
-        <div className="mb-3 min-w-0 flex-1 py-0.5">{body}</div>
-      )}
+      <div className="min-w-0 flex-1">
+        <p className={cn("leading-snug", hito || first ? "font-semibold text-foreground" : "text-foreground/90")}>{shortTitle(row.item)}</p>
+        <p className="text-sm text-muted-foreground">
+          <span className="num">{time(row.item.starts_at)}</span>
+          <span className="text-faint"> · </span>
+          <span style={hito && accent ? { color: accent } : undefined}>{row.kind}</span>
+          <span className="text-faint"> · </span>
+          en <span className={cn("num", first && "text-foreground")}>{clock(ms)}</span>
+        </p>
+      </div>
     </li>
   );
 }

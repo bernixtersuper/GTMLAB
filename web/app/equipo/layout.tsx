@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
-import { Agenda } from "@/components/agenda";
+import { AgendaSummary } from "@/components/agenda";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -113,14 +113,8 @@ function Countdown() {
         sideOffset={0}
         className="w-[calc(100vw-1rem)] p-0 shadow-xl shadow-black/50 sm:w-[26rem]"
         aria-label="La noche"
-        onOpenAutoFocus={(e) => {
-          // focus the list's scroller, not its first button, so the scroll position set on open holds
-          e.preventDefault();
-          (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-agenda-scroller]")?.focus({ preventScroll: true });
-        }}
       >
-        <div className="border-b px-4 py-3 text-lg font-semibold">La noche</div>
-        {schedule ? <Agenda schedule={schedule} /> : <div className="h-40" aria-busy="true" />}
+        {schedule ? <AgendaSummary schedule={schedule} /> : <div className="h-40" aria-busy="true" />}
       </PopoverContent>
     </Popover>
   );

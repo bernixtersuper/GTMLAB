@@ -360,7 +360,7 @@ export function JuryApp() {
           </aside>
         ) : (
           <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-            <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
+            <SheetContent side="right" className="w-full gap-0 p-0 max-sm:data-[side=right]:w-full! sm:max-w-md" showCloseButton={false}>
               <SheetTitle className="sr-only">Panel del equipo</SheetTitle>
               <SheetDescription className="sr-only">Resumen, puntaje, logros y línea de tiempo del equipo.</SheetDescription>
               {panel}

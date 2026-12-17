@@ -87,7 +87,7 @@ function MessageToast({ m, onOpen }: { m: StaffMessage; onOpen: () => void }) {
 function Panel({ messages, newIds, onClose }: { messages: StaffMessage[]; newIds: string[]; onClose: () => void }) {
   const sorted = [...messages].sort((a, b) => b.created_at.localeCompare(a.created_at));
   return (
-    <SheetContent side="right" className="w-full gap-0 border-l bg-background p-0 sm:max-w-md">
+    <SheetContent side="right" className="w-full gap-0 border-l bg-background p-0 max-sm:data-[side=right]:w-full! sm:max-w-md">
       <div className="border-b px-5 py-4">
         <SheetTitle className="text-lg font-semibold">Mensajes del staff</SheetTitle>
         <SheetDescription>Avisos de la organización, mentores y jurado.</SheetDescription>
@@ -109,11 +109,11 @@ function Panel({ messages, newIds, onClose }: { messages: StaffMessage[]; newIds
                 !unread && "opacity-80",
               )}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 max-sm:flex-wrap">
                 <span className="text-sm font-medium text-muted-foreground">{FROM[m.from_role]}</span>
                 {urgent && <span className="text-sm font-semibold text-danger">Urgente</span>}
                 {unread && <span className="rounded-full bg-foreground px-1.5 text-xs font-medium text-background">Nuevo</span>}
-                <span className="num ml-auto text-sm text-muted-foreground">{dateTime(m.created_at)}</span>
+                <span className="num ml-auto text-sm whitespace-nowrap text-muted-foreground">{dateTime(m.created_at)}</span>
               </div>
               <p className="mt-1.5">{m.body}</p>
               {link && (

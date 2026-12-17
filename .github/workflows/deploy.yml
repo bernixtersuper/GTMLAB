@@ -1,0 +1,127 @@
+name: deploy
+
+# ADR-0010. Agent only: the web deploys through Vercel's Git integration. Runs after `agent` succeeds on
+# a push to main, or by hand to redeploy an image already in ECR (rollback).
+on:
+  workflow_run:
+    workflows: [agent]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing tag in the gtmlab-agent ECR repository to roll to (rollback). Empty = build HEAD of main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # OIDC to AWS
+
+concurrency:
+  group: deploy-agent
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: sa-east-1
+  ECR_REPOSITORY: gtmlab-agent
+  ECS_CLUSTER: gtmlab
+  ECS_SERVICE: gtmlab-agent
+  ECS_TASK_FAMILY: gtmlab-agent
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04-arm # the task is ARM64 (Graviton); native build, no QEMU
+    timeout-minutes: 30
+    env:
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Refuse to run outside main
+        if: github.ref != 'refs/heads/main'
+        run: echo "deploys run from main only" && exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - id: tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "tag=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check that the tag exists (rollback)
+        if: steps.tag.outputs.build == 'false'
+        run: >-
+          aws ecr describe-images --repository-name "$ECR_REPOSITORY"
+          --image-ids imageTag="${{ steps.tag.outputs.tag }}" > /dev/null
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.tag.outputs.build == 'true'
+
+      - name: Build and push the agent image
+        if: steps.tag.outputs.build == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: agent
+          build-contexts: config=./config
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.tag.outputs.tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Terraform owns the task definition shape (env, secrets, roles). CD only swaps the image: it copies
+      # the latest revision of the family, sets the image, registers it and points the service at it.
+      - name: Register the task definition and roll the service
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ steps.tag.outputs.tag }}
+        run: |
+          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition > current.json
+          jq --arg image "$IMAGE" '
+            .containerDefinitions |= map(if .name == "agent" then .image = $image else . end)
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)
+          ' current.json > next.json
+          NEW_ARN=$(aws ecs register-task-definition --cli-input-json file://next.json --query taskDefinition.taskDefinitionArn --output text)
+          echo "registered $NEW_ARN"
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$NEW_ARN" > /dev/null
+          echo "TASK_DEFINITION=$NEW_ARN" >> "$GITHUB_ENV"
+
+      # Rolling update with the ECS circuit breaker (rollback = true): a failing image is reverted by ECS,
+      # and this step fails because the service never reaches the new revision.
+      - name: Wait for the service to be stable
+        run: aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+
+      - name: Check that the new revision is the one running
+        run: |
+          ACTIVE=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].deployments[?status==`PRIMARY`].taskDefinition | [0]' --output text)
+          echo "primary: $ACTIVE"
+          test "$ACTIVE" = "$TASK_DEFINITION"
+          RUNNING=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].deployments | length(@)' --output text)
+          test "$RUNNING" = "1"
+
+      - name: Health check through CloudFront
+        env:
+          API_URL: ${{ vars.AGENT_API_URL }}
+        run: |
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors "$API_URL/health" | tee health.json
+          jq -e '.status == "ok" and .database == "ok"' health.json

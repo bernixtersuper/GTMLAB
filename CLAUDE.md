@@ -8,7 +8,7 @@ Go-to-market simulator plus coaching agent for Tech Trek Picanthon (18–19 Dec 
 - Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
 - A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
 - Specs, code and identifiers are in English. Product copy (agent replies, UI) is in Rioplatense Spanish with voseo.
-- Stack (ADR-0002, 0006, 0007, 0009, [0010](docs/adr/0010-vercel-web-aws-agent-and-github-actions-cd.md)): AWS sa-east-1. Next.js on Vercel, not Amplify (ADR-0010). Python FastAPI + LangGraph on ECS Fargate, RDS Postgres, Claude through Bedrock global inference profiles (Haiku 5.5 default, Sonnet 5.5 for assessor and brief). The USD 100 cap of ADR-0007 was lifted by the owner on 17 Dec (ADR-0010).
+- Stack (ADR-0002, 0006, 0007, 0009, 0011, [0010](docs/adr/0010-vercel-web-aws-agent-and-github-actions-cd.md)): AWS sa-east-1. Next.js on Vercel, not Amplify (ADR-0010). Python FastAPI + LangGraph on ECS Fargate, RDS Postgres, Claude through Bedrock global inference profiles (Haiku 4.5 default, Sonnet 4.6 for assessor and brief until 5.5 is enabled for the account, [ADR-0011](docs/adr/0011-fallback-to-claude-haiku-4-5-and-sonnet-4-6-until-5-5-is-enabled.md); models set by `GTMLAB_MODEL_FAST` / `GTMLAB_MODEL_SMART`). The USD 100 cap of ADR-0007 was lifted by the owner on 17 Dec (ADR-0010).
 
 ## Repo rules (full text: `CONTRIBUTING.md`)
 

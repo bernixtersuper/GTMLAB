@@ -350,9 +350,9 @@ a:focus-visible .route-now {
 
 /*
  * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
- * body, >= 4.6:1 muted on every route accent). Hover (feedback #6): a deeper shade (12% black) sweeps
- * in on a diagonal in 240 ms and muted text darkens to stay >= 4.5:1 on it. Pressing dips the card and
- * a ripple spreads from the press point. Side quests use .vcard (above).
+ * body, >= 4.6:1 muted on every route accent). Hover (owner pick D): a 12%-darker dot texture fades
+ * in over the background in 220 ms; muted text darkens so it stays >= 4.5:1 even over a dot. Pressing
+ * dips the card and a ripple spreads from the press point. Side quests use .vcard (above).
  */
 .hero-card {
   --x: 50%;
@@ -372,14 +372,9 @@ a:focus-visible .route-now {
 }
 .hero-card .hero-arrow {
   border-color: color-mix(in srgb, #0a0a0a 30%, transparent);
-  transition: transform 200ms ease-out, background-color 200ms ease-out, color 200ms ease-out;
+  transition: transform 200ms ease-out;
 }
-.hero-card:hover .hero-arrow,
-.hero-card:focus-visible .hero-arrow {
-  background: #0a0a0a;
-  color: var(--vc);
-}
-.hero-sweep,
+.hero-texture,
 .hero-ripple {
   position: absolute;
   inset: 0;
@@ -387,16 +382,17 @@ a:focus-visible .route-now {
   pointer-events: none;
   border-radius: inherit;
 }
-/* A band twice the card's width: deep shade on the left half, so sliding it in sweeps diagonally */
-.hero-sweep {
-  background: linear-gradient(115deg, color-mix(in srgb, #0a0a0a 12%, var(--vc)) 0 45%, transparent 55% 100%);
-  background-size: 250% 100%;
-  background-position: 100% 0;
-  transition: background-position 240ms ease-out;
+/* Owner pick "D": a fine texture in a darker shade of the step colour fades in on hover */
+.hero-texture {
+  opacity: 0;
+  /* Dots read calmer than stripes at 1440 (both tried) */
+  background-image: radial-gradient(color-mix(in srgb, #0a0a0a 12%, var(--vc)) 1.4px, transparent 1.8px);
+  background-size: 12px 12px;
+  transition: opacity 220ms ease-out;
 }
-.hero-card:hover .hero-sweep,
-.hero-card:focus-visible .hero-sweep {
-  background-position: 0 0;
+.hero-card:hover .hero-texture,
+.hero-card:focus-visible .hero-texture {
+  opacity: 1;
 }
 .hero-card .hero-muted {
   transition: color 240ms ease-out;
@@ -404,9 +400,6 @@ a:focus-visible .route-now {
 .hero-card:hover .hero-muted,
 .hero-card:focus-visible .hero-muted {
   color: color-mix(in srgb, #0a0a0a 85%, var(--vc));
-}
-.hero-card:hover {
-  box-shadow: 0 24px 48px -28px var(--vc);
 }
 .hero-card:active {
   transform: scale(0.985);
@@ -425,13 +418,9 @@ a:focus-visible .route-now {
   animation: hero-ripple 280ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Just the colour change: the deep shade fills the card at once, no sweep */
-  .hero-sweep {
+  .hero-texture,
+  .hero-card .hero-muted {
     transition: none;
-  }
-  .hero-card:hover .hero-sweep,
-  .hero-card:focus-visible .hero-sweep {
-    background: color-mix(in srgb, #0a0a0a 12%, var(--vc));
   }
   .hero-card:active {
     transform: none;

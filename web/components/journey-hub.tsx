@@ -64,9 +64,9 @@ const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
 
 /**
  * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
- * text (AA on every accent). On hover a deeper shade of the same colour sweeps in diagonally (owner
- * feedback #6: no light glow, the mission cards own that); on press the card dips and a ripple spreads
- * from the press point (< 300 ms). Reduced motion keeps only the colour change.
+ * text (AA on every accent). On hover a fine texture in a darker shade of the same colour fades in
+ * (owner pick "D", feedback #8) and the arrow nudges; on press the card dips and a ripple spreads from
+ * the press point (< 300 ms). Reduced motion shows the texture without the fade and skips the motion.
  */
 function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
@@ -89,7 +89,7 @@ function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undef
       style={{ "--vc": accent } as React.CSSProperties}
       className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground sm:flex-row sm:items-center sm:gap-10 sm:p-9"
     >
-      <span className="hero-sweep" aria-hidden />
+      <span className="hero-texture" aria-hidden />
       <span className="hero-ripple" aria-hidden />
       <span className="relative block flex-1">
         <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{STATUS_ES.current}</span>
@@ -260,8 +260,10 @@ function QuestCard({ quest, i }: { quest: (typeof SIDE_QUESTS)[number]; i: numbe
 
 /** Side quests: cards that swipe on phones, four up from lg. */
 export function SideQuests() {
+  // Not .vgrid: its "step back" dims the other cards whenever the pointer rests on one, which on load
+  // (cursor already there) or after a tap (sticky hover) read as some cards rendering darker.
   return (
-    <div className="vgrid -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+    <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
       {SIDE_QUESTS.map((q, i) => (
         <QuestCard key={q.id} quest={q} i={i} />
       ))}

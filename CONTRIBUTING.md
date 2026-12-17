@@ -79,7 +79,7 @@ LLM behavior is checked with evals, not unit tests. Evals cost real money, so th
   | `voseo` | Spanish rioplatense, no tú/usted (NFR-09). Gate: ≥ 95% |
 
 - **Run:** `make eval SUITE=<name> BUDGET_USD=<n>`. The runner logs to `llm_call` as role `eval` and aborts when the budget is reached.
-- **Graders:** deterministic checks first (regex, JSON schema, citation lookup). Use an LLM judge (Haiku 5.5) only when a rule can't be checked in code, and spot-check its verdicts by hand.
+- **Graders:** deterministic checks first (regex, JSON schema, citation lookup). Use an LLM judge (Sonnet 4.6, the fast model; 5.5 is not enabled) only when a rule can't be checked in code, and spot-check its verdicts by hand.
 - **Required** when a PR touches `prompts/`, tool descriptions, or model/effort settings in the LLM gateway: run the affected suites and paste the summary into the PR. A gate regression blocks the merge.
 - **Prompts are files** in `prompts/` with a `prompt_version` header. Bump it on every change; it's stored with every `llm_call` and eval result.
 

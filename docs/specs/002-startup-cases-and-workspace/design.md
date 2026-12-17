@@ -83,6 +83,7 @@ The agent tool `resolve_case` (later ticket) drafts the same payload and uses th
 | `GET/POST /workspace` · `POST /workspace/deck` | team | FR-18 |
 | `GET /organizer/cases` · `POST /organizer/cases` (publish live) · `POST /organizer/cases/reload` | organizer, juror (publish) | FR-01, FR-03, FR-21 |
 | `GET /jury/teams/{id}/cases|forms|workspace|cash` | juror, mentor, organizer | FR-20 |
+| `GET /jury/case-resolutions/{id}/assessment` | juror, organizer | Advisory AI reading of a resolution, or `null`. Table `case_assessment` (migration 028): append-only, no team policy, so a team token reads zero rows. The agent writes it after `POST /cases/{instance}/resolution` returns, with the `assessor` role (Sonnet) and prompt `case_assessor`. Same rules as 001 FR-07: untrusted team text in `<team_resolution>`, schema-checked output with one retry, injection flag, silent skip when the agent is off. FR-09 |
 
 ## 5. Web app (FR-15, FR-16, NFR-01, NFR-02)
 
@@ -196,4 +197,5 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 
 ## 10. Changelog
 
+- 2026-12-17: FR-09 designed and built (issue #90): `case_assessment`, `cases/assessor.py`, route in §4, eval suite `case_assessor`. No verdict in the output, only strengths, gaps and a rationale, so it does not anchor the juror (ADR-0004).
 - 2026-12-15: status synced with `main`. §7 "out of this pass" is partly done: interviews (FR-13, PR #48) and the jury and organizer screens (FR-20, FR-21) exist. Still not built: advisory assessment and juror ruling of case resolutions (FR-09, FR-10, `case_ruling` has no code), influencer approach (FR-14), buyer feedback texts (FR-25), the decision tree view (FR-16) and the `resolve_case` agent tool (dropped with the coach, 004 FR-10). The coach router in the §1 diagram no longer exists. See the 002 requirements changelog for the full list.

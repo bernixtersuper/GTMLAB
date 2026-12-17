@@ -17,8 +17,8 @@ from pydantic import BaseModel, Field
 from gtmlab_agent import company
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
-from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
 from gtmlab_agent.cases import wording
+from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions

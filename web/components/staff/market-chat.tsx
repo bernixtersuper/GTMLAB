@@ -21,7 +21,7 @@ import { streamSSE } from "@/lib/sse";
 import { cn } from "@/lib/utils";
 
 const PATH = "/organizer/market/chat";
-const PAUSED_ES = "El agente está pausado. La consulta de mercado sigue andando sin el chat.";
+const PAUSED_ES = "La IA está pausada por la organización; el juego sigue. La consulta de mercado sigue andando sin el chat.";
 const RECHECK_MS = 30_000;
 
 type Availability = "checking" | "hidden" | "paused" | "ready";

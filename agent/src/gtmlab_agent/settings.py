@@ -55,8 +55,11 @@ class Settings(BaseSettings):
     aws_region: str = "sa-east-1"  # ADR-0009
     # Kill switch trips at this LLM spend (design §7), counted from meter_since (unset = all time).
     # USD 150 since the owner lifted the cap on 17 Dec (ADR-0007: "nothing silly like USD 200"). The
-    # organizer panel warns at 80%.
+    # organizer panel warns at 80% and 95%. The env value only
+    # seeds `app_flag.spend_cap_usd` on first boot; after that the organizer raises it from the panel.
     spend_cap_usd: Decimal = Decimal("150")
+    # Hard ceiling for the runtime override (organizer panel "Subir tope", #162).
+    spend_cap_max_usd: Decimal = Decimal("400")
     meter_since: datetime | None = None
     # AGENT_ENABLED=0 boots only the platform routers (design §4.4, FR-19).
     agent_enabled: bool = True

@@ -39,7 +39,11 @@ async def main() -> int:
         await migrate(pool)
         await load_checkpoints(pool, ROOT / "config" / "checkpoints.yaml")
         gateway = Gateway(
-            pool, backend, spend_cap_usd=settings.spend_cap_usd, meter_since=settings.meter_since
+            pool,
+            backend,
+            spend_cap_usd=settings.spend_cap_usd,
+            meter_since=settings.meter_since,
+            max_cap_usd=settings.spend_cap_max_usd,
         )
         print(f"suite={args.suite} backend={args.backend} budget=USD {args.budget}")
         result = await run_suite(

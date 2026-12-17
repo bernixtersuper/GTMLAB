@@ -184,7 +184,7 @@ def test_003_fr11_kill_switch_pauses_chat_like_jury_qa(make):
     c.post("/organizer/agent", headers=org, json={"enabled": False})
     try:
         r = c.post("/organizer/market/chat", headers=org, json={"question": "x"})
-        assert r.status_code == 503 and "pausado" in r.json()["detail"]
+        assert r.status_code == 200 and "agent_disabled" in r.text and "pausada" in r.text
         assert fake.calls == []
         assert c.post("/organizer/market/query", headers=org, json={}).status_code == 200
     finally:

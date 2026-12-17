@@ -74,3 +74,14 @@ async def checkpoints_loaded(pool):
 
     await load_checkpoints(pool, Path(__file__).parents[2] / "config" / "checkpoints.yaml")
     return pool
+
+
+@pytest.fixture(autouse=True)
+def _fresh_spend_cap(database_url: str) -> None:
+    """The cap lives in `app_flag` (#162) and the test database is shared by the session, so a
+    test that raised it, or an app boot that seeded it, must not leak into the next test."""
+    try:
+        with psycopg.connect(database_url, autocommit=True) as conn:
+            conn.execute("delete from app_flag where key in ('spend_cap_usd', 'spend_warned_95')")
+    except psycopg.errors.UndefinedTable:  # migrations not applied yet
+        pass

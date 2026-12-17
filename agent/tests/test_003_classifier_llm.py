@@ -256,6 +256,8 @@ async def test_003_fr18_kill_switch_uses_keywords_without_calling_the_llm(cfg, c
 
 async def test_003_fr18_spend_cap_trips_switch_then_keywords(cfg, cpool):
     fake = FakeLLM([reply()])
+    async with cpool.connection() as conn:  # the boot seeded the runtime cap (#162); use the ctor's
+        await conn.execute("delete from app_flag where key = 'spend_cap_usd'")
     gw = Gateway(cpool, fake, spend_cap_usd=Decimal("0.000001"))
     llm = classify_llm.LLMClassifier(gw)
     try:

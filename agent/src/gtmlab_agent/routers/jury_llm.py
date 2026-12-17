@@ -13,7 +13,7 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.jury.brief import BriefRejected, get_or_create_brief, team_exists
 from gtmlab_agent.jury.qa import QADeps, run_question, thread_id
-from gtmlab_agent.llm.gateway import AgentDisabled
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE, AgentDisabled
 
 router = APIRouter(prefix="/jury")
 
@@ -35,8 +35,16 @@ async def brief(team_id: TeamId, ctx: Juror, request: Request) -> dict[str, Any]
     app = request.app
     try:
         return await get_or_create_brief(app.state.pool, app.state.gateway, team_id)
-    except AgentDisabled as e:
-        raise HTTPException(503, "El agente está pausado y este resumen no está generado.") from e
+    except AgentDisabled:
+        # not an error: the timeline, achievements and rulings keep working (#162)
+        return {
+            "available": False,
+            "note": f"{AI_PAUSED_NOTE} Este resumen no está generado todavía.",
+            "body_md": "",
+            "citations": [],
+            "generated_at": None,
+            "cached": False,
+        }
     except BriefRejected as e:
         raise HTTPException(
             502, "No pudimos generar un resumen con todas sus citas. Probá de nuevo en un rato."
@@ -47,17 +55,22 @@ class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
-async def ask_guard(ctx: Juror, team_id: TeamId, request: Request) -> Ctx:
-    if not await request.app.state.gateway.agent_enabled():
-        raise HTTPException(503, "El agente está pausado. La línea de tiempo sigue disponible.")
-    return ctx
-
-
 @router.post("/teams/{team_id}/ask", response_class=EventSourceResponse)
 async def ask(
-    team_id: TeamId, body: AskIn, request: Request, ctx: Annotated[Ctx, Depends(ask_guard)]
+    team_id: TeamId, body: AskIn, request: Request, ctx: Juror
 ) -> AsyncIterator[ServerSentEvent]:
     app = request.app
+    if not await app.state.gateway.agent_enabled():
+        # 200 with the note as a stream event, no model call: the juror reads the timeline (#162)
+        yield ServerSentEvent(
+            event="error",
+            data={
+                "code": "agent_disabled",
+                "message": f"{AI_PAUSED_NOTE} La línea de tiempo sigue disponible.",
+            },
+        )
+        yield ServerSentEvent(event="done", data={})
+        return
     deps = QADeps(
         ctx=ctx,
         team_id=team_id,

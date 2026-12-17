@@ -27,7 +27,7 @@ from gtmlab_agent.engine.config import MarketConfig
 from gtmlab_agent.engine.market import Persona
 from gtmlab_agent.engine.query import QueryError, run_query, validate_query
 from gtmlab_agent.engine_store import load_attributes
-from gtmlab_agent.llm.gateway import AgentDisabled, Gateway
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE, AgentDisabled, Gateway
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.routers.market import NO_MARKET_ES, QueryIn
 
@@ -200,7 +200,7 @@ async def run_question(graph: Any, deps: ChatDeps, question: str) -> AsyncIterat
     except AgentDisabled:
         yield {
             "event": "error",
-            "data": {"code": "agent_disabled", "message": "El agente está pausado."},
+            "data": {"code": "agent_disabled", "message": AI_PAUSED_NOTE},
         }
     yield {"event": "done", "data": {}}
 

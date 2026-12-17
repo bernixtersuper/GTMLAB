@@ -111,13 +111,14 @@ def test_fr14_team_and_mentor_cannot_ask(make):
         assert r.status_code == 403
 
 
-def test_nfr01_kill_switch_returns_503(make):
+def test_nfr01_kill_switch_streams_the_pause_note(make):
     c, fake = make([])
     org = auth(c, "ORG001")
     c.post("/organizer/agent", headers=org, json={"enabled": False})
     try:
         r = c.post("/jury/teams/team-a/ask", headers=auth(c, "JURY01"), json={"question": "x"})
-        assert r.status_code == 503 and fake.calls == []
+        assert r.status_code == 200 and fake.calls == []
+        assert "agent_disabled" in r.text and "pausada por la organizaci" in r.text
     finally:
         c.post("/organizer/agent", headers=org, json={"enabled": True})
 

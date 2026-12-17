@@ -57,7 +57,18 @@ export type AchievementsOverview = {
   }[];
 };
 
-export type AgentStatus = { enabled: boolean; spent_usd: string; cap_usd: string; warning: boolean };
+export type AgentStatus = {
+  enabled: boolean;
+  spent_usd: string;
+  cap_usd: string;
+  /** Hard ceiling of the runtime override (GTMLAB_SPEND_CAP_MAX_USD). */
+  max_cap_usd: string;
+  /** 80% of the cap. */
+  warning: boolean;
+  /** 95% of the cap. */
+  critical: boolean;
+  over_cap: boolean;
+};
 
 /** Body of `POST /staff/messages` (routers/event.py MessageIn). `targets: null` = every team. */
 export type StaffMessageIn = {

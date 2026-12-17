@@ -135,6 +135,29 @@ make deploy ARGS='-var llm_backend=bedrock'   # stays at desired_count=1
 - **Branch protection on `main`** (`agent` and `web` required) before CD is enabled.
 - **Code freeze:** tag `main` (for example `event-2026-12-18`) and record the tag as the rollback target.
 
+### Si se llega al tope
+
+The in-app spend cap (`GTMLAB_SPEND_CAP_USD`, 150) pauses the agent, never the game: the market engine is deterministic, so only the LLM features fall back (#162). **Do not redeploy to change it.** A deploy replaces the task and loses the uploads on its disk.
+
+1. The organizer panel (Agente) warns at 80% and 95% of the cap. At 95% it also shows a toast and sends one urgent staff message that only organizers read.
+2. Raise the cap from the panel: "Subir tope" with +50, +100 or a custom value, plus a reason. It takes effect within 5 seconds, writes an `audit_event` row (`spend_cap_raised`, with from, to and reason) and never goes above `GTMLAB_SPEND_CAP_MAX_USD` (default 400; changing that ceiling does need a deploy). The cap only goes up.
+3. Raising the cap does not turn the agent on. After it, press "Prender el agente". The switch refuses while spend is still at or over the cap (409), so it never flips back by itself.
+4. The effective cap lives in `app_flag.spend_cap_usd`. `GTMLAB_SPEND_CAP_USD` only seeds it on the first boot, and `make cloud-reset` deletes it so the next boot seeds it again.
+
+If the agent stays off, these fall back and the game keeps running (each answers 200 with the note "La IA está pausada por la organización; el juego sigue"):
+
+| LLM path | While off |
+| --- | --- |
+| Canvas classifier | keyword classifier |
+| Case wording | deterministic narrative |
+| Survey options | keyword classifier |
+| Influencer reply wording | template reply |
+| Jury brief | cached brief if one exists, else "Resumen no disponible" |
+| Jury Q&A | the chat shows the note; the timeline and achievements stay |
+| Assessor (checkpoints) | no suggestion; the submission is saved and the juror rules |
+| Case assessor | "Sugerencia no disponible: decidí con la evidencia." (jurors and organizers only) |
+| Market chat (organizer) | the chat shows the note; `POST /organizer/market/query` keeps working |
+
 Use `make deploy ARGS=...`, not a bare `terraform apply -var`: the bare form resets `image_tag` to `latest`, which isn't in ECR. Keep the same `ARGS` on every later deploy or rollback, or put the values in `infra/terraform.tfvars`.
 
 ## Dry run

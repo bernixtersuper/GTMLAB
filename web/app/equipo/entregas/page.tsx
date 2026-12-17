@@ -115,7 +115,7 @@ export default function Entregas() {
   return (
     <div className="space-y-5">
       <p className="max-w-prose text-muted-foreground">
-        Tres checkpoints durante la noche. Un jurado humano revisa cada entrega y te deja un comentario.
+        Tres checkpoints durante la noche. Un jurado humano revisa cada entrega y te deja un comentario. El jurado decide quién lo hizo mejor: tu tracción en el lab es evidencia que mira, no es el puntaje.
       </p>
       <Load state={state}>
         {(cps) => (

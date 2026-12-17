@@ -40,7 +40,8 @@ export function AchievementsOverviewView({ data, onOpen }: { data: AchievementsO
       <RecognitionLabel />
 
       <section>
-        <h3 className="mb-3">Más nodos por rama</h3>
+        <h3 className="mb-1">Más nodos por rama</h3>
+        <p className="mb-3 text-sm text-faint">Referencia, no resultado: el jurado decide quién lo hizo mejor.</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {data.branches.map((b) => (
             <div key={b.id} className="rounded-xl border bg-surface p-4">

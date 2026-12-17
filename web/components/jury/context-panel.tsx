@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AchievementsView } from "./achievements";
 import { CaseRulings } from "./case-rulings";
+import { AiNote } from "./ai-note";
 import { Markdown } from "./markdown";
 import { TeamPosts } from "./team-posts";
 
@@ -74,6 +75,7 @@ function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) =>
     );
   return (
     <div>
+      <AiNote className="mb-3" />
       <Markdown text={r.data.body_md} onCite={onCite} className="text-[0.9375rem]" />
       <p className="mt-5 flex flex-wrap items-center gap-x-2 border-t pt-3 text-sm text-faint">
         <span>Generado {dateTime(r.data.generated_at)}</span>

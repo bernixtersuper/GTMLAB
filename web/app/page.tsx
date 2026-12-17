@@ -22,8 +22,6 @@ function Organizers({ size }: { size: "sm" | "lg" }) {
 }
 
 const IDLE_MS = 30_000;
-/** 18 Dec 2026, 00:00 in Argentina (UTC-3). Static: the schedule needs auth. */
-const EVENT_START_MS = Date.parse("2026-12-18T00:00:00-03:00");
 const TAKEOFF_MS = 1100;
 
 export default function Login() {
@@ -33,7 +31,6 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [idle, setIdle] = useState(false);
   const [launchKey, setLaunchKey] = useState(0);
-  const [days, setDays] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const busyRef = useRef(false);
   const idleRef = useRef(false);
@@ -64,15 +61,6 @@ export default function Login() {
       clearTimeout(timer);
       events.forEach((e) => window.removeEventListener(e, wake));
     };
-  }, []);
-
-  useEffect(() => {
-    // Client-only (avoids a hydration mismatch), so set it from a callback.
-    const t = setTimeout(() => {
-      const left = Math.ceil((EVENT_START_MS - Date.now()) / 86_400_000);
-      setDays(left > 0 ? left : null);
-    }, 0);
-    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
@@ -165,11 +153,6 @@ export default function Login() {
             GTM <span className="text-brand">Lab</span>
           </p>
           <p className="mt-4 text-xl text-foreground sm:text-2xl">Tu startup arranca en blanco · 18–19 dic</p>
-          {days !== null && (
-            <p className="num mt-3 text-base text-muted-foreground">
-              {days === 1 ? "Falta 1 día" : `Faltan ${days} días`}
-            </p>
-          )}
         </div>
       )}
     </>

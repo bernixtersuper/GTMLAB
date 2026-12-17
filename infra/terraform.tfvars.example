@@ -1,7 +1,12 @@
 # Copy to terraform.tfvars (gitignored) and fill in. See RUNBOOK-003.md step 6.
 budget_email = "<the existing alert address>"
 
+# The AWS budget alert is still USD 100 by default, below the in-app kill switch (spend_cap_usd = 150).
+# Raise it so the account-level alert does not fire before the app cap.
+budget_limit_usd = 200
+
 # Vercel: team bernardo-ortizs-projects, project gtmlab, root directory web. Only main deploys.
-extra_cors_origins = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
+# Production only. http://localhost:3000 is for local dev: the API allows it by default (settings.py) when GTMLAB_CORS_ORIGINS is unset.
+extra_cors_origins = ["https://gtmlab-bice.vercel.app"]
 
 # create_github_oidc_provider = false # only if the account already has token.actions.githubusercontent.com

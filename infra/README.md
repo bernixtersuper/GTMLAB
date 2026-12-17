@@ -7,7 +7,7 @@ browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin─�
                                                                     │
                                      Fargate ARM64 task (public subnet, public IP for egress, no NAT)
                                        ├──▶ RDS Postgres 16 db.t4g.micro (private subnets, not public)
-                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Opus 4.6, Haiku/Sonnet 5.5 only; ADR-0011)
+                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Opus 4.6, Haiku/Sonnet 5.5; ADR-0011)
 ```
 
 ## Cost (sa-east-1 on-demand from the Pricing API, 2026-12-01; quoted before creation per CLAUDE.md)
@@ -68,7 +68,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 
 ## Models (ADR-0011)
 
-The task gets `GTMLAB_MODEL_FAST` (default `global.anthropic.claude-haiku-4-5-20251001-v1:0`) and `GTMLAB_MODEL_SMART` (default `global.anthropic.claude-sonnet-4-6`) from the Terraform variables `model_fast` and `model_smart`. The task role may invoke the 4.x and 5.5 profiles (`var.models`; a precondition fails the plan if a chosen model isn't in that list). Switch to 5.5 once AWS Sales enables it for the account:
+The task gets `GTMLAB_MODEL_FAST` (default `global.anthropic.claude-sonnet-4-6`) and `GTMLAB_MODEL_SMART` (default `global.anthropic.claude-opus-4-6-v1`) from the Terraform variables `model_fast` and `model_smart`. The task role may invoke the 4.x and 5.5 profiles (`var.models`; a precondition fails the plan if a chosen model isn't in that list). 5.5 is not enabled for the account (AWS Sales only), and Bedrock rejects `temperature` (#154), so the adapter never sends it. The in-app spend kill switch is `spend_cap_usd` (USD 150, warning at 80%). If AWS Sales enables 5.5, switch with:
 
 ```sh
 make deploy ARGS='-var model_fast=global.anthropic.claude-haiku-5-5 -var model_smart=global.anthropic.claude-sonnet-5-5'

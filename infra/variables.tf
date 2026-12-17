@@ -83,6 +83,12 @@ variable "budget_email" {
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
 }
 
+variable "budget_limit_usd" {
+  type        = number
+  default     = 100
+  description = "Limit of the AWS Budgets alert. The notifications stay at absolute USD 50/80/100. The in-app kill switch (spend_cap_usd) is separate."
+}
+
 # GitHub Actions deploys (ADR-0010).
 variable "github_repository" {
   type        = string

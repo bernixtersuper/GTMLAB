@@ -6,8 +6,10 @@ import {
   Check,
   FlaskConical,
   Lock,
+  LockOpen,
   type LucideIcon,
   Presentation,
+  Repeat,
   Rocket,
   Scale,
   Search,
@@ -16,9 +18,9 @@ import {
 import Link from "next/link";
 import { useRef } from "react";
 import { sectionColor } from "@/lib/section";
-import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
+import { RECURRING, revisitRound, SIDE_QUESTS, STEP_BY_ID, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
 import { useApi } from "@/lib/api";
-import type { Cash, GalleryStatus } from "@/lib/types";
+import type { Cash, GalleryStatus, LaunchWindow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
@@ -71,7 +73,7 @@ const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
  * in a soft circle around the pointer (owner feedback #8 pick D, #10); on press the
  * card dips and a ripple spreads from the press point (< 300 ms). Reduced motion: no texture.
  */
-function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
+function Hero({ meta, step, extra, eyebrow, unlocking }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode; eyebrow?: string; unlocking?: boolean }) {
   const { accent } = STEP_LOOK[meta.id];
   const ref = useRef<HTMLAnchorElement>(null);
   function press(e: React.PointerEvent<HTMLAnchorElement>) {
@@ -91,12 +93,13 @@ function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undef
       onPointerDown={press}
       onAnimationEnd={(e) => e.animationName === "hero-ripple" && ref.current?.removeAttribute("data-pressed")}
       style={{ "--vc": accent } as React.CSSProperties}
+      data-unlocking={unlocking ? "" : undefined}
       className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground sm:flex-row sm:items-center sm:gap-10 sm:p-9"
     >
       <span className="hero-texture" aria-hidden />
       <span className="hero-ripple" aria-hidden />
       <span className="relative block flex-1">
-        <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{STATUS_ES.current}</span>
+        <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{eyebrow ?? STATUS_ES.current}</span>
         <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
         <span className="hero-rule mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 sm:gap-8">
           <span className="block">
@@ -130,6 +133,9 @@ function Station({
   n,
   last,
   firstLocked,
+  unlocking,
+  drawing,
+  round,
 }: {
   meta: StepMeta;
   step: JourneyStep | undefined;
@@ -138,14 +144,22 @@ function Station({
   last: boolean;
   /** Only the next locked station spells out the hint; later ones carry it as a tooltip. */
   firstLocked: boolean;
+  /** 005 FR-07: this step just unlocked; play the slow animation. */
+  unlocking: boolean;
+  /** The next station is unlocking: draw the line towards it. */
+  drawing: boolean;
+  /** 005 FR-08: the launch round the team goes back for, once the next window is open. */
+  round: { n: number; of: number } | null;
 }) {
   const status = step?.status ?? "locked";
   const { Icon, accent } = STEP_LOOK[meta.id];
   const done = status === "done";
   const current = status === "current";
   const locked = status === "locked";
+  const recurring = RECURRING.includes(meta.id);
   const node = (
     <span
+      data-unlocking={unlocking ? "" : undefined}
       className={cn(
         "route-node relative flex shrink-0 items-center justify-center rounded-full border-2 transition-transform duration-200",
         current ? "route-now size-14" : "size-11",
@@ -162,6 +176,7 @@ function Station({
       aria-hidden
     >
       {done ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-4" /> : <Icon className="size-6" />}
+      {unlocking && <LockOpen className="unlock-lock absolute size-5" />}
     </span>
   );
   const hint = locked && step ? unlockHint(step, journey) : undefined;
@@ -170,8 +185,16 @@ function Station({
       <span className="num block text-sm text-faint" aria-hidden>
         {String(n).padStart(2, "0")}
       </span>
-      <span className={cn("block font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground")}>{meta.title}</span>
+      <span className={cn("flex items-center gap-1.5 font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground", !locked && "route-title")} style={{ "--vc": accent } as React.CSSProperties}>
+        {meta.title}
+        {recurring && <Repeat className="size-3.5 shrink-0 text-faint" aria-label="Se repite en cada lanzamiento" />}
+      </span>
       <span className={cn("mt-0.5 block text-sm", done ? "text-success" : current ? "text-foreground" : "text-muted-foreground")}>{STATUS_ES[status]}</span>
+      {done && recurring && round && (
+        <span className="mt-1 block text-sm leading-snug" style={{ color: accent }}>
+          Ronda {round.n}/{round.of} · Volvés acá
+        </span>
+      )}
       {hint && <span className={firstLocked ? "mt-1 block text-sm leading-snug text-muted-foreground" : "sr-only"}>{hint}</span>}
       {step?.override && <span className="mt-1 block text-sm text-warning">Te lo abrió la organización.</span>}
     </span>
@@ -181,7 +204,8 @@ function Station({
       <span className="flex size-14 shrink-0 items-center justify-center">{node}</span>
       {!last && (
         <span
-          className="min-h-4 w-0.5 flex-1 rounded-full transition-colors lg:mx-1 lg:h-0.5 lg:min-h-0 lg:w-auto"
+          data-drawing={drawing ? "" : undefined}
+          className="route-line min-h-4 w-0.5 flex-1 rounded-full transition-colors lg:mx-1 lg:h-0.5 lg:min-h-0 lg:w-auto"
           style={{ background: done ? accent : "var(--border)" }}
         />
       )}
@@ -213,20 +237,52 @@ function Station({
 }
 
 /** The main quest as a route: stations joined by a line, vertical below lg. */
-export function Route({ journey }: { journey: JourneyStep[] | null }) {
+export function Route({ journey, unlocking = [], window }: { journey: JourneyStep[] | null; unlocking?: StepId[]; window?: LaunchWindow | null }) {
+  const round = revisitRound(window ?? null);
   const firstLocked = STEPS.find((m) => (journey?.find((j) => j.id === m.id)?.status ?? "locked") === "locked")?.id;
   return (
     <ol aria-label="Camino principal" className="route flex flex-col lg:grid lg:grid-cols-7">
       {STEPS.map((m, i) => (
-        <Station key={m.id} meta={m} step={journey?.find((j) => j.id === m.id)} journey={journey ?? []} n={i + 1} last={i === STEPS.length - 1} firstLocked={m.id === firstLocked} />
+        <Station
+          key={m.id}
+          meta={m}
+          step={journey?.find((j) => j.id === m.id)}
+          journey={journey ?? []}
+          n={i + 1}
+          last={i === STEPS.length - 1}
+          firstLocked={m.id === firstLocked}
+          unlocking={unlocking.includes(m.id)}
+          drawing={i < STEPS.length - 1 && unlocking.includes(STEPS[i + 1].id)}
+          round={round}
+        />
       ))}
     </ol>
   );
 }
 
-export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; cash: Cash | null }) {
+export function CurrentHero({ journey, cash, window, unlocking = [] }: { journey: JourneyStep[] | null; cash: Cash | null; window?: LaunchWindow | null; unlocking?: StepId[] }) {
   const cur = journey?.find((j) => j.status === "current");
   const meta = STEPS.find((m) => m.id === cur?.id);
+  // 005 FR-08: a new launch window sends the team back to the Lab (pivot or persevere) before it relaunches.
+  const round = revisitRound(window ?? null);
+  const lab = journey?.find((j) => j.id === "lab");
+  if (round && lab?.status === "done") {
+    const here = meta && meta.id !== "lab" ? meta : null;
+    return (
+      <Hero
+        meta={STEP_BY_ID.lab}
+        step={undefined}
+        eyebrow={`Lanzamiento ${round.n} de ${round.of}`}
+        extra={
+          <span className="mt-4 block leading-snug">
+            <span className="font-semibold">Lanzamiento {round.n}: revisá tu Lab y relanzá.</span> Mirá qué aprendiste, decidí si pivotás o
+            seguís, y volvé a Validar o Lanzar si lo necesitás.
+            {here && <span className="hero-muted mt-2 block text-sm">Tu paso pendiente en el camino: {here.title}.</span>}
+          </span>
+        }
+      />
+    );
+  }
   if (!meta) return null;
   // On Caja the team's own balance is the one figure worth showing up front.
   const extra =
@@ -235,7 +291,7 @@ export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; 
         USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}
       </span>
     ) : undefined;
-  return <Hero meta={meta} step={cur} extra={extra} />;
+  return <Hero meta={meta} step={cur} extra={extra} unlocking={unlocking.includes(meta.id)} />;
 }
 
 /*
@@ -280,6 +336,21 @@ export function SideQuests() {
       {quests.map((q) => (
         <QuestCard key={q.id} quest={q} />
       ))}
+    </div>
+  );
+}
+
+/** 005 FR-07: "Se desbloqueó: <paso>", read out politely and shown for a few seconds. The region stays mounted. */
+export function UnlockAnnouncer({ ids }: { ids: StepId[] }) {
+  const text = ids.length ? `Se desbloqueó: ${ids.map((id) => STEP_BY_ID[id].title).join(", ")}` : "";
+  return (
+    <div aria-live="polite" role="status" className="min-h-0">
+      {text && (
+        <p className="unlock-banner flex items-center gap-2 rounded-xl border bg-surface px-4 py-3 font-medium">
+          <LockOpen className="size-4 shrink-0 text-brand" aria-hidden />
+          {text}
+        </p>
+      )}
     </div>
   );
 }

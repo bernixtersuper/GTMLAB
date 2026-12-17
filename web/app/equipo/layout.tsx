@@ -9,6 +9,7 @@ import { useLaunchOpen } from "@/components/market-nav";
 import { AgendaSummary } from "@/components/agenda";
 import { SectionScope } from "@/components/section-scope";
 import { StaffMessages } from "@/components/staff-messages";
+import { useStepUnlocks } from "@/components/step-unlock";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
@@ -105,6 +106,7 @@ function EventBar() {
   const launchStep = journey?.find((j) => j.id === "launch");
   const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar" && launchStep?.status !== "locked";
   useUnlockToasts(session?.team_id, achievements);
+  useStepUnlocks();
   const low = cash?.runway_launches != null && cash.runway_launches < 1.5;
 
   return (

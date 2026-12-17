@@ -99,3 +99,31 @@ export function unlockHint(step: JourneyStep, journey: JourneyStep[]): string {
 export function stepNumeral(n: number): string {
   return String(Math.trunc(n)).padStart(2, "0");
 }
+
+/** Steps a team goes back to on purpose between launches (005 FR-08). */
+export const RECURRING: StepId[] = ["lab", "validate", "launch", "cases"];
+
+/** Status per step, as kept in localStorage to spot unlocks between visits (005 FR-07). */
+export type JourneyState = Partial<Record<StepId, StepStatus>>;
+
+export function journeyState(journey: JourneyStep[]): JourneyState {
+  return Object.fromEntries(journey.map((j) => [j.id, j.status]));
+}
+
+/**
+ * Steps that went from `locked` to `current` since `prev`, in path order (005 FR-07). With no stored
+ * state (first load in this browser) nothing counts as new, so the first visit never animates.
+ */
+export function newlyUnlocked(prev: JourneyState | null, journey: JourneyStep[]): StepId[] {
+  if (!prev) return [];
+  return journey.filter((j) => j.status === "current" && prev[j.id] === "locked").map((j) => j.id);
+}
+
+/**
+ * The round the team goes back for (005 FR-08): the launch number once the next window is open and it is
+ * not the first launch. Null while the first launch is pending or no window is open.
+ */
+export function revisitRound(w: { next_launch_no: number | null; open: boolean; max_launches: number } | null): { n: number; of: number } | null {
+  if (!w || !w.open || w.next_launch_no == null || w.next_launch_no < 2) return null;
+  return { n: w.next_launch_no, of: w.max_launches };
+}

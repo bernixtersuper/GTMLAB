@@ -490,3 +490,81 @@ a:focus-visible .route-now {
   .slide-next,
   .slide-prev { animation: none; }
 }
+
+/*
+ * 005 FR-07: the slow unlock. The line draws in from the previous station (~1 s), then the station
+ * fills with its section colour and the lock opens and fades (~1.6 s in all). Reduced motion: no
+ * movement; the state is already final and the announcement carries the news.
+ */
+@keyframes unlock-line {
+  from { transform: scaleY(0); }
+}
+@keyframes unlock-line-x {
+  from { transform: scaleX(0); }
+}
+@keyframes unlock-fill {
+  0% { background: var(--background); border-color: var(--border); transform: scale(0.8); box-shadow: 0 0 0 0 transparent; }
+  50% { transform: scale(1.15); box-shadow: 0 0 0 10px color-mix(in srgb, var(--vc) 35%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes unlock-lock {
+  0% { opacity: 1; transform: rotate(0) scale(1); color: var(--faint); }
+  45% { opacity: 1; transform: rotate(-14deg) scale(1.2); color: var(--vc); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.8); }
+}
+@keyframes unlock-banner {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes unlock-hero {
+  0% { opacity: 0.35; transform: translateY(8px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
+}
+.route-line[data-drawing] {
+  transform-origin: top;
+  animation: unlock-line 1000ms ease-out both;
+}
+.route-node[data-unlocking] {
+  animation: unlock-fill 1400ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
+}
+.route-node[data-unlocking].route-now {
+  animation: unlock-fill 1400ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both, route-pulse 2s ease-out 2100ms infinite;
+}
+.unlock-lock {
+  animation: unlock-lock 1500ms ease-in-out 700ms both;
+  pointer-events: none;
+}
+.unlock-banner {
+  animation: unlock-banner 500ms ease-out both;
+}
+.hero-card[data-unlocking] {
+  animation: unlock-hero 1500ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
+}
+@media (min-width: 1024px) {
+  .route-line[data-drawing] {
+    transform-origin: left;
+    animation-name: unlock-line-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-line[data-drawing],
+  .route-node[data-unlocking],
+  .hero-card[data-unlocking],
+  .unlock-banner {
+    animation: none;
+  }
+  .unlock-lock {
+    display: none;
+  }
+}
+
+/* 005 FR-08: done stations are links back; the title underlines in the section colour on hover. */
+.route-title {
+  text-decoration: underline transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms;
+}
+a:hover .route-title,
+a:focus-visible .route-title {
+  text-decoration-color: var(--vc, currentColor);
+}

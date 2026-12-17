@@ -678,6 +678,7 @@ html.hud-cursor-on a {
  * because min-height does not apply to non-replaced inline boxes. Checkboxes, radios and switches
  * keep their drawn size: their label is the tap target.
  */
+@layer base {
 @media (max-width: 1023px) {
   a[href],
   button,
@@ -690,12 +691,18 @@ html.hud-cursor-on a {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]) {
     min-height: 44px;
   }
-  button:not([role="checkbox"], [role="switch"], [role="radio"], [role="combobox"]),
-  [role="button"],
-  [role="tab"],
-  [role="menuitem"] {
+  /*
+   * Width only where it can't squeeze a label: a min-width replaces the flex default (auto), so a
+   * flex-1 tab could then shrink under its text. Buttons from the kit never shrink (shrink-0);
+   * bare buttons here are icon or chip controls.
+   */
+  [data-slot="button"],
+  button:not([data-slot], [role="checkbox"], [role="switch"], [role="radio"], [role="combobox"], [role="tab"]) {
     min-width: 44px;
   }
+}
+}
+@media (max-width: 1023px) {
   /* Taps don't wait for a double-tap-zoom check, and a tap doesn't flash the grey iOS highlight */
   a, button, [role="button"], [role="tab"], summary, label, select {
     touch-action: manipulation;
@@ -711,11 +718,6 @@ html.hud-cursor-on a {
     padding-right: env(safe-area-inset-right);
   }
   .safe-top { padding-top: env(safe-area-inset-top); }
-  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
-  .safe-x {
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
-  }
   /*
    * Horizontal scrollers show a soft edge on the side that has more (the "local" covers hide it at
    * the ends), so a clipped table reads as scrollable. Colour comes from --hint-bg.

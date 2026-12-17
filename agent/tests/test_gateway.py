@@ -103,3 +103,18 @@ async def test_streaming_deltas_reach_callback(fresh):
         role="jury_qa", ctx=TEAM, system="s", messages=USER, on_delta=seen.append
     )
     assert "".join(seen) == out.text == "Hola equipo"
+
+
+async def test_llm_call_role_check_accepts_every_gateway_role(pool):
+    """Each migration that rewrites `llm_call_role_check` must keep earlier roles: after all
+    migrations, every role in ROLES is a valid `llm_call.role`."""
+    from gtmlab_agent.llm.gateway import ROLES
+
+    async with pool.connection() as conn:
+        for role in ROLES:
+            async with conn.transaction(force_rollback=True):
+                await conn.execute(
+                    "insert into llm_call (role, model, input_tokens, output_tokens, usd)"
+                    " values (%s, 'm', 0, 0, 0)",
+                    (role,),
+                )

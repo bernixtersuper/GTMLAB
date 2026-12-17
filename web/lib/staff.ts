@@ -286,6 +286,8 @@ export type SecurityStatus = {
   organizer_failed_24h: number;
   last_failed_at: string | null;
   organizer_alert: boolean;
+  failed_logins_1m: number;
+  flood_alert: boolean;
 };
 
 /** A code the API returns once, after creating or rotating an account. */

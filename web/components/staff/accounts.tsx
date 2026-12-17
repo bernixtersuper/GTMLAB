@@ -81,7 +81,11 @@ function CodeDialog({ issued, onClose }: { issued: IssuedCode | null; onClose: (
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Full list of fresh team codes, shown once: copy all or print one sheet to hand out. */
-function BulkDialog({ list, onClose }: { list: { id: string; name: string; code: string }[] | null; onClose: () => void }) {
+type BulkRow = { id: string; name: string; code: string; role?: string };
+type Bulk = { teams: BulkRow[]; staff: BulkRow[] };
+
+function BulkDialog({ bulk, onClose }: { bulk: Bulk | null; onClose: () => void }) {
+  const list = bulk ? [...bulk.teams, ...bulk.staff.map((p) => ({ ...p, name: `${p.name} (${ROLE_LABEL[p.role ?? ""]?.toLowerCase() ?? "staff"})` }))] : null;
   const text = (list ?? []).map((t) => `${t.name}: ${t.code}`).join("\n");
   function print() {
     const w = window.open("", "_blank", "width=720,height=900");
@@ -103,7 +107,7 @@ function BulkDialog({ list, onClose }: { list: { id: string; name: string; code:
     <Dialog open={!!list} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Códigos nuevos para todos los equipos</DialogTitle>
+          <DialogTitle>{bulk?.staff.length ? "Códigos nuevos para equipos y staff" : "Códigos nuevos para todos los equipos"}</DialogTitle>
           <DialogDescription>Los códigos anteriores ya no sirven y las sesiones abiertas se cerraron.</DialogDescription>
         </DialogHeader>
         <ul className="max-h-[50dvh] divide-y overflow-y-auto rounded-xl border bg-surface">
@@ -251,7 +255,7 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
   const staff = useApi<StaffAccount[]>("/organizer/staff");
   const security = useApi<SecurityStatus>("/organizer/security");
   const [issued, setIssued] = useState<IssuedCode | null>(null);
-  const [bulk, setBulk] = useState<{ id: string; name: string; code: string }[] | null>(null);
+  const [bulk, setBulk] = useState<Bulk | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [renaming, setRenaming] = useState<TeamAccount | null>(null);
   const [name, setName] = useState("");
@@ -312,8 +316,20 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
       label: "Generar para todos",
       destructive: true,
       run: async () => {
-        const r = await post<{ teams: { id: string; name: string; code: string }[] }>("/organizer/teams/rotate-all", {});
-        setBulk(r.teams);
+        const r = await post<{ teams: BulkRow[] }>("/organizer/teams/rotate-all", {});
+        setBulk({ teams: r.teams, staff: [] });
+        reloadAll();
+      },
+    });
+
+  const rotateEverything = () =>
+    setConfirm({
+      title: "¿Rotar todos los códigos (equipos, jurados y mentores)?",
+      body: "Cambian todos los códigos menos el de administración y se cierran todas las sesiones, incluidas las de jurados y mentores. Vas a ver la lista completa una sola vez para repartirla.",
+      label: "Rotar todo",
+      destructive: true,
+      run: async () => {
+        setBulk(await post<Bulk>("/organizer/accounts/rotate-all", {}));
         reloadAll();
       },
     });
@@ -337,6 +353,12 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
             tone={sec.organizer_alert ? "danger" : undefined}
             hint={sec.last_failed_at ? `Último fallo ${dateTime(sec.last_failed_at)}` : "Sin fallos"}
           />
+          {sec.flood_alert && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-warning sm:col-span-3">
+              <ShieldAlert className="mt-0.5 size-5 shrink-0" />
+              Hay muchos ingresos fallidos en el último minuto ({sec.failed_logins_1m}). Cada IP se limita sola; si sigue, revisá el tráfico.
+            </p>
+          )}
           {sec.organizer_alert && (
             <p role="alert" className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-danger">
               <ShieldAlert className="mt-0.5 size-5 shrink-0" />
@@ -349,9 +371,14 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
       <section className="space-y-3" aria-labelledby="acc-teams">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h3 id="acc-teams">Equipos</h3>
-          <Button variant="outline" size="sm" onClick={rotateAll}>
-            <RefreshCw /> Generar códigos nuevos para todos
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={rotateAll}>
+              <RefreshCw /> Generar códigos nuevos para todos
+            </Button>
+            <Button variant="outline" size="sm" onClick={rotateEverything}>
+              <RefreshCw /> Rotar todo (equipos y staff)
+            </Button>
+          </div>
         </div>
         {teams.error ? (
           <Failed message={teams.error} retry={teams.reload} />
@@ -460,7 +487,7 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
       </section>
 
       <CodeDialog issued={issued} onClose={() => setIssued(null)} />
-      <BulkDialog list={bulk} onClose={() => setBulk(null)} />
+      <BulkDialog bulk={bulk} onClose={() => setBulk(null)} />
       <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
       <RenameDialog key={renaming?.id ?? "none"} team={renaming} onClose={() => setRenaming(null)} onDone={reloadAll} />
     </div>

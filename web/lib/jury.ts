@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, API_URL, ApiError, getSession } from "@/lib/api";
 import { KIND_ES } from "@/lib/format";
+export { weightedTotal } from "@/lib/score-scale";
 
 /* ---- types (spec 004 design §4; copied here on purpose so jury/staff don't depend on team web) ---- */
 
@@ -90,19 +91,6 @@ export const SCORES = [1, 2, 3, 4, 5] as const;
 export function scoredCount(rubric: Rubric | null | undefined, sheet: MyScores | null | undefined): number {
   if (!rubric || !sheet) return 0;
   return rubric.criteria.filter((c) => sheet[c.id] != null).length;
-}
-
-/** Σ weight × score over the scored criteria, and the maximum it can reach (FR-04). */
-export function weightedTotal(rubric: Rubric, sheet: MyScores | null | undefined): { total: number; max: number } {
-  let total = 0;
-  let max = 0;
-  for (const c of rubric.criteria) {
-    const w = rubric.weights[c.id] ?? 1;
-    max += w * 5;
-    const s = sheet?.[c.id]?.score;
-    if (s != null) total += w * s;
-  }
-  return { total, max };
 }
 
 /* ---- evidence (spec 003 FR-03, agent evidence.py) ---- */

@@ -7,7 +7,7 @@ browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin─�
                                                                     │
                                      Fargate ARM64 task (public subnet, public IP for egress, no NAT)
                                        ├──▶ RDS Postgres 16 db.t4g.micro (private subnets, not public)
-                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Haiku/Sonnet 5.5 only; ADR-0011)
+                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Opus 4.6, Haiku/Sonnet 5.5 only; ADR-0011)
 ```
 
 ## Cost (sa-east-1 on-demand from the Pricing API, 2026-12-01; quoted before creation per CLAUDE.md)
@@ -21,7 +21,7 @@ browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin─�
 | Secrets Manager (2 secrets) | 0.40/secret | 0.80 |
 | CloudWatch Logs, ECR, S3 state, CloudFront (free tier), Budgets | | < 1.5 |
 | **Infrastructure total** | | **~75 (≈ 2.45/day)** |
-| Bedrock (Haiku 4.5 global profile, in-app cap USD 20; ADR-0011) | 1 / 5 per MTok (Sonnet 4.6: 3 / 15) | ~0.1 per coach turn |
+| Bedrock (Sonnet 4.6 fast, Opus 4.6 smart, in-app cap USD 150; ADR-0011) | Sonnet 4.6 3 / 15, Opus 4.6 5 / 25 per MTok | ~0.1 per coach turn |
 
 From 1 Dec to the 20 Dec teardown that's about **USD 47** of infrastructure, (the USD 100 cap of ADR-0007 was lifted by ADR-0010); us-east-1 would have been ~USD 30. To save while idle: `desired_count=0` (-0.47/day) and `aws rds stop-db-instance --db-instance-identifier gtmlab` (-0.82/day, auto-restarts after 7 days).
 
@@ -48,7 +48,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 ## Operations
 
 - **Pause the agent (keep forms):** organizer panel kill switch, or `-var llm_backend=fake`.
-- **Event night:** `make deploy ARGS='-var desired_count=2 -var spend_cap_usd=25'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
+- **Event night:** `make deploy ARGS='-var desired_count=2'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
 - **Logs:** `aws logs tail /gtmlab/agent --follow`.
 - **Teardown (20 Dec, T-23):** set `deletion_protection = false` on the DB and apply, then `terraform -chdir=infra destroy`. RDS leaves a final snapshot `gtmlab-final`.
 

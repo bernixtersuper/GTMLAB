@@ -110,7 +110,7 @@ aws logs tail /gtmlab/agent --since 10m             # after one coach turn: no A
 ### Event night
 
 ```sh
-make deploy ARGS='-var desired_count=2 -var spend_cap_usd=25 -var llm_backend=bedrock'
+make deploy ARGS='-var desired_count=2 -var llm_backend=bedrock'
 ```
 
 Use `make deploy ARGS=...`, not a bare `terraform apply -var`: the bare form resets `image_tag` to `latest`, which isn't in ECR. Keep the same `ARGS` on every later deploy or rollback, or put the values in `infra/terraform.tfvars`.

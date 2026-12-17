@@ -2,91 +2,141 @@
 # docs/specs/003-event-dynamic-v2/rubrica-jurado.md, which stays canonical for content: change the
 # markdown first, then this file (a test checks both list the same six criteria).
 # Weights are equal by default (OQ-01); the jury can change one here before the pitch.
+# Human work counts, not the AI or the simulated traction (ADR-0004: the jury decides, the AI
+# assessment is advisory). Anchors reward reasoning, validation and decisions made by the team.
+# question_es: one-line definition. anchors: low (1), mid (3) and high (5) with an example.
 # evidence: sources the jury view offers per criterion (FR-03). Empty = judged on the pitch only.
 tie_margin: 2  # OQ-02: totals within 2 points are flagged as a tie
 criteria:
   - id: problema
     title_es: "Problema real"
     question_es: >-
-      ¿El problema que dicen resolver existe y le duele a quien dicen que le vendés, o es una
-      excusa para el producto que ya querían hacer desde antes?
+      ¿El dolor que dicen resolver existe de verdad, y lo comprobaron ellos hablando con gente o
+      mirando datos?
     weight: 1
-    evidence: [form]
+    evidence: [form, survey, decision]
     anchors:
-      1: "No se entiende a quién le duele ni por qué"
-      2: "Un dolor genérico, sin decir a quién afecta en concreto"
-      3: "Un dolor plausible para el ICP declarado, sin evidencia propia que lo sostenga"
-      4: "Plausible y con alguna referencia (una encuesta, una interview) que lo respalda"
-      5: "El equipo trae datos o entrevistas propias del Lab que lo sostienen directamente"
+      1: >-
+        No se entiende a quién le duele ni por qué. Ej.: "ayudamos a las personas a organizarse
+        mejor".
+      2: >-
+        Un dolor genérico y supuesto, sin decir a quién afecta ni qué hicieron para chequearlo. Ej.:
+        "a los chicos les cuesta ahorrar".
+      3: >-
+        Un dolor plausible para el ICP declarado, pero se apoya en que "es obvio", no en algo que el
+        equipo haya validado.
+      4: >-
+        Validaron el dolor con algo propio (una encuesta o una entrevista) y lo dicen, aunque la
+        muestra sea chica. Ej.: "6 de 8 entrevistados nos dijeron que pierden turnos por no tener
+        recordatorio".
+      5: >-
+        Validaron, vieron algo que los contradijo o los sorprendió y ajustaron la definición del
+        problema en consecuencia, con el cambio registrado en el log. Ej.: "pensábamos que era el
+        precio; en las entrevistas apareció que era la desconfianza, y reescribimos el problema".
   - id: icp
     title_es: "ICP (perfil de cliente ideal)"
     question_es: >-
-      ¿Está definido con precisión observable (no "jóvenes de 18 a 35") y con un tamaño de
-      mercado propio, no inventado?
+      ¿Eligieron a quién venderle con criterios observables y justificaron el tamaño de ese
+      mercado con algo propio?
     weight: 1
     evidence: [form, survey, "submission:cp1"]
     anchors:
-      1: "Genérico, no accionable (\"jóvenes\", \"emprendedores\")"
-      2: "Algo más específico, pero sin tamaño de mercado"
-      3: "Específico y con un tamaño estimado, sin decir de dónde sale el número"
-      4: "Específico, con tamaño estimado y su fuente"
+      1: >-
+        Genérico, no accionable. Ej.: "jóvenes", "emprendedores".
+      2: >-
+        Algo más específico, pero sin tamaño de mercado ni razón para haberlo elegido. Ej.:
+        "estudiantes universitarios de Buenos Aires".
+      3: >-
+        Específico y con un tamaño estimado, pero no dicen de dónde sale el número ni por qué
+        empezaron por ese segmento.
+      4: >-
+        Específico, con tamaño y fuente, y explican por qué ese segmento primero (beachhead) frente
+        a otro que descartaron.
       5: >-
-        Específico, con beachhead, tamaño estimado y fuente, comparado explícitamente contra el
-        número real que devolvió el simulador
+        Todo lo anterior, y contrastaron el ICP contra lo que devolvió el simulador y las encuestas:
+        si el mercado les mostró que se equivocaron, lo dicen y lo corrigen. El valor está en el
+        razonamiento, no en que el número sea alto.
   - id: precio_canales
     title_es: "Precio y canales"
     question_es: >-
-      ¿Las decisiones de precio y de canal de venta están justificadas con datos propios del Lab
-      (CAC, LTV, conversión por canal), o son arbitrarias?
+      ¿Eligieron precio y canal por lo que les mostraron sus propios números, o los pusieron a
+      dedo?
     weight: 1
     evidence: [launch, cash, form]
     anchors:
-      1: "Sin relación visible con ningún dato del Lab"
-      2: "Coherente con la intuición, pero sin ningún número que lo respalde"
-      3: "Coherente con los datos, aunque no lo explicitan"
-      4: "Cita algún dato del Lab al justificar precio o canal"
-      5: "Cada cambio de precio o de canal cita el lanzamiento, encuesta o caso que lo motivó"
+      1: >-
+        Sin relación visible con ningún dato del Lab. Ej.: "pusimos $5.000 porque nos pareció".
+      2: >-
+        Coherente con la intuición, pero sin ningún número que lo respalde.
+      3: >-
+        Coherente con los datos, aunque no explican qué dato miraron ni qué alternativa descartaron.
+      4: >-
+        Citan un dato propio al justificar (CAC por canal, conversión del lanzamiento) y mencionan
+        qué otra opción evaluaron.
+      5: >-
+        Cada cambio de precio o canal cita el lanzamiento, encuesta o caso que lo motivó, y
+        entienden por qué el resultado fue el que fue (incluso cuando salió mal). Un buen resultado
+        sin ese razonamiento no suma.
   - id: adaptabilidad
     title_es: "Adaptabilidad"
     question_es: >-
-      ¿Pivotearon cuando la evidencia lo pedía, y perseveraron cuando la evidencia sostenía el
-      rumbo? Un pivot que no está en el log de decisiones no cuenta como tal acá.
+      ¿Cambiaron de rumbo cuando la evidencia lo pedía y se quedaron cuando la evidencia los
+      sostenía, y lo dejaron escrito?
     weight: 1
     evidence: [decision, case_resolution, launch]
     anchors:
       1: >-
-        Ningún cambio pese a señales claras del mercado, o cambios sin ningún fundamento visible
-      2: "Algún cambio, pero sin conexión clara con un lanzamiento o caso"
-      3: "Al menos un cambio citando alguna evidencia"
+        Ningún cambio pese a señales claras del mercado, o cambios sin fundamento visible. Ej.:
+        conversión de 0,5 % en los tres lanzamientos y mismo plan.
+      2: >-
+        Algún cambio, pero sin conexión clara con un lanzamiento o caso.
+      3: >-
+        Al menos un cambio que cita evidencia concreta. Ej.: "bajamos el precio porque el
+        lanzamiento 1 convirtió poco".
       4: >-
-        La mayoría de los cambios (o la decisión de no cambiar) citan el lanzamiento/caso que los
-        motivó
+        La mayoría de los cambios (o la decisión de no cambiar) citan el lanzamiento o caso que los
+        motivó, y dicen qué esperaban que pasara.
       5: >-
-        Cada pivot (o cada "seguimos así") cita explícitamente el lanzamiento o caso que lo
-        motivó, a lo largo de toda la noche
+        Cada pivot, y cada "seguimos así", cita su evidencia y su hipótesis, y en el lanzamiento
+        siguiente chequean si funcionó. Un equipo con tracción baja que decidió bien puede sacar 5;
+        uno con tracción alta por suerte, no.
   - id: pitch
     title_es: "Pitch y ejecución"
     question_es: >-
-      Claridad de la presentación, calidad de las respuestas en vivo. Se juzga casi enteramente en
-      el momento, no desde la plataforma.
+      ¿Presentan con claridad y responden en vivo con lo que hicieron, no con lo que suena bien?
     weight: 1
     evidence: []
     anchors:
-      1: "Confuso, no responde las preguntas"
-      2: "Se entiende la idea, pero las respuestas son evasivas"
-      3: "Claro, responde con generalidades"
-      4: "Claro, la mayoría de las respuestas citan un dato propio"
-      5: "Claro, cada respuesta cita un dato propio del Lab"
+      1: >-
+        Confuso, no responde las preguntas.
+      2: >-
+        Se entiende la idea, pero las respuestas son evasivas. Ej.: "eso lo vamos a ver más
+        adelante".
+      3: >-
+        Claro, responde con generalidades.
+      4: >-
+        Claro, la mayoría de las respuestas citan un dato o una decisión propia, y reconocen lo que
+        no saben.
+      5: >-
+        Claro, cada respuesta cita un dato o una decisión propia y cada integrante puede
+        defenderlas. Si la respuesta es una frase de la IA repetida sin entenderla, no pasa de 3.
   - id: competencia
     title_es: "Competencia y alternativas"
     question_es: >-
-      ¿Entienden contra qué compiten? El simulador lo deja afuera a propósito, así que esto se
-      juzga solo en el pitch.
+      ¿Entienden contra qué compite su producto y por qué un cliente los elegiría a ellos?
     weight: 1
     evidence: []
     anchors:
-      1: "No lo mencionan"
-      2: "Lo mencionan sin nombrar a nadie concreto"
-      3: "Nombran una alternativa, sin comparar"
-      4: "Comparan contra una alternativa concreta"
-      5: "Comparan contra varias alternativas y explican su diferencial con claridad"
+      1: >-
+        No lo mencionan.
+      2: >-
+        Lo mencionan sin nombrar a nadie concreto. Ej.: "hay muchas apps parecidas".
+      3: >-
+        Nombran una alternativa, sin comparar.
+      4: >-
+        Comparan contra una alternativa concreta, con algo que verificaron ellos (la usaron,
+        hablaron con sus clientes).
+      5: >-
+        Comparan contra varias alternativas, incluida la de "no hacer nada", y explican su
+        diferencial con evidencia propia. Una lista de competidores copiada de la IA, sin haberlos
+        mirado, vale 3 como mucho.

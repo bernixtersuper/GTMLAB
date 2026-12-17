@@ -120,6 +120,8 @@ export async function openScreen(browser, [, code, path, opt], width, height) {
 }
 
 async function settle(page) {
+  // MASK=1 (desktop diff): hide the landing's animated starfield, the only non-repeatable pixels
+  if (process.env.MASK) await page.addStyleTag({ content: "canvas{visibility:hidden!important}" });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}" });
   await page.waitForTimeout(300);
 }

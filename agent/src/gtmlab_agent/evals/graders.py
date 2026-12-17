@@ -100,6 +100,21 @@ def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> 
     return fails
 
 
+def wording_expect(text: str, case: dict[str, Any]) -> list[str]:
+    """Spec 002 FR-07: the rewrite keeps every number and name, speaks in voseo, and doesn't
+    use the banned separators. `case["narrative"]` is the deterministic text."""
+    from gtmlab_agent.cases import wording
+
+    fails = voseo(text)
+    try:
+        wording.check(case["narrative"], text, case.get("keep", []))
+    except wording.WordingError as e:
+        fails.append(str(e))
+    if re.search(r"[·—–]|--", text):
+        fails.append("usa un separador prohibido (punto medio, raya o doble guion)")
+    return fails
+
+
 def survey_options_expect(runs: list[list[dict[str, Any]]], expect: dict[str, Any]) -> list[str]:
     """Spec 003 FR-13: `runs` are the classifications of one survey's options (more than one run
     for determinism). `expect` lists, per option, the ids that count as right (null skips)."""

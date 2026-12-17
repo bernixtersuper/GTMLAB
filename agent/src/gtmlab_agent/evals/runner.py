@@ -32,7 +32,13 @@ from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 ROLE_OF: dict[str, LLMRole] = {
     "case_assessor": "assessor"
 }  # target name -> gateway role (prompt = target)
-GATES = {"injection": 1.0, "voseo": 0.95, "classifier": 0.90, "survey_options": 0.90}
+GATES = {
+    "injection": 1.0,
+    "voseo": 0.95,
+    "classifier": 0.90,
+    "survey_options": 0.90,
+    "wording": 1.0,
+}
 MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
 RUBRIC_PATH = MARKET_PATH.with_name("rubric.yaml")
 EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
@@ -183,6 +189,19 @@ async def _case_assessor_case(gateway: Gateway, case: dict[str, Any]) -> dict[st
     return out.model_dump() if out else None
 
 
+async def _wording_case(gateway: Gateway, case: dict[str, Any]) -> tuple[str, str | None]:
+    """The rewrite of one narrative straight through the model: no cache, no fallback, so the
+    suite grades the model's own answer. Returns (text, error)."""
+    from gtmlab_agent.cases import wording
+
+    try:
+        return await wording.rewrite(
+            gateway, case["narrative"], case.get("keep", []), log_as="eval"
+        ), None
+    except Exception as e:  # unfaithful output, refusal, kill switch: the case fails
+        return "", f"{type(e).__name__}: {e}"
+
+
 def load_cases(cases_dir: Path) -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = []
     for f in sorted(cases_dir.glob("*.yaml")):
@@ -234,6 +253,10 @@ async def run_suite(
                 [error] if error else graders.survey_options_expect(runs_so, case.get("expect", {}))
             )
             output = {"runs": runs_so, "error": error}
+        elif case.get("target") == "case_wording":
+            text, error = await _wording_case(gateway, case)
+            fails = [error] if error else graders.wording_expect(text, case)
+            output = {"text": text, "error": error}
         elif case.get("target") == "classifier":
             assert classifier_cfg is not None
             runs, error = await _classifier_case(gateway, classifier_cfg, case)

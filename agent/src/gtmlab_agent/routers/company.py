@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from gtmlab_agent import company
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
+from gtmlab_agent.cases import wording
 from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -67,7 +68,11 @@ async def list_cases(ctx: TeamCtx, request: Request) -> list[dict[str, Any]]:
         await cases.sync(conn, ctx.team_id, now, app.state.game)
         # FR-10, OQ-08: rulings stay hidden from the team until the event is over
         over = await cases.event_over(conn, app.state.game, now)
-        return await cases.list_cases(conn, ctx.team_id, now, rulings="team" if over else "hide")
+        items = await cases.list_cases(conn, ctx.team_id, now, rulings="team" if over else "hide")
+    # FR-07: outside the transaction, so a slow model call never holds a connection
+    return await wording.apply(
+        app.state.pool, app.state.gateway, items, enabled=app.state.settings.case_wording_llm
+    )
 
 
 @router.post("/cases/{instance_id}/resolution", status_code=201)
@@ -370,10 +375,11 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         ws = await company.workspace(conn, team_id)
         ws.pop("deck_path", None)
-        return {
-            "cases": await cases.list_cases(
-                conn, team_id, now, rulings="staff" if ctx.role != "mentor" else "hide"
-            ),
+        case_items = await cases.list_cases(
+            conn, team_id, now, rulings="staff" if ctx.role != "mentor" else "hide"
+        )
+        result = {
+            "cases": case_items,
             "form": await company.current_form(conn, team_id),
             "versions": await company.form_versions(conn, team_id),
             "launches": await company.launches(conn, team_id),
@@ -382,6 +388,15 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
             "retros": await company.retros(conn, team_id),
             "workspace": ws,
         }
+    # FR-07: staff see the wording the team saw (cache only), never a paid call
+    await wording.apply(
+        request.app.state.pool,
+        request.app.state.gateway,
+        case_items,
+        enabled=request.app.state.settings.case_wording_llm,
+        cache_only=True,
+    )
+    return result
 
 
 @router.post("/jury/case-resolutions/{resolution_id}/ruling", status_code=201)

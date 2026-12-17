@@ -175,6 +175,14 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 - Each template gains `sender {name_es, role_es}` and `exhibit` (`zone_conversion | channel_cac | unit_margin | cash_runway | none`). The exhibit is drawn in the browser from the team's own launches, form and cash. No new numbers are invented (FR-07).
 - The resolution is 4 steps on the client: Diagnose (questions + diagnosis + evidence) → Options (≥ 2, pros and cons) → Decide (choice, rationale, product changes) → Impact (field diff + cash charge preview, then confirm). There's one `POST /cases/{id}/resolution` at the end, unchanged.
 
+### 9.4b Wording pass (FR-07)
+
+- `cases/wording.py` rewrites a filled narrative (`service.fill`) with Haiku (gateway role `case_wording`, prompt `case_wording.md`). Off by default (`GTMLAB_CASE_WORDING_LLM=1` turns it on). The model only changes tone: the engine's numbers, zones and outcomes are never inputs it can alter (ADR-0001).
+- Guard: the rewrite is accepted only if its set of numbers equals the original's (verbatim, same separators), every string value from the trigger (zone and channel names) is still in it, it has no `{}` or tags, and it is at most 1.5x as long. Otherwise, and on kill switch, spend cap, refusal, timeout (8 s) or any backend error, the reader gets the deterministic narrative.
+- Cache: table `case_wording`, key = sha256 of (prompt version, model, deterministic text), append-only. The same inputs give the same text and the model is called once per narrative. Fallbacks are not stored; a failed hash is remembered in-process so a poll doesn't repeat a paid call.
+- `GET /cases` rewrites open cases outside the DB transaction. Staff views (`/jury/teams/{id}/company`) read the cache only. Each case carries `narrative_source` (`template` or `llm`).
+- Cost: one Haiku call of about 400 input and 150 output tokens per case instance (about USD 0.001), inside NFR-04.
+
 ### 9.5 Web layout and theme (FR-15 rev 2, NFR-01 rev 2)
 
 - **Shell:** a top **event bar** (team, current stage, countdown to the next checkpoint or launch close, cash, messages, agent button), then horizontal tabs (Lab, Casos, Mercado, Caja, Decisiones, Pitch), then the page. On phones the tabs scroll horizontally. The agent opens in a right-side drawer (a bottom sheet on phones).

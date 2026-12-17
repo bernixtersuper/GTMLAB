@@ -451,3 +451,28 @@ export type FeedPost = {
   /** Stickers the viewer's team dropped on this post. */
   mine: string[];
 };
+
+/** Influencer approach (spec 002 FR-14): `GET /influencers/approaches/options`. */
+export type ApproachOptions = {
+  approaches: { id: string; label_es: string; price_factor: number }[];
+  pitch_max_chars: number;
+  /** Price of each approach per influencer, from the published formula (BR-06). */
+  influencers: { id: string; prices: Record<string, number> }[];
+};
+
+/** One stored reply (`POST /influencers/approaches`, `GET /influencers/approaches`, `GET /influencers/deals`). */
+export type ApproachReply = {
+  id: number;
+  influencer_id: string;
+  approach: string;
+  pitch_category: string;
+  decision: "accept" | "counter" | "decline";
+  /** The approach the reply is about: the team's, or the counter's. */
+  offered_approach: string;
+  price_factor: number | null;
+  price_usd: number | null;
+  wording: string;
+  counter_of: number | null;
+  created_at: string;
+  repeated?: boolean;
+};

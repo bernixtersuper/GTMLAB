@@ -305,3 +305,27 @@ interviews:
     - { id: past_interest, kind: interest, text_es: "¿Es un tema que seguís o con el que ya hacés algo hoy?" }
     - { id: hyp_buy, kind: hypothetical, text_es: "¿Lo comprarías a USD {price}?" }
     - { id: hyp_recommend, kind: hypothetical, text_es: "Si saliera, ¿se lo recomendarías a un amigo?" }
+
+# Spec 002 FR-14: influencer approach. Parsed by engine/approach.py. The team picks an approach and
+# optionally writes a pitch, classified by keywords into one closed category. The reply is decided
+# by fit alone (ADR-0001):
+#   fit = weights.interest (influencer's interest is one of the team's) + weights.zone (the
+#         influencer's community overlaps the team's zones) + the pitch category's bonus.
+#   fit >= accept_at -> accept at the approach's price; fit >= counter_at -> counter with paid_post
+#   (counter_to); otherwise decline. counter_at null: never counters.
+# Price (BR-06) = followers / 1000 × channel_buys.influencer_rates.cost_per_k_usd × price_factor.
+influencer_approach:
+  weights: {interest: 0.5, zone: 0.25}
+  counter_to: paid_post
+  pitch_max_chars: 500
+  approaches:
+    - {id: paid_post, label_es: "Post pago", price_factor: 1.0, accept_at: 0.3, counter_at: null}
+    - {id: ambassador, label_es: "Embajador de la marca", price_factor: 0.8, accept_at: 0.85, counter_at: 0.6}
+    - {id: collab, label_es: "Colaboración", price_factor: 0.5, accept_at: 0.7, counter_at: 0.45}
+    - {id: discount_code, label_es: "Código de descuento", price_factor: 0.7, accept_at: 0.6, counter_at: 0.4}
+  # First category with a keyword hit wins, in this order. No hit: `none` (bonus 0).
+  pitch_categories:
+    - {id: pushy, bonus: -0.15, keywords: [urgente, ya mismo, no te lo pierdas, ultima oportunidad, imperdible, aprovecha*, rapido, sin falta]}
+    - {id: audience, bonus: 0.15, keywords: [tu comunidad, tus seguidores, tu audiencia, tu publico, quienes te siguen, los que te siguen]}
+    - {id: value, bonus: 0.1, keywords: [beneficio, gratis, descuento, regalo, sorteo, ahorr*, premio, acceso]}
+    - {id: authentic, bonus: 0.1, keywords: [probar*, a tu estilo, a tu manera, tu opinion, honest*, sincer*, autentic*, libertad]}

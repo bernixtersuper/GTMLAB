@@ -6,7 +6,7 @@ import type { ChannelCatalogue, LaunchBudget } from "@/lib/types";
 /**
  * Launch builder arithmetic (spec 003 design §2.4). Preview only: the server charges the real
  * amounts. Ads cost what you type; influencers and events cost their list price, half when the
- * buy is shared with the team's ally (FR-16).
+ * buy is shared with the team's ally (FR-16). An accepted influencer deal (FR-14) scales the list price.
  */
 
 export const SHARED_FACTOR = 0.5;
@@ -15,7 +15,7 @@ export type CostLine = { id: string; label: string; list_usd: number; pay_usd: n
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-export function costLines(b: LaunchBudget, cat: ChannelCatalogue): CostLine[] {
+export function costLines(b: LaunchBudget, cat: ChannelCatalogue, dealFactors: Record<string, number> = {}): CostLine[] {
   const lines: CostLine[] = [];
   for (const ad of cat.ads) {
     const usd = ad.id === "instagram" ? b.instagram_usd : ad.id === "tiktok" ? b.tiktok_usd : 0;
@@ -25,7 +25,7 @@ export function costLines(b: LaunchBudget, cat: ChannelCatalogue): CostLine[] {
     const i = cat.influencers.find((x) => x.id === buy.id);
     if (!i) continue;
     const shared = !!buy.shared_with;
-    lines.push({ id: i.id, label: i.name, list_usd: i.cost_usd, pay_usd: cents(i.cost_usd * (shared ? SHARED_FACTOR : 1)), shared });
+    lines.push({ id: i.id, label: i.name, list_usd: i.cost_usd, pay_usd: cents(i.cost_usd * (dealFactors[i.id] ?? 1) * (shared ? SHARED_FACTOR : 1)), shared });
   }
   for (const buy of b.events) {
     const e = cat.events.find((x) => x.id === buy.id);

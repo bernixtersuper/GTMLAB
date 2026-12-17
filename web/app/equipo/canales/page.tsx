@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormFieldsEditor } from "@/components/form-fields";
+import { ApproachDialog } from "@/components/influencer-approach";
 import { Empty, Field, Load, Panel, Pill, Section } from "@/components/kit";
 import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { post, useApi } from "@/lib/api";
 import { num, usd } from "@/lib/format";
 import { WORD_OF_MOUTH } from "@/lib/launch";
 import { useTeam } from "@/lib/team";
-import type { ChannelCatalogue, FormFields, FormState, Launch } from "@/lib/types";
+import type { ApproachOptions, ApproachReply, ChannelCatalogue, FormFields, FormState, Launch } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 function Performance({ launches }: { launches: Launch[] }) {
@@ -59,6 +60,15 @@ function Performance({ launches }: { launches: Launch[] }) {
 
 /** The fictitious influencer roster (spec 003 design §2.4). Buying happens in the launch builder. */
 function Roster({ cat, zones }: { cat: ChannelCatalogue; zones: string[] }) {
+  const options = useApi<ApproachOptions>("/influencers/approaches/options");
+  const history = useApi<ApproachReply[]>("/influencers/approaches");
+  const deals = useApi<ApproachReply[]>("/influencers/deals");
+  const lastOf = (id: string) => history.data?.find((r) => r.influencer_id === id) ?? null; // newest first
+  const dealOf = (id: string) => deals.data?.find((d) => d.influencer_id === id) ?? null;
+  const changed = () => {
+    history.reload();
+    deals.reload();
+  };
   return (
     <div className="space-y-3">
       <Panel className="divide-y p-0">
@@ -74,8 +84,14 @@ function Roster({ cat, zones }: { cat: ChannelCatalogue; zones: string[] }) {
               </div>
               <div className="flex items-center gap-3 text-sm">
                 {off && <Pill tone="warning">Fuera de tus zonas</Pill>}
+                {dealOf(i.id) ? (
+                  <Pill tone="success">Acuerdo: {usd(dealOf(i.id)?.price_usd ?? 0)}</Pill>
+                ) : (
+                  lastOf(i.id) && <Pill tone={lastOf(i.id)?.decision === "decline" ? "danger" : "warning"}>{lastOf(i.id)?.decision === "decline" ? "Te rechazó" : "Te hizo una contraoferta"}</Pill>
+                )}
                 <span className="num text-muted-foreground">≈ {num(i.est_reach)} personas</span>
                 <span className="num font-medium">{usd(i.cost_usd)}</span>
+                {options.data && !dealOf(i.id) && <ApproachDialog influencerId={i.id} name={i.name} options={options.data} last={lastOf(i.id)} onChanged={changed} />}
               </div>
             </div>
           );
@@ -147,7 +163,7 @@ export default function Canales() {
         <Section title="Cómo rindió cada canal" description="El CAC más bajo entre los canales pagos está en verde. Boca a boca son los recomendados por tus compradores.">
           <Load state={launches}>{(l) => <Performance launches={l} />}</Load>
         </Section>
-        <Section title="Influencers" description="Cuentas ficticias: llegan a gente con su interés, en las zonas de su comunidad.">
+        <Section title="Influencers" description="Cuentas ficticias: llegan a gente con su interés, en las zonas de su comunidad. Podés proponerles un trato más barato que el precio de lista.">
           <Load state={cat}>{(c) => <Roster cat={c} zones={form.data?.fields.zones ?? []} />}</Load>
         </Section>
       </div>

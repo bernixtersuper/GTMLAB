@@ -3,8 +3,8 @@
 import {
   ArrowRight,
   BookOpenText,
-  Check,
   FlaskConical,
+  Check,
   Lock,
   LockOpen,
   type LucideIcon,
@@ -177,8 +177,19 @@ function Station({
       }
       aria-hidden
     >
-      {done ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-4" /> : <Icon className="size-6" />}
+      {/* Done keeps the section icon (owner feedback on #134): the solid fill says "listo", the body text spells it out */}
+      {locked ? <Lock className="size-4" /> : <Icon className={done ? "size-5" : "size-6"} />}
       {unlocking && <LockOpen className="unlock-lock absolute size-5" />}
+      {done && (
+        // Done: a small check on the bottom-right corner, same style as the repeat badge (owner feedback on #134)
+        <span
+          title={STATUS_ES.done}
+          className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full ring-2 ring-background"
+          style={{ background: "var(--success)", color: "var(--background)" }}
+        >
+          <Check className="size-2.5" strokeWidth={3.5} />
+        </span>
+      )}
       {recurring && (
         // 005 FR-08: a corner badge on the station, like a notification dot; the meaning is in the body's sr-only text
         <span
@@ -204,10 +215,10 @@ function Station({
         {meta.title}
         {recurring && <span className="sr-only">. {RECURRING_ES}</span>}
       </span>
-      <span className={cn("mt-0.5 block text-sm", done ? "text-success" : current ? "text-foreground" : "text-muted-foreground")}>{STATUS_ES[status]}</span>
+      <span className={cn("mt-0.5 block text-sm", current ? "text-foreground" : "text-muted-foreground", done && "sr-only")}>{STATUS_ES[status]}</span>
       {done && recurring && round && (
         <span className="mt-1 block text-sm leading-snug" style={{ color: accent }}>
-          Ronda {round.n}/{round.of} · Volvés acá
+          Ronda {round.n}/{round.of}
         </span>
       )}
       {hint && <span className={firstLocked ? "mt-1 block text-sm leading-snug text-muted-foreground" : "sr-only"}>{hint}</span>}

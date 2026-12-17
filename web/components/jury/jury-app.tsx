@@ -1,6 +1,7 @@
 "use client";
 
-import { ClipboardCheck, FileSearch, Menu, PanelLeft, PanelRight } from "lucide-react";
+import { ClipboardCheck, FileSearch, Images, Menu, PanelLeft, PanelRight } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -298,6 +299,12 @@ export function JuryApp() {
               )}
             </Button>
           )}
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/galeria" aria-label="Abrir la galería">
+              <Images />
+              <span className="hidden sm:inline">Galería</span>
+            </Link>
+          </Button>
           {team && (
             <Button
               variant={panelOpen ? "secondary" : "ghost"}

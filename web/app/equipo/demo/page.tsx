@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, API_URL, getSession, post, useApi } from "@/lib/api";
 import { dateTime, num, pct, usd } from "@/lib/format";
-import type { FormState, Launch, Workspace } from "@/lib/types";
+import type { FormState, Launch, MyPitch, Workspace } from "@/lib/types";
 
 const MAX_MB = 20;
 
@@ -121,6 +121,65 @@ function Deck({ ws, onSaved }: { ws: Workspace; onSaved: () => void }) {
   );
 }
 
+const HTTPS = /^https:\/\/[^\s/?#]+\S*$/;
+
+/** Spec 006 FR-04: the team chooses what goes to the gallery; the deck and notes stay private until then. */
+function GalleryPublish() {
+  const my = useApi<MyPitch>("/gallery/pitch");
+  return <Load state={my}>{(p) => <PublishForm p={p} onSaved={my.reload} />}</Load>;
+}
+
+function PublishForm({ p, onSaved }: { p: MyPitch; onSaved: () => void }) {
+  const [line, setLine] = useState(p.pitch_line);
+  const [video, setVideo] = useState(p.video_url ?? "");
+  const [busy, setBusy] = useState(false);
+  const videoOk = video.trim() === "" || HTTPS.test(video.trim());
+  const canPublish = (p.has_deck || video.trim() !== "") && videoOk && !busy;
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    try {
+      await fn();
+      toast.success(ok);
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill tone={p.published ? "success" : "neutral"}>{p.published ? "Publicado" : "Sin publicar"}</Pill>
+        <p className="text-muted-foreground">{p.has_deck ? "Se publica el deck que tenés subido ahora." : "Todavía no subiste un deck: podés publicar solo un video."}</p>
+      </div>
+      <Field label="Tu pitch en una línea" htmlFor="g-line" hint={`${line.length}/140`}>
+        <Input id="g-line" value={line} maxLength={140} onChange={(e) => setLine(e.target.value)} placeholder="Qué hacés y para quién" />
+      </Field>
+      <Field label="Link del video (opcional)" htmlFor="g-video" hint={!videoOk ? "Tiene que ser un link que empiece con https://" : "YouTube, Vimeo o donde lo hayas subido."}>
+        <Input id="g-video" type="url" inputMode="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://" maxLength={500} aria-invalid={!videoOk} />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={!canPublish}
+          onClick={() =>
+            run(() => post("/gallery/pitch", { pitch_line: line.trim(), video_url: video.trim() || null }), p.published ? "Actualizaste tu pitch." : "Listo, tu pitch queda en la galería.")
+          }
+        >
+          {busy ? "Guardando…" : p.published ? "Actualizar" : "Publicar en la galería"}
+        </Button>
+        {p.published && (
+          <Button variant="outline" disabled={busy} onClick={() => run(() => api("/gallery/pitch", { method: "DELETE" }), "Sacaste tu pitch de la galería.")}>
+            Dejar de publicar
+          </Button>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 function FromData({ form, launches }: { form: FormState | null; launches: Launch[] }) {
   const f = form?.fields ?? {};
   const last = launches[launches.length - 1];
@@ -192,6 +251,9 @@ export default function Demo() {
           </div>
           <Section title="Deck">
             <Deck ws={w} onSaved={ws.reload} />
+          </Section>
+          <Section title="Galería" description="Lo que publicás acá lo ven todos los equipos cuando la organización abra la galería. Lo que no publiques no se muestra.">
+            <GalleryPublish key={w.version} />
           </Section>
           <Section title="Lo que dicen tus datos" description="Se completa solo con tu producto actual y el último lanzamiento.">
             <FromData form={form.data} launches={launches.data ?? []} />

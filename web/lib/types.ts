@@ -535,3 +535,26 @@ export type ApproachReply = {
   created_at: string;
   repeated?: boolean;
 };
+
+/** `GET /gallery` (spec 006). Reactions are the fixed set drawn in `components/gallery-icons.tsx`. */
+export type GalleryReaction = { id: string; label_es: string };
+export type GalleryItem = {
+  /** `post:<id>` or `pitch:<team>`. */
+  key: string;
+  kind: string;
+  created_at: string;
+  url?: string;
+  caption?: string;
+  has_deck?: boolean;
+  video_url?: string | null;
+  reactions: Record<string, number>;
+  mine: string[];
+};
+export type GalleryTeam = {
+  team: { id: string; name: string; vertical: string | null };
+  pitch_line: string;
+  items: GalleryItem[];
+};
+export type Gallery = { reactions: GalleryReaction[]; own_team_id: string | null; teams: GalleryTeam[] };
+export type GalleryStatus = { open: boolean; can_view: boolean };
+export type MyPitch = { published: boolean; pitch_line: string; video_url: string | null; has_deck: boolean };

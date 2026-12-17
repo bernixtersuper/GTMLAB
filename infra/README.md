@@ -75,3 +75,7 @@ make deploy ARGS='-var model_fast=global.anthropic.claude-haiku-5-5 -var model_s
 ```
 
 Any other ID also needs a row in `agent/src/gtmlab_agent/llm/pricing.py`, or the task fails at boot.
+
+## Reset event data (after the rehearsal)
+
+`make cloud-reset CONFIRM=wipe-event-data` snapshots the DB (`gtmlab-pre-reset-*`), truncates the event tables with a one-off ECS task, restarts the service on the same image, reseeds and verifies. No Terraform. It keeps the schema and the personas, clears the spend meter (`llm_call`), and refuses in the account/name checks or on or after the event start (2026-12-18T18:00-03:00) unless `FORCE_DURING_EVENT=1`. Details: [`RUNBOOK-003.md`](RUNBOOK-003.md#reset-after-the-rehearsal).

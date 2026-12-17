@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { sectionColor } from "@/lib/section";
 import { RECURRING, revisitRound, SIDE_QUESTS, STEP_BY_ID, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
 import { useApi } from "@/lib/api";
@@ -133,23 +133,18 @@ function Station({
   step,
   journey,
   n,
-  last,
   firstLocked,
   unlocking,
-  drawing,
   round,
 }: {
   meta: StepMeta;
   step: JourneyStep | undefined;
   journey: JourneyStep[];
   n: number;
-  last: boolean;
   /** Only the next locked station spells out the hint; later ones carry it as a tooltip. */
   firstLocked: boolean;
   /** 005 FR-07: this step just unlocked; play the slow animation. */
   unlocking: boolean;
-  /** The next station is unlocking: draw the line towards it. */
-  drawing: boolean;
   /** 005 FR-08: the launch round the team goes back for, once the next window is open. */
   round: { n: number; of: number } | null;
 }) {
@@ -225,19 +220,17 @@ function Station({
       {step?.override && <span className="mt-1 block text-sm text-warning">Te lo abrió la organización.</span>}
     </span>
   );
+  // The ring in the page background makes the route line visibly pass behind the station.
   const rail = (
-    <span className="flex w-14 shrink-0 flex-col items-center lg:w-full lg:flex-row" aria-hidden>
-      <span className="flex size-14 shrink-0 items-center justify-center">{node}</span>
-      {!last && (
-        <span
-          data-drawing={drawing ? "" : undefined}
-          className="route-line min-h-4 w-0.5 flex-1 rounded-full transition-colors lg:mx-1 lg:h-0.5 lg:min-h-0 lg:w-auto"
-          style={{ background: done ? accent : "var(--border)" }}
-        />
-      )}
+    <span className="relative z-10 flex w-14 shrink-0 flex-col items-center" aria-hidden>
+      <span className="flex size-14 shrink-0 items-center justify-center">
+        <span data-route-node className="rounded-full bg-background p-1">
+          {node}
+        </span>
+      </span>
     </span>
   );
-  const cls = "group flex gap-3 pb-2 lg:flex-col lg:gap-3 lg:pb-0 animate-unlock";
+  const cls = "group relative z-10 flex gap-3 pb-2 lg:flex-col lg:gap-3 lg:pb-0 animate-unlock";
   const delay = { animationDelay: `${n * 60}ms` } as React.CSSProperties;
   if (locked)
     return (
@@ -262,12 +255,56 @@ function Station({
   );
 }
 
-/** The main quest as a route: stations joined by a line, vertical below lg. */
+/**
+ * Measures the station centres and writes the line geometry as CSS vars on the route:
+ * --rl-x/--rl-y (start), --rl-len (first to last station), --rl-prog (first to the furthest open
+ * station) and --rl-seg (the last stretch of progress, which the unlock animation draws).
+ */
+function useRouteLine(ref: React.RefObject<HTMLOListElement | null>, open: number, dep: string) {
+  useLayoutEffect(() => {
+    const ol = ref.current;
+    if (!ol) return;
+    const measure = () => {
+      const nodes = Array.from(ol.querySelectorAll<HTMLElement>("[data-route-node]"));
+      if (nodes.length < 2) return;
+      const base = ol.getBoundingClientRect();
+      const horizontal = window.matchMedia("(min-width: 1024px)").matches;
+      const pts = nodes.map((n) => {
+        const r = n.getBoundingClientRect();
+        return horizontal ? r.left + r.width / 2 - base.left : r.top + r.height / 2 - base.top;
+      });
+      const first = nodes[0].getBoundingClientRect();
+      const fixed = horizontal ? first.top + first.height / 2 - base.top : first.left + first.width / 2 - base.left;
+      const k = Math.min(Math.max(open - 1, 0), pts.length - 1);
+      const set = (n: string, v: string) => ol.style.setProperty(n, v);
+      set("--rl-x", `${horizontal ? pts[0] : fixed}px`);
+      set("--rl-y", `${horizontal ? fixed : pts[0]}px`);
+      set("--rl-len", `${pts[pts.length - 1] - pts[0]}px`);
+      set("--rl-prog", `${pts[k] - pts[0]}px`);
+      set("--rl-seg", `${k > 0 ? pts[k] - pts[k - 1] : 0}px`);
+      ol.dataset.measured = "";
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(ol);
+    return () => ro.disconnect();
+  }, [ref, open, dep]);
+}
+
+/** The main quest as a route: stations on one continuous line, vertical below lg. */
 export function Route({ journey, unlocking = [], window }: { journey: JourneyStep[] | null; unlocking?: StepId[]; window?: LaunchWindow | null }) {
   const round = revisitRound(window ?? null);
-  const firstLocked = STEPS.find((m) => (journey?.find((j) => j.id === m.id)?.status ?? "locked") === "locked")?.id;
+  const status = (id: StepId) => journey?.find((j) => j.id === id)?.status ?? "locked";
+  const firstLocked = STEPS.find((m) => status(m.id) === "locked")?.id;
+  // Progress runs up to the furthest station that is not locked.
+  const open = STEPS.reduce((n, m, i) => (status(m.id) === "locked" ? n : i + 1), 0);
+  const ref = useRef<HTMLOListElement>(null);
+  useRouteLine(ref, open, STEPS.map((m) => status(m.id)).join());
   return (
-    <ol aria-label="Camino principal" className="route flex flex-col lg:grid lg:grid-cols-7">
+    <ol ref={ref} aria-label="Camino principal" className="route relative flex flex-col lg:grid lg:grid-cols-7">
+      <li aria-hidden className="route-line" role="presentation">
+        <span className="route-line-progress" data-drawing={unlocking.length ? "" : undefined} />
+      </li>
       {STEPS.map((m, i) => (
         <Station
           key={m.id}
@@ -275,10 +312,8 @@ export function Route({ journey, unlocking = [], window }: { journey: JourneySte
           step={journey?.find((j) => j.id === m.id)}
           journey={journey ?? []}
           n={i + 1}
-          last={i === STEPS.length - 1}
           firstLocked={m.id === firstLocked}
           unlocking={unlocking.includes(m.id)}
-          drawing={i < STEPS.length - 1 && unlocking.includes(STEPS[i + 1].id)}
           round={round}
         />
       ))}

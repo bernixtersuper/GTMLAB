@@ -17,7 +17,7 @@ Satisfies FR-01 to FR-06.
 | `cash` | caja, metricas | at least one `retro` row |
 | `pitch` | demo, entregas, resumen | a workspace version with a deck |
 
-Status: walk the gating steps in order. Steps before the first incomplete one are `done`; that one
+Data further down the path implies the earlier steps are done (a team can launch without having run a survey), so a step is done when its own signal or any later gating step's signal holds. Status: walk the gating steps in order. Steps before the first incomplete one are `done`; that one
 is `current`; later ones are `locked`. `rules` is open from the start and does not gate. A step
 named in an override (or `*`) is reported as `current` with `override: true` when it would be
 locked; it never counts as done by itself. Nothing is stored for progress, so it cannot drift.

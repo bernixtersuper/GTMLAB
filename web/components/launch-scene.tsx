@@ -143,7 +143,7 @@ export function LaunchScene({
         const sy = s.y * h + oy * -40 * s.z;
         const tw = 0.55 + 0.45 * Math.sin(time * s.sp + s.ph);
         let a = (0.18 + 0.42 * s.z) * tw;
-        let r = s.r;
+        const r = s.r;
         if (ptr.on) {
           const d = Math.hypot(sx - ptr.px, sy - ptr.py);
           const k = Math.max(0, 1 - d / 90) ** 2;

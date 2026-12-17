@@ -568,3 +568,23 @@ a:hover .route-title,
 a:focus-visible .route-title {
   text-decoration-color: var(--vc, currentColor);
 }
+
+/* Idle hero fades in after the form has faded out; only mounted while idle, so it can never flash on load. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-in {
+  animation: hero-in 1.2s ease-out 0.6s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-in {
+    animation: none;
+  }
+}

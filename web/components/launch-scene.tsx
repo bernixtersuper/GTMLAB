@@ -2,38 +2,27 @@
 
 import { useEffect, useRef } from "react";
 
-/** Muted, cohesive glow tints: cool blue-white with a few warm ambers (the brand yellow family). */
-const GLOW = ["#9db7e8", "#f3d57a", "#b4bdf0", "#e8c46a", "#a6c4ee", "#d9def7", "#f0cf7e"];
-
 type Star = { x: number; y: number; z: number; r: number; ph: number; sp: number };
 type Puff = { x: number; y: number; life: number; r: number };
 
 const TAU = Math.PI * 2;
-/** Loose, hand-placed spots (fractions of the free area) for the station glows. */
-const SCATTER = [
-  [0.88, 0.12],
-  [0.55, 0.2],
-  [0.18, 0.42],
-  [0.72, 0.38],
-  [0.42, 0.62],
-  [0.9, 0.62],
-  [0.65, 0.84],
-];
 
 function drawRocket(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, s: number, flame: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(s, s);
-  // flame
-  const fl = 10 + flame * 8;
-  const g = ctx.createLinearGradient(0, 8, 0, 8 + fl);
-  g.addColorStop(0, "rgba(255,200,80,0.95)");
-  g.addColorStop(1, "rgba(251,146,60,0)");
+  // flame: grows and widens with thrust (flame 0..1.4)
+  const fl = 5 + flame * 30;
+  const fw = 2.6 + flame * 2.2;
+  const g = ctx.createLinearGradient(0, 8, 0, 8 + fl * 1.3);
+  g.addColorStop(0, "rgba(255,244,200,0.98)");
+  g.addColorStop(0.35, "rgba(255,190,80,0.85)");
+  g.addColorStop(1, "rgba(251,120,60,0)");
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(-3.2, 8);
-  ctx.quadraticCurveTo(0, 8 + fl * 1.2, 3.2, 8);
+  ctx.moveTo(-fw, 8);
+  ctx.quadraticCurveTo(0, 8 + fl * 1.6, fw, 8);
   ctx.fill();
   // fins
   ctx.fillStyle = "#c9cdd3";
@@ -104,7 +93,7 @@ export function LaunchScene({
     let last = 0;
     let time = 0;
     // Rocket: flies the scripted path until the pointer moves, then trails the cursor.
-    const rk = { x: -100, y: -100, vx: 0, vy: 0, a: 0, ang: 0, follow: false, shown: 0 };
+    const rk = { x: -100, y: -100, vx: 0, vy: 0, a: 0, ang: 0, tx: 0, ty: 0, thrust: 0.15, follow: false, shown: 0 };
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -181,6 +170,7 @@ export function LaunchScene({
       let ry = 0;
       let ang = 0;
       let rocketAlpha = 1;
+      let flameLevel = 0.3;
       let scale = Math.max(0.9, Math.min(1.6, w / 900));
       const L = launchRef.current;
       if (L.t >= 0) L.t += dt;
@@ -203,30 +193,6 @@ export function LaunchScene({
         c.beginPath();
         c.arc(pcx, pcy, pr, Math.PI * 1.15, Math.PI * 1.75);
         c.stroke();
-        // soft glows (no lines) where the stations sit along the flight path
-        SCATTER.forEach((sp, i) => {
-          const L = w >= 1024 ? w * 0.42 : 0;
-          const x = L + (w - L) * sp[0] + ox * -26 + Math.sin(time * 0.15 + i) * 8;
-          const y = h * sp[1] + oy * -26 + Math.cos(time * 0.12 + i * 2) * 8;
-          let k = 0;
-          if (ptr.on) k = Math.max(0, 1 - Math.hypot(x - ptr.px, y - ptr.py) / 180);
-          const pulse = 0.5 + 0.5 * Math.sin(time * 0.5 + i * 1.3);
-          const R = 90 + k * 30;
-          const g = c.createRadialGradient(x, y, 0, x, y, R);
-          g.addColorStop(0, GLOW[i]);
-          g.addColorStop(1, "rgba(0,0,0,0)");
-          c.fillStyle = g;
-          c.globalAlpha = 0.16 + 0.07 * pulse + k * 0.22;
-          c.beginPath();
-          c.arc(x, y, R, 0, TAU);
-          c.fill();
-          c.fillStyle = GLOW[i];
-          c.globalAlpha = 0.45 + 0.25 * pulse + k * 0.3;
-          c.beginPath();
-          c.arc(x, y, 2 + k * 1.5, 0, TAU);
-          c.fill();
-          c.globalAlpha = 1;
-        });
         const loop = 48;
         const u = reduce.matches ? 0.5 : 0.04 + 0.92 * ((time % loop) / loop);
         const here = flight(u);
@@ -242,21 +208,38 @@ export function LaunchScene({
               rk.x = ptr.px - 90;
               rk.y = ptr.py + 90;
               rk.vx = rk.vy = 0;
+              rk.tx = rk.x;
+              rk.ty = rk.y;
             }
           }
-          const tx = ptr.px - 38 * scale;
-          const ty = ptr.py + 34 * scale;
-          const ax = (tx - rk.x) * 7 - rk.vx * 3.6;
-          const ay = (ty - rk.y) * 7 - rk.vy * 3.6;
+          // low-pass the pointer so jerky mouse input becomes a smooth target
+          rk.tx += (ptr.px - 38 * scale - rk.tx) * Math.min(1, dt * 9);
+          rk.ty += (ptr.py + 34 * scale - rk.ty) * Math.min(1, dt * 9);
+          // thrust toward the target, slightly underdamped so it carries momentum and overshoots a little
+          let ax = (rk.tx - rk.x) * 9 - rk.vx * 4.4;
+          let ay = (rk.ty - rk.y) * 9 - rk.vy * 4.4;
+          const am = Math.hypot(ax, ay);
+          const maxA = 2400;
+          if (am > maxA) {
+            ax *= maxA / am;
+            ay *= maxA / am;
+          }
           rk.vx += ax * dt;
           rk.vy += ay * dt;
+          const vm = Math.hypot(rk.vx, rk.vy);
+          if (vm > 1500) {
+            rk.vx *= 1500 / vm;
+            rk.vy *= 1500 / vm;
+          }
           rk.x += rk.vx * dt;
           rk.y += rk.vy * dt;
           const sp = Math.hypot(rk.vx, rk.vy);
-          const want = sp > 25 ? Math.atan2(rk.vy, rk.vx) + Math.PI / 2 : 0;
+          // heading turns toward the velocity at a limited rate; settles upright when hovering
+          const want = sp > 35 ? Math.atan2(rk.vy, rk.vx) + Math.PI / 2 : 0;
           let d = want - rk.ang;
           d = Math.atan2(Math.sin(d), Math.cos(d));
-          rk.ang += d * Math.min(1, dt * 5);
+          rk.ang += d * Math.min(1, dt * (sp > 35 ? 7 : 2.5));
+          rk.thrust += (Math.min(1.4, am / 900 + sp / 1100) - rk.thrust) * Math.min(1, dt * 8);
           rk.shown += ((rest ? 0 : 1) - rk.shown) * Math.min(1, dt * (rest ? 1.6 : 4));
           if (rest && rk.shown > 0.3 && sp < 8) {
             // arrived: a small burst of sparks
@@ -265,7 +248,10 @@ export function LaunchScene({
           rx = rk.x;
           ry = rk.y;
           ang = rk.ang;
-          if (sp > 40) puffs.push({ x: rx - Math.sin(ang) * 12 * scale, y: ry + Math.cos(ang) * 12 * scale, life: 1, r: 1 });
+          if (sp > 40) {
+            const n = rk.thrust > 0.8 ? 2 : 1;
+            for (let k = 0; k < n; k++) puffs.push({ x: rx - Math.sin(ang) * (14 + rk.thrust * 14) * scale, y: ry + Math.cos(ang) * (14 + rk.thrust * 14) * scale, life: 1, r: 1 + rk.thrust * 1.6 });
+          }
         } else {
           rk.follow = false;
           rk.shown += (1 - rk.shown) * Math.min(1, dt * 1.2);
@@ -276,9 +262,11 @@ export function LaunchScene({
           rk.y = ry;
           rk.vx = rk.vy = 0;
           rk.ang = ang;
+          rk.thrust = 0.3;
           if (!reduce.matches) puffs.push({ x: rx - Math.sin(ang) * 12 * scale, y: ry + Math.cos(ang) * 12 * scale, life: 1, r: 1 });
         }
         rocketAlpha = rk.shown;
+        flameLevel = rk.follow ? rk.thrust : 0.3;
       }
 
       // takeoff micro-animation overrides the rocket position
@@ -311,7 +299,7 @@ export function LaunchScene({
       if (puffs.length > 420) puffs.splice(0, puffs.length - 420);
 
       c.globalAlpha = 0.95 * (L.t >= 0 ? 1 : rocketAlpha);
-      drawRocket(c, rx, ry, ang, scale, reduce.matches ? 0.3 : 0.5 + 0.5 * Math.sin(time * 14));
+      drawRocket(c, rx, ry, ang, scale, reduce.matches ? 0.3 : Math.max(0.1, flameLevel + 0.12 * Math.sin(time * 40)));
       c.globalAlpha = 1;
     }
 

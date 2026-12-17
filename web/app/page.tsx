@@ -2,12 +2,24 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getSession, post, setSession, type Session } from "@/lib/api";
 import { homeFor } from "@/lib/session";
 import { LaunchScene } from "@/components/launch-scene";
+
+function Organizers({ size }: { size: "sm" | "lg" }) {
+  const k = size === "lg" ? 1.6 : 1;
+  return (
+    <div className="flex items-center gap-5 sm:gap-6" aria-label="Tech Trek, Picanthon y Talo">
+      <Image src="/logos/techtrek.png" alt="Tech Trek" width={256} height={256} style={{ height: 36 * k, width: 36 * k }} className="rounded-full opacity-90" />
+      <Image src="/logos/picanthon.svg" alt="Picanthon" width={2406} height={487} unoptimized style={{ height: 16 * k, width: "auto" }} className="opacity-80" />
+      <Image src="/logos/talo.png" alt="Talo" width={700} height={144} style={{ height: 17 * k, width: "auto" }} className="opacity-80" />
+    </div>
+  );
+}
 
 const IDLE_MS = 30_000;
 /** 18 Dec 2026, 00:00 in Argentina (UTC-3). Static: the schedule needs auth. */
@@ -140,31 +152,26 @@ export default function Login() {
             </Button>
           </form>
         </div>
-        <p
-          className={`relative mt-10 text-sm tracking-[0.2em] uppercase text-muted-foreground transition-opacity duration-1000 ${
-            idle ? "opacity-0" : "opacity-100"
-          }`}
+        <div
+          className={`relative mt-10 transition-opacity duration-1000 ${idle ? "opacity-0" : "opacity-100"}`}
         >
-          Tech Trek · Picanthon · Talo
-        </p>
+          <Organizers size="sm" />
+        </div>
       </main>
-      <div
-        aria-hidden={!idle}
-        className={`pointer-events-none fixed inset-x-0 top-[14%] flex flex-col items-center px-6 text-center transition-opacity duration-1000 ${
-          idle ? "opacity-100 delay-500" : "opacity-0"
-        }`}
-      >
-        <p className="text-sm tracking-[0.25em] text-muted-foreground uppercase">Tech Trek · Picanthon · Talo</p>
-        <p className="mt-4 text-5xl font-semibold sm:text-6xl lg:text-8xl">
-          GTM <span className="text-brand">Lab</span>
-        </p>
-        <p className="mt-4 text-xl text-foreground sm:text-2xl">Tu startup arranca en blanco · 18–19 dic</p>
-        {days !== null && (
-          <p className="num mt-3 text-base text-muted-foreground">
-            {days === 1 ? "Falta 1 día" : `Faltan ${days} días`}
+      {idle && (
+        <div className="hero-in pointer-events-none fixed inset-x-0 top-[14%] flex flex-col items-center px-6 text-center">
+          <Organizers size="lg" />
+          <p className="mt-8 text-5xl font-semibold sm:text-6xl lg:text-8xl">
+            GTM <span className="text-brand">Lab</span>
           </p>
-        )}
-      </div>
+          <p className="mt-4 text-xl text-foreground sm:text-2xl">Tu startup arranca en blanco · 18–19 dic</p>
+          {days !== null && (
+            <p className="num mt-3 text-base text-muted-foreground">
+              {days === 1 ? "Falta 1 día" : `Faltan ${days} días`}
+            </p>
+          )}
+        </div>
+      )}
     </>
   );
 }

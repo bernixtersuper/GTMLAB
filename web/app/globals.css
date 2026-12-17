@@ -41,6 +41,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-section: var(--section);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -88,11 +89,34 @@
   --border: #1f1f1f;
   --input: #2a2a2a;
   --ring: #8a8a8a;
-  --chart-1: #f5f5f5;
-  --chart-2: #8a8a8a;
-  --chart-3: #5a5a5a;
-  --chart-4: #3a3a3a;
-  --chart-5: #2a2a2a;
+  /*
+   * Section accents (issue #125): one colour per route station, the single source for the hub, the
+   * team pages, the jury sheet and staff. lib/section.ts maps pages to these names. All are AA on
+   * --background and --surface; text on a solid accent uses --background.
+   */
+  --section-rules: #94a3b8;
+  --section-lab: #a78bfa;
+  --section-validate: #38bdf8;
+  --section-launch: #fb923c;
+  --section-cases: #f472b6;
+  --section-cash: #34d399;
+  --section-pitch: #facc15;
+  --section-social: #38bdf8;
+  --section-alliances: #fb923c;
+  --section-achievements: #facc15;
+  --section-decisions: #a78bfa;
+  --section-gallery: #f472b6;
+  --section-agenda: #2dd4bf;
+  --section-jury: #facc15;
+  --section-staff: #38bdf8;
+  /* The accent of the page being shown; set by the layout, falls back to plain foreground. */
+  --section: var(--foreground);
+  /* Shared chart series: the section colours, in an order that keeps neighbours apart. */
+  --chart-1: var(--section-validate);
+  --chart-2: var(--section-launch);
+  --chart-3: var(--section-lab);
+  --chart-4: var(--section-cash);
+  --chart-5: var(--section-cases);
 }
 
 @layer base {
@@ -118,6 +142,11 @@
   h1 { font-size: 2rem; }
   h2 { font-size: 1.5rem; }
   h3 { font-size: 1.125rem; }
+  /* Page title rule in the section accent (set with data-section on the page frame) */
+  [data-section] h1 {
+    border-left: 3px solid var(--section);
+    padding-left: 0.75rem;
+  }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
   }

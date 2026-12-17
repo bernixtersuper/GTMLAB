@@ -181,7 +181,7 @@ function Influencers({
           const off = outside(i.zones);
           const deal = deals.find((d) => d.influencer_id === i.id);
           return (
-            <Panel key={i.id} className={cn("space-y-3 p-4", buy && "border-primary")}>
+            <Panel key={i.id} className={cn("space-y-3 p-4", buy && "border-section")}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{i.name}</p>
@@ -255,7 +255,7 @@ function Events({
         const buy = picked.find((b) => b.id === e.id);
         const off = !zones.includes(e.zone);
         return (
-          <Panel key={e.id} className={cn("space-y-3 p-4", buy && "border-primary")}>
+          <Panel key={e.id} className={cn("space-y-3 p-4", buy && "border-section")}>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{e.label_es}</p>

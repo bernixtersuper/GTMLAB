@@ -37,7 +37,7 @@ export function MarketNav() {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors",
-              active ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
+              active ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {launch && <Rocket className="size-3.5" />}

@@ -33,7 +33,7 @@ function Avatar({ c, size = "md" }: { c: Case; size?: "md" | "lg" }) {
       className={cn(
         "num flex shrink-0 items-center justify-center rounded-full font-semibold",
         size === "lg" ? "size-12 text-lg" : "size-9 text-sm",
-        c.status === "open" ? "bg-primary text-primary-foreground" : "bg-surface-2 text-muted-foreground",
+        c.status === "open" ? "bg-section text-background" : "bg-surface-2 text-muted-foreground",
       )}
     >
       {initials(sender(c).name_es)}
@@ -48,7 +48,7 @@ function Countdown({ c }: { c: Case }) {
   if (!now) return <span className="num text-sm text-muted-foreground">-:-</span>;
   const ms = Date.parse(c.due_at) - now.getTime();
   if (ms <= 0) return <span className={cn("text-sm font-medium", c.required ? "text-danger" : "text-muted-foreground")}>{c.required ? "Atrasado" : "Vencido"}</span>;
-  return <span className={cn("num text-sm font-semibold", ms < 15 * 60_000 ? "text-primary" : "text-foreground")}>{clock(ms)}</span>;
+  return <span className={cn("num text-sm font-semibold", ms < 15 * 60_000 ? "text-warning" : "text-foreground")}>{clock(ms)}</span>;
 }
 
 function IncidentList({ cases, selected, onOpen }: { cases: Case[]; selected: string | null; onOpen: (id: string) => void }) {
@@ -64,7 +64,7 @@ function IncidentList({ cases, selected, onOpen }: { cases: Case[]; selected: st
             onClick={() => onOpen(c.id)}
             className={cn(
               "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-              selected === c.id ? "border-primary bg-primary-soft" : "border-transparent hover:bg-surface",
+              selected === c.id ? "border-section bg-section/10" : "border-transparent hover:bg-surface",
               c.status === "resolved" && selected !== c.id && "opacity-60",
             )}
           >
@@ -78,7 +78,7 @@ function IncidentList({ cases, selected, onOpen }: { cases: Case[]; selected: st
               </span>
               <span className="mt-0.5 block leading-snug font-medium">{c.title}</span>
               <span className="mt-1 flex gap-2">
-                {c.required && c.status === "open" && <span className="text-sm font-medium text-primary">Obligatorio</span>}
+                {c.required && c.status === "open" && <span className="text-sm font-medium text-section">Obligatorio</span>}
                 {c.live && <span className="text-sm font-medium text-warning">En vivo</span>}
               </span>
             </span>
@@ -99,7 +99,7 @@ function Stepper({ step }: { step: number }) {
     <ol className="grid grid-cols-4 gap-2">
       {STEPS.map((s, i) => (
         <li key={s} className="min-w-0">
-          <div className={cn("h-1.5 rounded-full", i <= step ? "bg-primary" : "bg-surface-2")} />
+          <div className={cn("h-1.5 rounded-full", i <= step ? "bg-section" : "bg-surface-2")} />
           <p className={cn("mt-2 truncate text-sm", i === step ? "font-semibold text-foreground" : "text-muted-foreground")}>
             <span className="num mr-1.5">{i + 1}</span>
             {s}
@@ -248,7 +248,7 @@ function Resolve({ c, onDone }: { c: Case; onDone: () => void }) {
                 <button
                   key={h}
                   onClick={() => setOptions([...options.filter((o) => o.label.trim()), { label: h, pros: "", cons: "" }])}
-                  className="h-9 rounded-full border border-dashed border-input px-3 text-sm text-muted-foreground hover:border-primary/60 hover:text-foreground"
+                  className="h-9 rounded-full border border-dashed border-input px-3 text-sm text-muted-foreground hover:border-section/60 hover:text-foreground"
                 >
                   + {h}
                 </button>
@@ -268,10 +268,10 @@ function Resolve({ c, onDone }: { c: Case; onDone: () => void }) {
                   aria-pressed={chosen === i}
                   className={cn(
                     "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors",
-                    chosen === i ? "border-primary bg-primary-soft" : "bg-background hover:border-input",
+                    chosen === i ? "border-section bg-section/10" : "bg-background hover:border-input",
                   )}
                 >
-                  <span className={cn("num flex size-7 shrink-0 items-center justify-center rounded-md text-sm", chosen === i ? "bg-primary text-primary-foreground" : "bg-surface-2")}>
+                  <span className={cn("num flex size-7 shrink-0 items-center justify-center rounded-md text-sm", chosen === i ? "bg-section text-background" : "bg-surface-2")}>
                     {chosen === i ? <Check className="size-4" strokeWidth={3} /> : String.fromCharCode(65 + i)}
                   </span>
                   <span className="min-w-0">
@@ -366,9 +366,9 @@ function Resolved({ c }: { c: Case }) {
       <p className="text-sm font-medium text-muted-foreground">Resuelto el {dateTime(r.created_at)}{r.late && ", fuera de plazo"}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {r.options.map((o) => (
-          <div key={o.label} className={cn("rounded-xl border p-4", o.label === r.chosen ? "border-primary bg-primary-soft" : "bg-background opacity-60")}>
+          <div key={o.label} className={cn("rounded-xl border p-4", o.label === r.chosen ? "border-section bg-section/10" : "bg-background opacity-60")}>
             <p className="flex items-center gap-2 font-medium">
-              {o.label === r.chosen && <Check className="size-4 text-primary" strokeWidth={3} />}
+              {o.label === r.chosen && <Check className="size-4 text-section" strokeWidth={3} />}
               {o.label}
             </p>
           </div>
@@ -382,7 +382,7 @@ function Resolved({ c }: { c: Case }) {
         <p className="text-sm font-medium text-muted-foreground">Por qué</p>
         <p className="mt-1">{r.rationale}</p>
       </div>
-      {r.form_version && <p className="num text-sm text-primary">Generó el producto v{r.form_version}</p>}
+      {r.form_version && <p className="num text-sm text-section">Generó el producto v{r.form_version}</p>}
     </div>
   );
 }

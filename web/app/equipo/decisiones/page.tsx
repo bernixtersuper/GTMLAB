@@ -84,7 +84,7 @@ function Composer({ launches, onSaved }: { launches: Launch[]; onSaved: () => vo
               onClick={() => setEv(on ? ev.filter((x) => x !== l.launch_no) : [...ev, l.launch_no])}
               className={cn(
                 "h-7 rounded-md px-2 text-sm transition-colors",
-                on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
+                on ? "bg-section text-background" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
               )}
             >
               Lanzamiento {l.launch_no}
@@ -116,7 +116,7 @@ function CaseEntry({ d, c, launches }: { d: Decision; c?: Case; launches: Launch
       {others.length > 0 && <p className="mt-1 text-sm text-faint">Descartaron: {others.join(", ")}</p>}
       {(v != null || next) && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {v != null && <span className="num text-foreground">→ producto v{v}</span>}
+          {v != null && <span className="num text-section">→ producto v{v}</span>}
           {next && (
             <span className="num">
               → lanzamiento {next.launch_no}: {num(next.traction.buyers)} compradores, {pct(next.traction.conversion)}, CAC {usd(next.traction.cac)}
@@ -281,7 +281,7 @@ function HypothesisRow({ h, launches, onChanged }: { h: Hypothesis; launches: La
                 key={l.launch_no}
                 type="button"
                 onClick={() => setEv(on ? ev.filter((x) => x !== l.launch_no) : [...ev, l.launch_no])}
-                className={cn("h-9 rounded-md px-2 text-sm", on ? "bg-foreground text-background" : "text-muted-foreground hover:bg-white/[0.06]")}
+                className={cn("h-9 rounded-md px-2 text-sm", on ? "bg-section text-background" : "text-muted-foreground hover:bg-white/[0.06]")}
               >
                 L{l.launch_no}
               </button>
@@ -316,7 +316,7 @@ function Hypotheses({ hyps, launches, onChanged }: { hyps: Hypothesis[]; launche
   const list = [...hyps].sort((a, b) => Number(b.riskiest) - Number(a.riskiest) || order[a.status] - order[b.status]);
   return (
     <section>
-      <h2 className="text-xl">Lo que todavía no sabemos</h2>
+      <h2 className="border-l-2 border-section pl-3 text-xl">Lo que todavía no sabemos</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Una idea por línea. Marcá con <Star className="inline size-3.5 align-[-2px]" /> la <span className="text-foreground">apuesta principal</span>: la
         que, si es falsa, hace que el negocio no funcione. Es la que pide el Checkpoint 1.
@@ -348,7 +348,7 @@ export default function Decisiones() {
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <section className="min-w-0">
-        <h2 className="text-xl">Bitácora</h2>
+        <h2 className="border-l-2 border-section pl-3 text-xl">Bitácora</h2>
         <p className="mt-1 text-sm text-muted-foreground">Lo que decidieron, en orden. El jurado lee esto para entender cómo pensaron.</p>
         <div className="mt-4">
           <Composer launches={ls} onSaved={decisions.reload} />

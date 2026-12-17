@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRef } from "react";
+import { sectionColor } from "@/lib/section";
 import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
 import { useApi } from "@/lib/api";
 import type { Cash, GalleryStatus } from "@/lib/types";
@@ -22,22 +23,22 @@ import { cn } from "@/lib/utils";
 
 /** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
 export const STEP_LOOK: Record<StepId, { Icon: LucideIcon; accent: string }> = {
-  rules: { Icon: BookOpenText, accent: "#94a3b8" },
-  lab: { Icon: FlaskConical, accent: "#a78bfa" },
-  validate: { Icon: Search, accent: "#38bdf8" },
-  launch: { Icon: Rocket, accent: "#fb923c" },
-  cases: { Icon: Scale, accent: "#f472b6" },
-  cash: { Icon: Wallet, accent: "#34d399" },
-  pitch: { Icon: Presentation, accent: "#facc15" },
+  rules: { Icon: BookOpenText, accent: sectionColor("rules") },
+  lab: { Icon: FlaskConical, accent: sectionColor("lab") },
+  validate: { Icon: Search, accent: sectionColor("validate") },
+  launch: { Icon: Rocket, accent: sectionColor("launch") },
+  cases: { Icon: Scale, accent: sectionColor("cases") },
+  cash: { Icon: Wallet, accent: sectionColor("cash") },
+  pitch: { Icon: Presentation, accent: sectionColor("pitch") },
 };
 
 /** Side quests carry no icon (owner feedback #2); the colour only tints the hover glow. */
 const SIDE_ACCENT: Record<string, string> = {
-  social: "#38bdf8",
-  alliances: "#fb923c",
-  achievements: "#facc15",
-  decisions: "#a78bfa",
-  gallery: "#f472b6",
+  social: sectionColor("social"),
+  alliances: sectionColor("alliances"),
+  achievements: sectionColor("achievements"),
+  decisions: sectionColor("decisions"),
+  gallery: sectionColor("gallery"),
 };
 
 const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;

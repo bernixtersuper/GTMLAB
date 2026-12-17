@@ -59,7 +59,7 @@ export default function Caja() {
                         </span>
                       </div>
                       <div className="mt-1 h-2 rounded-full bg-muted">
-                        <div className="h-2 rounded-full bg-primary/70" style={{ width: `${(v / spent) * 100}%` }} />
+                        <div className="h-2 rounded-full bg-section/70" style={{ width: `${(v / spent) * 100}%` }} />
                       </div>
                     </div>
                   ))}

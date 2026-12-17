@@ -122,7 +122,7 @@ function Reactions({
             title={r.label_es}
             className={cn(
               "flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-sm transition-colors disabled:opacity-60",
-              on ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground",
+              on ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground",
               !readOnly && !on && "hover:bg-muted hover:text-foreground",
             )}
           >

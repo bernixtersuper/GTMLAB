@@ -61,7 +61,7 @@ function Composer({ onPosted }: { onPosted: () => void }) {
                 onClick={() => setKind(k)}
                 className={cn(
                   "h-9 rounded-full border px-4 text-sm font-medium transition-colors",
-                  kind === k ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
+                  kind === k ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 {POST_KIND_ES[k]}

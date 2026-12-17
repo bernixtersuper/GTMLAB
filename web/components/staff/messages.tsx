@@ -87,7 +87,7 @@ export function MessagesPanel({ teams, isOrganizer }: { teams: { id: string; nam
                 onClick={() => setLevel(l)}
                 className={cn(
                   "h-9 rounded-full border px-3.5 text-sm font-medium transition-colors",
-                  level === l ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted",
+                  level === l ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted",
                 )}
               >
                 {l === "info" ? "Informativo" : "Urgente"}
@@ -107,7 +107,7 @@ export function MessagesPanel({ teams, isOrganizer }: { teams: { id: string; nam
                   onClick={() => setAll(v)}
                   className={cn(
                     "h-9 rounded-full border px-3.5 text-sm font-medium transition-colors",
-                    all === v ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted",
+                    all === v ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted",
                   )}
                 >
                   {v ? "Todos los equipos" : "Elegir equipos"}

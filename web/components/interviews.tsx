@@ -138,7 +138,7 @@ function Picker({ o, onDone }: { o: InterviewOptions; onDone: (i: Interview) => 
               }}
               className={cn(
                 "min-h-11 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors",
-                mode === m.id ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
+                mode === m.id ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {m.label}
@@ -189,7 +189,7 @@ function Picker({ o, onDone }: { o: InterviewOptions; onDone: (i: Interview) => 
                   key={q.id}
                   className={cn(
                     "flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-sm transition-colors",
-                    qid === q.id ? "border-primary bg-primary-soft" : "bg-surface hover:bg-muted",
+                    qid === q.id ? "border-section bg-section/10" : "bg-surface hover:bg-muted",
                   )}
                 >
                   <input type="radio" name="question" className="mt-1" checked={qid === q.id} onChange={() => setQid(q.id)} />

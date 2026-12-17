@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import achievements, consigna, schedule, social, verticals
+from gtmlab_agent import achievements, consigna, schedule, shutdown, social, verticals
 from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
@@ -103,6 +103,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.verticals = await verticals.load_config(Path(settings.verticals_path))
         app.state.achievements = await achievements.load_config(Path(settings.achievements_path))
         app.state.pool = pool
+        app.state.shutdown = asyncio.Event()  # set on SIGTERM/SIGINT; long streams end on it
+        restore_signals = shutdown.install(app.state.shutdown)
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override
         app.state.gateway = Gateway(
@@ -114,6 +116,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         try:
             yield
         finally:
+            app.state.shutdown.set()
+            restore_signals()
             await pool.close()
 
     app = FastAPI(title="GTM Lab agent", lifespan=lifespan)

@@ -64,7 +64,7 @@ function IncidentList({ cases, selected, onOpen }: { cases: Case[]; selected: st
             onClick={() => onOpen(c.id)}
             className={cn(
               "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-              selected === c.id ? "border-section bg-section/10" : "border-transparent hover:bg-surface",
+              selected === c.id ? "border-section bg-surface-2" : "border-transparent hover:bg-surface",
               c.status === "resolved" && selected !== c.id && "opacity-60",
             )}
           >
@@ -268,10 +268,10 @@ function Resolve({ c, onDone }: { c: Case; onDone: () => void }) {
                   aria-pressed={chosen === i}
                   className={cn(
                     "flex items-start gap-3 rounded-xl border p-4 text-left transition-colors",
-                    chosen === i ? "border-section bg-section/10" : "bg-background hover:border-input",
+                    chosen === i ? "border-section bg-surface-2" : "bg-background hover:border-input",
                   )}
                 >
-                  <span className={cn("num flex size-7 shrink-0 items-center justify-center rounded-md text-sm", chosen === i ? "bg-section text-background" : "bg-surface-2")}>
+                  <span className={cn("num flex size-7 shrink-0 items-center justify-center rounded-md text-sm", chosen === i ? "bg-foreground text-background" : "bg-surface-2")}>
                     {chosen === i ? <Check className="size-4" strokeWidth={3} /> : String.fromCharCode(65 + i)}
                   </span>
                   <span className="min-w-0">
@@ -366,9 +366,9 @@ function Resolved({ c }: { c: Case }) {
       <p className="text-sm font-medium text-muted-foreground">Resuelto el {dateTime(r.created_at)}{r.late && ", fuera de plazo"}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         {r.options.map((o) => (
-          <div key={o.label} className={cn("rounded-xl border p-4", o.label === r.chosen ? "border-section bg-section/10" : "bg-background opacity-60")}>
+          <div key={o.label} className={cn("rounded-xl border p-4", o.label === r.chosen ? "border-section bg-surface-2" : "bg-background opacity-60")}>
             <p className="flex items-center gap-2 font-medium">
-              {o.label === r.chosen && <Check className="size-4 text-section" strokeWidth={3} />}
+              {o.label === r.chosen && <Check className="size-4 text-foreground" strokeWidth={3} />}
               {o.label}
             </p>
           </div>
@@ -382,7 +382,7 @@ function Resolved({ c }: { c: Case }) {
         <p className="text-sm font-medium text-muted-foreground">Por qué</p>
         <p className="mt-1">{r.rationale}</p>
       </div>
-      {r.form_version && <p className="num text-sm text-section">Generó el producto v{r.form_version}</p>}
+      {r.form_version && <p className="num text-sm text-muted-foreground">Generó el producto v{r.form_version}</p>}
     </div>
   );
 }

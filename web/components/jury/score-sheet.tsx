@@ -141,8 +141,8 @@ function CriterionRow({
               onClick={() => !locked && !on && onScore(n)}
               className={cn(
                 "num h-10 rounded-lg border text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                filled ? "border-section/60 bg-section/20 text-section" : "bg-background/40 text-muted-foreground",
-                on && "border-section bg-section text-background",
+filled ? "border-section/60 bg-surface-2 text-foreground" : "bg-background/40 text-muted-foreground",
+                on && "border-section bg-foreground text-background",
                 locked && "cursor-default",
                 locked && !filled && "opacity-60",
                 !locked && !filled && "hover:bg-muted hover:text-foreground",
@@ -174,7 +174,7 @@ function CriterionRow({
                 onClick={() => !locked && value?.score !== n && onScore(n)}
                 className={cn(
                   "flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-sm",
-                  value?.score === n ? "bg-section/10 text-section" : "text-muted-foreground",
+                  value?.score === n ? "bg-surface-2 text-foreground" : "text-muted-foreground",
                   !locked && "hover:bg-muted hover:text-foreground",
                   locked && "cursor-default",
                 )}

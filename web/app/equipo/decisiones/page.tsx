@@ -84,7 +84,7 @@ function Composer({ launches, onSaved }: { launches: Launch[]; onSaved: () => vo
               onClick={() => setEv(on ? ev.filter((x) => x !== l.launch_no) : [...ev, l.launch_no])}
               className={cn(
                 "h-7 rounded-md px-2 text-sm transition-colors",
-                on ? "bg-section text-background" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
+                on ? "bg-surface-2 text-foreground shadow-[inset_0_-2px_0_var(--section)]" : "text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
               )}
             >
               Lanzamiento {l.launch_no}
@@ -116,7 +116,7 @@ function CaseEntry({ d, c, launches }: { d: Decision; c?: Case; launches: Launch
       {others.length > 0 && <p className="mt-1 text-sm text-faint">Descartaron: {others.join(", ")}</p>}
       {(v != null || next) && (
         <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {v != null && <span className="num text-section">→ producto v{v}</span>}
+          {v != null && <span className="num text-foreground">→ producto v{v}</span>}
           {next && (
             <span className="num">
               → lanzamiento {next.launch_no}: {num(next.traction.buyers)} compradores, {pct(next.traction.conversion)}, CAC {usd(next.traction.cac)}
@@ -281,7 +281,7 @@ function HypothesisRow({ h, launches, onChanged }: { h: Hypothesis; launches: La
                 key={l.launch_no}
                 type="button"
                 onClick={() => setEv(on ? ev.filter((x) => x !== l.launch_no) : [...ev, l.launch_no])}
-                className={cn("h-9 rounded-md px-2 text-sm", on ? "bg-section text-background" : "text-muted-foreground hover:bg-white/[0.06]")}
+                className={cn("h-9 rounded-md px-2 text-sm", on ? "bg-surface-2 text-foreground shadow-[inset_0_-2px_0_var(--section)]" : "text-muted-foreground hover:bg-white/[0.06]")}
               >
                 L{l.launch_no}
               </button>

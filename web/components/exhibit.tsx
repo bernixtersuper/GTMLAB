@@ -21,9 +21,9 @@ const TIP = {
 
 function Frame({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <figure className="rounded-xl border bg-background p-4">
+    <figure className="rounded-xl border border-t-2 border-t-section bg-background p-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium text-muted-foreground">Evidencia: {title}</span>
+        <span className="text-sm font-medium text-section">Evidencia: {title}</span>
         {note && <span className="text-sm text-muted-foreground">{note}</span>}
       </figcaption>
       <div className="mt-3 h-56">{children}</div>
@@ -45,7 +45,7 @@ export function ZoneChart({ zones, total, low }: { zones: ZoneRow[]; total: numb
           />
           <Bar dataKey="conversion" radius={[6, 6, 0, 0]} maxBarSize={72} isAnimationActive={false}>
             {zones.map((z) => (
-              <Cell key={z.zone} fill={z.zone === low || (!low && z.conversion < total / 2) ? "var(--destructive)" : "var(--primary)"} />
+              <Cell key={z.zone} fill={z.zone === low || (!low && z.conversion < total / 2) ? "var(--destructive)" : "var(--section)"} />
             ))}
             <LabelList dataKey="conversion" position="top" formatter={(v) => `${num(Number(v))}%`} style={{ ...AXIS, fill: "var(--foreground)" }} />
           </Bar>
@@ -78,7 +78,7 @@ export function ChannelChart({ rows }: { rows: ChannelRow[] }) {
             {...TIP}
             formatter={(v, _n, p) => [`${usd(Number(v))}, ${num(p.payload.buyers)} compradores con ${usd(p.payload.spend_usd)}`, "CAC"]}
           />
-          <Bar dataKey="cac" fill="var(--primary)" radius={[0, 6, 6, 0]} maxBarSize={28} isAnimationActive={false}>
+          <Bar dataKey="cac" fill="var(--section)" radius={[0, 6, 6, 0]} maxBarSize={28} isAnimationActive={false}>
             <LabelList dataKey="cac" position="right" formatter={(v) => usd(Number(v))} style={{ ...AXIS, fill: "var(--foreground)" }} />
           </Bar>
         </BarChart>
@@ -106,7 +106,7 @@ function UnitMargin({ form }: { form: FormState }) {
   const margin = price - fee - variable;
   const parts = [
     { k: "Comisión", v: fee, c: "var(--destructive)" },
-    { k: "Costo variable", v: variable, c: "var(--chart-4)" },
+    { k: "Costo variable", v: variable, c: "var(--warning)" },
     { k: "Te queda", v: Math.max(0, margin), c: "var(--success)" },
   ];
   return (
@@ -150,7 +150,7 @@ export function CashChart({ cash }: { cash: Cash }) {
           <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
           <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={(v) => `${num(v / 1000)}k`} />
           <Tooltip {...TIP} labelFormatter={(_, p) => p?.[0]?.payload.label ?? ""} formatter={(v) => [usd(Number(v)), "Saldo"]} />
-          <Line type="linear" dataKey="saldo" stroke="var(--primary)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--primary)" }} isAnimationActive={false} />
+          <Line type="linear" dataKey="saldo" stroke="var(--section)" strokeWidth={2.5} dot={{ r: 3, fill: "var(--section)" }} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
   );

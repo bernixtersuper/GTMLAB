@@ -28,7 +28,7 @@ export default function ComoSeJuega() {
             <ol className="space-y-3">
               {c.items.map((it) => (
                 <li key={it.n} className="flex gap-4 rounded-xl border bg-surface p-4 sm:p-5">
-                  <span className="num w-6 shrink-0 pt-0.5 text-right text-sm text-faint" aria-hidden>
+                  <span className="num w-6 shrink-0 pt-0.5 text-right text-sm text-section" aria-hidden>
                     {String(it.n).padStart(2, "0")}
                   </span>
                   <Markdown text={it.text_md} className="min-w-0 flex-1" />

@@ -32,7 +32,7 @@ function LaunchPicker({ launches, value, onChange }: { launches: Launch[]; value
           aria-pressed={value === l.launch_no}
           className={cn(
             "h-9 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors",
-            value === l.launch_no ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted",
+            value === l.launch_no ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted",
           )}
         >
           Lanzamiento {l.launch_no}
@@ -58,7 +58,7 @@ function Delta({ now, before, invert = false, unit = "" }: { now: number; before
 function ChartCard({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
   return (
     <Panel className="space-y-1">
-      <p className="font-medium">{title}</p>
+      <p className="font-medium text-section">{title}</p>
       <p className="text-sm text-muted-foreground">{note}</p>
       <div className="h-60 pt-3">{children}</div>
     </Panel>
@@ -149,7 +149,7 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
 
       {t.reasons && t.reasons.length > 0 && (
         <div className="space-y-2">
-          <p className="font-medium">Por qué no compraron</p>
+          <p className="font-medium text-section">Por qué no compraron</p>
           <p className="text-sm text-muted-foreground">Cada persona puede tener más de un motivo.</p>
           <Panel className="space-y-3">
             {t.reasons.map((r) => {
@@ -161,7 +161,7 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
                     <span className="num text-muted-foreground">{num(r.count)} personas</span>
                   </div>
                   <div className="mt-1 h-2 rounded-full bg-muted">
-                    <div className="h-2 rounded-full bg-primary/70" style={{ width: `${(r.count / max) * 100}%` }} />
+                    <div className="h-2 rounded-full bg-section/70" style={{ width: `${(r.count / max) * 100}%` }} />
                   </div>
                 </div>
               );
@@ -230,7 +230,7 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
       </div>
       <Panel className="space-y-4">
         <div>
-          <p className="font-medium">¿Y si cambio el precio?</p>
+          <p className="font-medium text-section">¿Y si cambio el precio?</p>
           <p className="text-muted-foreground">
             Calcula el margen por venta con la comisión y el costo variable del juego, y cuántas ventas tarda un cliente en pagar lo que costó traerlo. No corre un lanzamiento.
           </p>

@@ -67,7 +67,7 @@ function CheckpointCard({ cp, launches, reload }: { cp: Checkpoint; launches: La
   const [open, setOpen] = useState(false);
   const canSubmit = cp.status === "pendiente" || cp.status === "a mejorar";
   return (
-    <Panel>
+    <Panel className="border-t-2 border-t-section">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={TONE[cp.status] ?? "neutral"}>{cp.status[0].toUpperCase() + cp.status.slice(1)}</Pill>
         {cp.late && <Pill tone="warning">Tarde</Pill>}

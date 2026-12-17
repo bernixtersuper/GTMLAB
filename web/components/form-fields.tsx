@@ -49,14 +49,14 @@ function ChannelEditor({ value, onChange }: { value: string[]; onChange: (v: str
         {value.map((c) => (
           <span
             key={c}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary bg-primary-soft pr-1.5 pl-3.5 text-sm font-medium text-primary"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-section bg-section/10 pr-1.5 pl-3.5 text-sm font-medium text-primary"
           >
             {c}
             <button
               type="button"
               aria-label={`Quitar ${c}`}
               onClick={() => onChange(value.filter((x) => x !== c))}
-              className="rounded-full p-1 hover:bg-primary/10"
+              className="rounded-full p-1 hover:bg-section/15"
             >
               <X className="size-3.5" />
             </button>
@@ -133,7 +133,7 @@ export function FormFieldsEditor({
         const id = `f-${k}`;
         const label = FIELD_ES[k] ?? k;
         const changed = key in value;
-        const tag = changed ? <span className="ml-2 text-sm font-normal text-primary">cambiado</span> : null;
+        const tag = changed ? <span className="ml-2 text-sm font-normal text-section">cambiado</span> : null;
         if (key === "zones")
           return (
             <Field

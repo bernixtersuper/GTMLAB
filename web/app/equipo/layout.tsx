@@ -7,11 +7,13 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
 import { AgendaSummary } from "@/components/agenda";
+import { SectionScope } from "@/components/section-scope";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { dateTime } from "@/lib/format";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
+import { sectionForPath } from "@/lib/section";
 import { clock, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
 import type { AchievementTree, StaffMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -267,6 +269,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const full = path === "/equipo/logros";
   const locked = lockedFor(path, journey) != null;
   return (
+    <SectionScope id={sectionForPath(path)}>
     <div className={cn("flex flex-col", full ? "h-dvh" : "min-h-dvh")}>
       <EventBar />
       {!hub && <BackBar />}
@@ -276,6 +279,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-6 lg:py-8">{locked ? <Locked path={path} /> : children}</main>
       )}
     </div>
+    </SectionScope>
   );
 }
 

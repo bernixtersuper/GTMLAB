@@ -115,7 +115,7 @@ export default function Resumen() {
               <ol className="relative space-y-0 border-l-2 border-border pl-5">
                 {rows.reverse().map(({ e, text }, i) => (
                   <li key={i} className="relative py-2">
-                    <span className="absolute top-4 -left-[1.625rem] size-2.5 rounded-full border-2 border-background bg-primary" />
+                    <span className="absolute top-4 -left-[1.625rem] size-2.5 rounded-full border-2 border-background bg-section" />
                     <p>{text}</p>
                     <p className="num text-sm text-muted-foreground" title={dateTime(e.at)}>
                       {time(e.at)}

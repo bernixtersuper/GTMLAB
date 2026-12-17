@@ -121,7 +121,7 @@ function CriterionRow({
               className={cn(
                 "num h-10 rounded-lg border text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                 on
-                  ? "border-primary bg-primary-soft text-primary"
+                  ? "border-section bg-section/10 text-section"
                   : "bg-background/40 text-muted-foreground",
                 !locked && !on && "hover:bg-muted hover:text-foreground",
                 locked && "cursor-default",
@@ -154,7 +154,7 @@ function CriterionRow({
                 onClick={() => !locked && value?.score !== n && onScore(n)}
                 className={cn(
                   "flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-sm",
-                  value?.score === n ? "bg-primary-soft text-primary" : "text-muted-foreground",
+                  value?.score === n ? "bg-section/10 text-section" : "text-muted-foreground",
                   !locked && "hover:bg-muted hover:text-foreground",
                   locked && "cursor-default",
                 )}
@@ -340,7 +340,7 @@ export function ScoreSheet({
           </p>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full bg-primary transition-[width]"
+              className="h-full bg-section transition-[width]"
               style={{ width: `${(count / Math.max(1, rubric.criteria.length)) * 100}%` }}
             />
           </div>

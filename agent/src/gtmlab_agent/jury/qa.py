@@ -25,7 +25,7 @@ from gtmlab_agent import company, evidence, prompts, social
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.engine import poll
-from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, LLMRole
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE, AgentDisabled, Gateway, LLMRole
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.rubric import Rubric
 from gtmlab_agent.timeline import team_timeline
@@ -435,7 +435,7 @@ async def run_question(graph: Any, deps: QADeps, question: str) -> AsyncIterator
     except AgentDisabled:
         yield {
             "event": "error",
-            "data": {"code": "agent_disabled", "message": "El agente está pausado."},
+            "data": {"code": "agent_disabled", "message": AI_PAUSED_NOTE},
         }
     yield {"event": "done", "data": {}}
 

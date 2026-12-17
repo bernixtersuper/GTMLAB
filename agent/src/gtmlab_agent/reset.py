@@ -68,6 +68,8 @@ def reset_event_data(conn: psycopg.Connection) -> list[str]:
         )
         conn.execute(stmt)
         conn.execute("delete from case_def where source = 'live'")
+        # the cap goes back to the env value (reseeded on next boot), the 95% message re-arms
+        conn.execute("delete from app_flag where key in ('spend_cap_usd', 'spend_warned_95')")
         for key, value in FLAG_DEFAULTS.items():
             conn.execute(
                 "update app_flag set value = %s::jsonb, updated_by = null, updated_at = now()"

@@ -137,7 +137,9 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             backend or _backend(settings),
             spend_cap_usd=settings.spend_cap_usd,
             meter_since=settings.meter_since,
+            max_cap_usd=settings.spend_cap_max_usd,
         )
+        await app.state.gateway.seed_cap()
         try:
             yield
         finally:

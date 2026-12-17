@@ -104,7 +104,8 @@ async def test_002_fr09_stored_apart_and_append_only(client, teams):
 async def test_002_fr09_skipped_when_agent_disabled(client, teams):
     client.post("/organizer/agent", headers=auth(client, "ORG001"), json={"enabled": False})
     _, res = await resolved_case(client, teams, "ca-b", "CAB001")
-    assert client.get(url(res), headers=auth(client, "JURY01")).json() is None
+    got = client.get(url(res), headers=auth(client, "JURY01")).json()
+    assert got["available"] is False and "decidí con la evidencia" in got["note"]  # #162
 
 
 async def test_002_fr09_malformed_output_not_stored_and_text_is_untrusted(client, teams):

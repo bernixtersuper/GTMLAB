@@ -24,6 +24,7 @@ from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
 from gtmlab_agent.engine import channels
 from gtmlab_agent.engine import config as market_config
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE
 
 router = APIRouter()
 
@@ -432,13 +433,20 @@ async def team_decisions(team_id: str, ctx: Staff, request: Request) -> list[dic
     return await list_decisions(request.app.state.pool, ctx, team_id)
 
 
+CASE_ASSESSMENT_OFF = f"{AI_PAUSED_NOTE} Sugerencia no disponible: decidí con la evidencia."
+
+
 @router.get("/jury/case-resolutions/{resolution_id}/assessment")
 async def resolution_assessment(
     resolution_id: str, ctx: Publisher, request: Request
 ) -> dict[str, Any] | None:
     """AI suggestion for a resolution, or null (FR-09). Jurors and organizers only, never teams."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        return await latest_assessment(conn, resolution_id)
+        found = await latest_assessment(conn, resolution_id)
+    if found is None and not await request.app.state.gateway.agent_enabled():
+        # the jury rules without it; the web shows the note instead of an empty card (#162)
+        return {"available": False, "note": CASE_ASSESSMENT_OFF}
+    return found
 
 
 @router.get("/jury/teams/{team_id}/deck")

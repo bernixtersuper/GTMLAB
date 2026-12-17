@@ -6,12 +6,13 @@ import asyncio
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Request
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE
 from gtmlab_agent.market_chat import ChatDeps, run_question
 from gtmlab_agent.routers.market import cached_personas, market_cfg
 
@@ -24,19 +25,20 @@ class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
-async def chat_guard(ctx: Consultor, request: Request) -> Ctx:
-    if not await request.app.state.gateway.agent_enabled():
-        raise HTTPException(
-            503, "El agente está pausado. La consulta de mercado sigue disponible sin el chat."
-        )
-    return ctx
-
-
 @router.post("/organizer/market/chat", response_class=EventSourceResponse)
-async def chat(
-    body: ChatIn, request: Request, ctx: Annotated[Ctx, Depends(chat_guard)]
-) -> AsyncIterator[ServerSentEvent]:
+async def chat(body: ChatIn, request: Request, ctx: Consultor) -> AsyncIterator[ServerSentEvent]:
     app = request.app
+    if not await app.state.gateway.agent_enabled():
+        # 200 with the note as a stream event, no model call; /organizer/market/query keeps working
+        yield ServerSentEvent(
+            event="error",
+            data={
+                "code": "agent_disabled",
+                "message": f"{AI_PAUSED_NOTE} La consulta de mercado sigue disponible sin el chat.",
+            },
+        )
+        yield ServerSentEvent(event="done", data={})
+        return
     deps = ChatDeps(
         ctx=ctx,
         pool=app.state.pool,

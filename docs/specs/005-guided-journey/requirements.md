@@ -1,6 +1,6 @@
 # 005 Guided journey: hub, main-quest path, side quests, onboarding, staff override
 
-Status: draft, owner decisions of 17 Dec recorded from epic #102. Ticket: #103.
+Status: built on `main` (#103, PR #112; rules gate, unlock animation and revisiting: #133, PR #134). Owner decisions of 17 Dec recorded from epic #102.
 
 ## Context
 

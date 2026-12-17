@@ -50,7 +50,7 @@ export default function VerticalPicker() {
         api<{ verticals: Vertical[] }>("/verticals"),
       ]);
       if (mine.vertical) {
-        router.replace("/equipo/lab");
+        router.replace("/equipo");
         return;
       }
       setVerticals(all.verticals);
@@ -73,13 +73,13 @@ export default function VerticalPicker() {
       setUnlocked(pick.id);
       setPick(null);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => router.replace("/equipo/lab"), reduce ? 0 : UNLOCK_HOLD_MS);
+      setTimeout(() => router.replace("/equipo"), reduce ? 0 : UNLOCK_HOLD_MS);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         // Already chosen (another device of the team) or the vertical filled up: re-read and decide.
         const mine = await api<VerticalChoice>("/vertical").catch(() => null);
         if (mine?.vertical) {
-          router.replace("/equipo/lab");
+          router.replace("/equipo");
           return;
         }
         await load();

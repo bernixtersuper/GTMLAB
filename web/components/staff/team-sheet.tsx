@@ -11,6 +11,7 @@ import { api, ApiError } from "@/lib/api";
 import type { AchievementNode, AchievementTree, Vertical } from "@/lib/jury";
 import type { StaffTeam } from "@/lib/staff";
 import { AwardDialog } from "./dialogs";
+import { JourneyPanel } from "./journey";
 
 /** A team's whole tree; organisers award or revoke the `staff` nodes (FR-07, FR-13). */
 export function TeamSheet({
@@ -85,6 +86,7 @@ export function TeamSheet({
           )}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {id && team && <JourneyPanel teamId={id} teamName={team.name} canWrite={canWrite} />}
           {err ? (
             <Failed message={err} retry={() => setTick((t) => t + 1)} />
           ) : !mine ? (

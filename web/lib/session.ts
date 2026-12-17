@@ -8,7 +8,7 @@ import { getSession, type Session } from "@/lib/api";
 export function homeFor(role: string | null | undefined): string {
   switch (role) {
     case "team":
-      return "/equipo/lab"; // the team shell sends teams without a vertical to /vertical
+      return "/equipo"; // the team shell sends teams without a vertical to /vertical
     case "juror":
       return "/jurado";
     case "organizer":

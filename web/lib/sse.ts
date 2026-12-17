@@ -61,7 +61,7 @@ function parseBlock(block: string): SSEEvent | null {
 }
 
 /**
- * POSTs `body` as JSON with the session's bearer token and calls `onEvent` for every SSE event.
+ * POSTs `body` as JSON (or GETs when `body` is undefined) with the session's bearer token and calls `onEvent` for every SSE event.
  * Resolves when the stream ends or `signal` aborts (an abort resolves quietly).
  * Throws `ApiError` with the server's Spanish `detail` for non-2xx answers (401 also logs out).
  */
@@ -71,12 +71,13 @@ export async function streamSSE(
   onEvent: (e: SSEEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
+  const headers: Record<string, string> = { Accept: "text/event-stream" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = getSession()?.token;
   if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`${API_URL}${path}`, { method: "POST", headers, body: JSON.stringify(body), signal });
+    res = await fetch(`${API_URL}${path}`, { method: body === undefined ? "GET" : "POST", headers, body: body === undefined ? undefined : JSON.stringify(body), signal });
   } catch (e) {
     if (signal?.aborted) return;
     throw new ApiError(0, e instanceof Error && e.name === "AbortError" ? "Se canceló." : "No hay conexión con el servidor.");

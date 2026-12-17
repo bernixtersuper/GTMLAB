@@ -173,6 +173,23 @@ export function StaffMessages() {
   const unread = all.filter((m) => !read.ids.includes(m.id));
   const urgent = unread.some((m) => m.level === "urgent");
 
+  // Tab title: "(2) GTM Lab"; for an urgent one it flashes while the tab is hidden.
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\)\s/, "");
+    const counted = unread.length ? `(${unread.length}) ${base}` : base;
+    document.title = counted;
+    if (!urgent) return;
+    let on = false;
+    const t = setInterval(() => {
+      on = document.visibilityState === "hidden" && !on;
+      document.title = on ? "⚠ Mensaje urgente" : counted;
+    }, 1_000);
+    return () => {
+      clearInterval(t);
+      document.title = base;
+    };
+  }, [unread.length, urgent]);
+
   function openPanel() {
     setHighlight(unread.map((m) => m.id));
     setOpen(true);

@@ -228,3 +228,65 @@ def test_002_fr32_withdrawn_message_disappears_for_teams(client):
     assert mid not in team
     staff = next(x for x in client.get("/messages", headers=org).json() if x["id"] == mid)
     assert staff["withdrawn_at"] is not None
+
+
+# ---- live delivery (#130) ----
+
+
+def _feed(client, code, send, want, poll_s=0.05, wait_s=0.6):
+    """Open a message feed for `code`, run `send()` once it is connected, return what arrived."""
+    from types import SimpleNamespace
+
+    from gtmlab_agent.context import Ctx
+    from gtmlab_agent.routers.event import message_feed
+
+    ctx = Ctx(role="team", team_id=code, actor_id=code)
+    req = SimpleNamespace(app=client.app)
+
+    async def run():
+        import asyncio
+
+        got = []
+
+        async def read():
+            async for e in message_feed(req, ctx, poll_s=poll_s, heartbeat_s=0.2):
+                if e.event == "message":
+                    got.append(e.data)
+                elif e.comment == "connected":
+                    await asyncio.to_thread(send)
+                if len(got) >= want:
+                    return
+
+        try:
+            await asyncio.wait_for(read(), timeout=wait_s if want == 0 else 5)
+        except TimeoutError:
+            pass
+        return got
+
+    return client.portal.call(run)
+
+
+def test_130_stream_requires_a_token(client):
+    assert client.get("/messages/stream").status_code == 401
+
+
+def test_130_stream_sends_a_broadcast_and_what_targets_this_team(client):
+    org = auth(client, "ORG001")
+
+    def send():
+        client.post("/staff/messages", headers=org, json={"body": "Para todos", "level": "urgent"})
+        client.post("/staff/messages", headers=org, json={"body": "Solo B", "targets": ["ev-b"]})
+
+    got = _feed(client, "ev-a", send, want=1)
+    assert [m["body"] for m in got] == ["Para todos"]
+    assert got[0]["level"] == "urgent" and "targets" not in got[0]  # BR-09
+
+
+def test_130_stream_does_not_leak_another_teams_message(client):
+    org = auth(client, "ORG001")
+
+    def send():
+        client.post("/staff/messages", headers=org, json={"body": "Solo B", "targets": ["ev-b"]})
+
+    assert _feed(client, "ev-a", send, want=0) == []
+    assert [m["body"] for m in _feed(client, "ev-b", send, want=1)] == ["Solo B"]

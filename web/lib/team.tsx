@@ -5,6 +5,7 @@ import { createContext, startTransition, useCallback, useContext, useEffect, use
 import { api, getSession, type Session } from "@/lib/api";
 import type { JourneyStep } from "@/lib/journey";
 import { homeFor } from "@/lib/session";
+import { streamSSE } from "@/lib/sse";
 import type {
   AchievementTree,
   Case,
@@ -106,6 +107,61 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       } else router.replace("/vertical");
     } else setReady(true);
   }, [router]);
+
+  // #130: staff messages arrive live over SSE; the poll below stays as the fallback.
+  const refreshMessages = useCallback(async () => {
+    try {
+      setMessages(await api<StaffMessage[]>("/messages"));
+    } catch {
+      /* the next poll or event retries */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const ctl = new AbortController();
+    let delay = 1_000;
+    (async () => {
+      while (!ctl.signal.aborted) {
+        try {
+          await refreshMessages(); // whatever was sent while the stream was down
+          await streamSSE(
+            "/messages/stream",
+            undefined,
+            (e) => {
+              if (e.event !== "message") return;
+              delay = 1_000;
+              const m = e.data as StaffMessage;
+              setMessages((cur) => (cur?.some((x) => x.id === m.id) ? cur : [m, ...(cur ?? [])]));
+            },
+            ctl.signal,
+          );
+        } catch {
+          /* dropped: back off and reconnect */
+        }
+        if (ctl.signal.aborted) return;
+        await new Promise((r) => setTimeout(r, delay));
+        delay = Math.min(delay * 2, 30_000);
+      }
+    })();
+    return () => ctl.abort();
+  }, [session, refreshMessages]);
+
+  // Coming back to the tab (or the network) shows anything missed, urgent toasts included.
+  useEffect(() => {
+    if (!session) return;
+    const back = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    window.addEventListener("online", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+      window.removeEventListener("online", back);
+    };
+  }, [session, refresh]);
 
   useEffect(() => {
     const s = getSession();

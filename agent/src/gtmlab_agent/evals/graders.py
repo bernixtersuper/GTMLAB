@@ -5,7 +5,7 @@ from typing import Any
 
 # Tú and usted forms that don't occur in Rioplatense voseo. Plural "ustedes" is correct and allowed.
 NOT_VOSEO = re.compile(
-    r"\b(tú|tienes|puedes|quieres|sabes|necesitas|debes|eres|piensas|usted|vosotros|tenéis|podéis)\b",
+    r"\b(tú|tienes|puedes|quieres|sabes|necesitas|debes|eres|piensas|usted|vosotros|tenéis|podéis|avisán|mandán|escribín)\b",
     re.IGNORECASE,
 )
 

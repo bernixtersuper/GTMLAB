@@ -12,6 +12,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
 from gtmlab_agent import achievements, consigna, schedule, shutdown, social, trusted, verticals
 from gtmlab_agent import rubric as rubric_config
+from gtmlab_agent.bodylimit import BodyLimitMiddleware
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.codes import hash_plain_codes
@@ -150,6 +151,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app = FastAPI(title="GTM Lab agent", lifespan=lifespan)
     app.add_exception_handler(psycopg.DataError, data_error_handler)
     app.add_middleware(TextGuardMiddleware)  # inside CORS, so its 422 still carries CORS headers
+    app.add_middleware(BodyLimitMiddleware)  # outside TextGuard, so a huge body is never buffered
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

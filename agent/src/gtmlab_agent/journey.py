@@ -24,7 +24,7 @@ class StepDef:
 
 # Main quest order: side-quest-roster §1.
 STEPS: tuple[StepDef, ...] = (
-    StepDef("rules", False, "Leé las reglas de la noche."),
+    StepDef("rules", True, "Leé las reglas de la noche y marcalas como leídas."),
     StepDef("lab", True, "Guardá el problema, el cliente ideal y la propuesta de valor."),
     StepDef("validate", True, "Corré al menos una encuesta o una entrevista."),
     StepDef("launch", True, "Hacé tu primer lanzamiento."),
@@ -42,6 +42,7 @@ class Snapshot:
 
     form: dict[str, Any] = field(default_factory=dict)
     form_versions: int = 0
+    rules_read: bool = False
     validations: int = 0  # surveys + interviews
     launches: int = 0
     cases_shown: int = 0
@@ -56,7 +57,7 @@ def _filled(v: Any) -> bool:
 
 def signals(s: Snapshot) -> dict[str, bool]:
     return {
-        "rules": s.form_versions > 0,
+        "rules": s.rules_read or s.form_versions > 0,
         "lab": all(_filled(s.form.get(k)) for k in LAB_FIELDS),
         "validate": s.validations > 0,
         "launch": s.launches > 0,
@@ -74,7 +75,7 @@ def compute(s: Snapshot, unlocked: set[str]) -> list[dict[str, Any]]:
     # running a survey): a step is done when its own signal or any later gating step's holds.
     ids = [d.id for d in STEPS]
     for i, step_id in enumerate(ids):
-        if not sig[step_id] and any(sig[x] for x in ids[i + 1 :] if x != "rules"):
+        if not sig[step_id] and any(sig[x] for x in ids[i + 1 :]):
             sig[step_id] = True
     out: list[dict[str, Any]] = []
     blocker: StepDef | None = None  # first incomplete gating step so far
@@ -110,6 +111,7 @@ async def snapshot(conn: Conn, team_id: str) -> Snapshot:
               (select fields from form_version where team_id = %(t)s
                 order by version desc limit 1) as form,
               (select count(*) from form_version where team_id = %(t)s) as form_versions,
+              exists (select 1 from rules_read where team_id = %(t)s) as rules_read,
               (select count(*) from survey where team_id = %(t)s)
                 + (select count(*) from interview where team_id = %(t)s) as validations,
               (select count(*) from launch where team_id = %(t)s) as launches,
@@ -128,6 +130,7 @@ async def snapshot(conn: Conn, team_id: str) -> Snapshot:
     return Snapshot(
         form=row["form"] or {},
         form_versions=int(row["form_versions"]),
+        rules_read=bool(row["rules_read"]),
         validations=int(row["validations"]),
         launches=int(row["launches"]),
         cases_shown=int(row["cases_shown"]),
@@ -174,3 +177,23 @@ async def unlock(
         "created_by": by,
         "created_at": row["created_at"].isoformat(),
     }
+
+
+async def mark_rules_read(conn: Conn, team_id: str, by: str) -> bool:
+    """Record that the team read the rules (005 FR-02). Idempotent: returns True only the first
+    time, which is also the only time it is written to the audit log."""
+    row = await (
+        await conn.execute(
+            "insert into rules_read (team_id, read_by) values (%s, %s)"
+            " on conflict (team_id) do nothing returning team_id",
+            (team_id, by),
+        )
+    ).fetchone()
+    if row is None:
+        return False
+    await conn.execute(
+        "insert into audit_event (actor_role, actor_id, team_id, kind, input)"
+        " values ('team', %s, %s, 'rules_read', '{}'::jsonb)",
+        (by, team_id),
+    )
+    return True

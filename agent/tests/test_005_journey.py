@@ -24,10 +24,10 @@ def statuses(s: Snapshot, unlocked: set[str] | None = None) -> dict[str, str]:
 # ---- pure derivation (FR-02) ----
 
 
-def test_fr02_new_team_has_only_rules_and_lab_open():
+def test_fr02_new_team_has_only_rules_open():
     assert statuses(Snapshot()) == {
         "rules": "current",
-        "lab": "current",
+        "lab": "locked",
         "validate": "locked",
         "launch": "locked",
         "cases": "locked",
@@ -40,6 +40,23 @@ def test_fr02_order_follows_the_main_quest():
     assert STEP_IDS == ("rules", "lab", "validate", "launch", "cases", "cash", "pitch")
 
 
+def test_fr02_reading_the_rules_unlocks_lab_only():
+    st = statuses(Snapshot(rules_read=True))
+    assert st["rules"] == "done" and st["lab"] == "current" and st["validate"] == "locked"
+
+
+def test_fr02_rules_block_lab_with_a_reason():
+    steps = {x["id"]: x for x in compute(Snapshot(), set())}
+    assert steps["lab"]["blocked_by"] == "rules" and steps["rules"]["needs_es"]
+
+
+def test_fr02_later_data_implies_the_rules_were_read():
+    # teams that already have Lab data (DEMO01, existing teams) are not locked out
+    assert statuses(Snapshot(form=LAB, form_versions=1))["lab"] == "done"
+    assert statuses(Snapshot(launches=1))["rules"] == "done"
+    assert statuses(Snapshot(validations=1))["rules"] == "done"
+
+
 def test_fr02_a_partial_lab_form_does_not_unlock_validate():
     s = Snapshot(form={"problem": "p", "icp": "  "}, form_versions=1)
     assert statuses(s)["lab"] == "current"
@@ -49,6 +66,7 @@ def test_fr02_a_partial_lab_form_does_not_unlock_validate():
 
 def test_fr02_each_step_unlocks_the_next():
     s = Snapshot(form=LAB, form_versions=1)
+    assert statuses(s)["rules"] == "done"
     assert statuses(s)["lab"] == "done" and statuses(s)["validate"] == "current"
     s = Snapshot(form=LAB, form_versions=1, validations=1)
     assert statuses(s)["launch"] == "current" and statuses(s)["cases"] == "locked"
@@ -80,14 +98,20 @@ def test_fr02_later_data_implies_earlier_steps_done():
 
 
 def test_fr02_locked_step_names_what_blocks_it():
-    steps = {x["id"]: x for x in compute(Snapshot(), set())}
+    steps = {x["id"]: x for x in compute(Snapshot(rules_read=True), set())}
     assert steps["validate"]["blocked_by"] == "lab"
     assert steps["pitch"]["blocked_by"] == "lab"
     assert steps["lab"]["needs_es"]
 
 
+def test_fr05_override_opens_lab_without_reading_the_rules():
+    by = {x["id"]: x for x in compute(Snapshot(), {"lab"})}
+    assert by["lab"]["status"] == "current" and by["lab"]["override"] is True
+    assert by["rules"]["status"] == "current" and by["validate"]["status"] == "locked"
+
+
 def test_fr05_override_opens_one_step_without_completing_the_path():
-    st = compute(Snapshot(), {"pitch"})
+    st = compute(Snapshot(rules_read=True), {"pitch"})
     by = {x["id"]: x for x in st}
     assert by["pitch"]["status"] == "current" and by["pitch"]["override"] is True
     assert by["validate"]["status"] == "locked"
@@ -153,7 +177,36 @@ def sql(settings, q, *args):
         conn.execute(q, args)
 
 
-def test_fr02_http_new_team_then_saving_the_lab_unlocks_validate(c):
+def test_fr02_http_rules_read_unlocks_lab_and_is_idempotent(c, settings):
+    h = auth(c, "JAA111")
+    st = mine(c, "JAA111")
+    assert st["rules"]["status"] == "current" and st["lab"]["status"] == "locked"
+    for _ in range(2):
+        r = c.post("/journey/rules-read", headers=h)
+        assert r.status_code == 200
+        assert {s["id"]: s["status"] for s in r.json()["steps"]}["lab"] == "current"
+    assert mine(c, "JAA111")["rules"]["status"] == "done"
+    with psycopg.connect(settings.database_url) as conn:
+        n = conn.execute("select count(*) from rules_read where team_id = 'j-a'").fetchone()
+        a = conn.execute(
+            "select count(*) from audit_event where kind = 'rules_read' and team_id = 'j-a'"
+        ).fetchone()
+    assert n == (1,) and a == (1,)
+    assert mine(c, "JBB222")["lab"]["status"] == "locked"  # another team is untouched
+
+
+def test_fr02_http_only_teams_mark_rules_read(c):
+    assert c.post("/journey/rules-read").status_code == 401
+    assert c.post("/journey/rules-read", headers=auth(c, "ORG001")).status_code == 403
+
+
+def test_fr02_http_rules_read_is_append_only(settings):
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        with pytest.raises(psycopg.errors.Error):
+            conn.execute("delete from rules_read")
+
+
+def test_fr02_http_saving_the_lab_unlocks_validate(c):
     h = auth(c, "JAA111")
     st = mine(c, "JAA111")
     assert st["lab"]["status"] == "current" and st["validate"]["status"] == "locked"
@@ -195,7 +248,7 @@ def test_fr02_http_survey_launch_retro_and_deck_signals(c, settings):
 
 
 def test_c02_a_team_never_sees_another_teams_progress(c):
-    assert mine(c, "JBB222")["lab"]["status"] == "current"
+    assert mine(c, "JBB222")["lab"]["status"] == "locked"
     assert mine(c, "JBB222")["validate"]["status"] == "locked"
 
 

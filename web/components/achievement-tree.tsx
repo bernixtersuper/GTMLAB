@@ -1,9 +1,8 @@
 "use client";
 
-import { Check, Lock } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NamedIcon } from "@/components/vertical-card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dateTime } from "@/lib/format";
 import type { AchievementNode, AchievementTree as Tree } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -11,7 +10,8 @@ import { cn } from "@/lib/utils";
 /**
  * 004 FR-08: the achievements tree as a full-screen, pannable canvas. Each branch is a root tile on
  * the left; its nodes spread to the right, one column per `requires` depth, joined by curved lines.
- * Drag (mouse or touch), wheel and arrow keys pan. Tapping a node opens its details.
+ * Drag (mouse or touch), wheel and arrow keys pan. Tapping a node expands its details in a panel anchored to the tree (bottom sheet on phones,
+ * side card on wide screens), not a modal. One at a time; tap again, Esc or tap outside closes.
  */
 
 /** Tile sizes; phones get a compact set so the branch tile and its first column fit at 375 px. */
@@ -164,6 +164,7 @@ export function AchievementTree({ tree }: { tree: Tree }) {
     if (!d || d.id !== e.pointerId) return;
     drag.current = null;
     setDragging(false);
+    if (!d.moved && e.type === "pointerup" && !(e.target as HTMLElement).closest("button")) setOpenId(null);
     if (viewport.current?.hasPointerCapture(e.pointerId)) viewport.current.releasePointerCapture(e.pointerId);
   };
   const onWheel = (e: React.WheelEvent) => {
@@ -182,8 +183,36 @@ export function AchievementTree({ tree }: { tree: Tree }) {
   const open = (id: string) => {
     // a drag that ends over a node must not open it
     if (drag.current?.moved) return;
-    setOpenId(id);
+    setOpenId((cur) => (cur === id ? null : id));
+    // keep the node visible next to the panel (bottom sheet on phones, side card otherwise)
+    const p = pos.get(id);
+    if (!p || size.w === 0) return;
+    setPan((cur) => {
+      let { x, y } = cur;
+      if (compact) {
+        const limit = size.h * 0.4 - NODE_H;
+        if (p.y + y > limit) y = limit - p.y;
+        if (p.y + y < 8) y = 8 - p.y;
+      } else {
+        const limit = size.w - 400 - NODE_W;
+        if (p.x + x > limit) x = limit - p.x;
+      }
+      return clamp(x, y);
+    });
   };
+  const close = useCallback(() => {
+    setOpenId((cur) => {
+      if (cur) requestAnimationFrame(() => viewport.current?.querySelector<HTMLElement>(`[data-node-id="${cur}"]`)?.focus());
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!openId) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openId, close]);
 
   const opened = openId ? byId.get(openId) : undefined;
 
@@ -234,7 +263,16 @@ export function AchievementTree({ tree }: { tree: Tree }) {
 
           {layout.placed.map((p) =>
             p.node ? (
-              <NodeTile key={p.id} node={p.node} x={p.x} y={p.y} w={NODE_W} h={NODE_H} onOpen={() => open(p.id)} />
+              <NodeTile
+                key={p.id}
+                node={p.node}
+                x={p.x}
+                y={p.y}
+                w={NODE_W}
+                h={NODE_H}
+                expanded={openId === p.id}
+                onOpen={() => open(p.id)}
+              />
             ) : (
               <BranchTile
                 key={p.id}
@@ -253,9 +291,7 @@ export function AchievementTree({ tree }: { tree: Tree }) {
         </div>
       </div>
 
-      <Dialog open={opened != null} onOpenChange={(o) => !o && setOpenId(null)}>
-        {opened && <NodeDetail node={opened} byId={byId} />}
-      </Dialog>
+      {opened && <NodeDetail key={opened.id} node={opened} byId={byId} branches={tree.branches} nodes={tree.nodes} onClose={close} />}
     </div>
   );
 }
@@ -310,6 +346,7 @@ function NodeTile({
   y,
   w,
   h,
+  expanded,
   onOpen,
 }: {
   node: AchievementNode;
@@ -317,6 +354,7 @@ function NodeTile({
   y: number;
   w: number;
   h: number;
+  expanded: boolean;
   onOpen: () => void;
 }) {
   const label = { unlocked: "Desbloqueado", available: "Disponible", locked: "Bloqueado" }[n.state];
@@ -324,9 +362,12 @@ function NodeTile({
     <button
       type="button"
       onClick={onOpen}
+      data-node-id={n.id}
+      aria-expanded={expanded}
       aria-label={`${n.title_es}, ${label.toLowerCase()}`}
       className={cn(
         "absolute flex cursor-pointer items-center gap-3 rounded-xl border px-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+        expanded && "border-foreground ring-2 ring-foreground/30",
         n.state === "unlocked" && "border-foreground/40 bg-surface-2 hover:border-foreground/70",
         n.state === "available" && "border-input bg-surface hover:border-foreground/50",
         n.state === "locked" && "border-dashed bg-background opacity-70 hover:opacity-100",
@@ -341,40 +382,68 @@ function NodeTile({
   );
 }
 
-function NodeDetail({ node: n, byId }: { node: AchievementNode; byId: Map<string, AchievementNode> }) {
+function NodeDetail({
+  node: n,
+  byId,
+  branches,
+  nodes,
+  onClose,
+}: {
+  node: AchievementNode;
+  byId: Map<string, AchievementNode>;
+  branches: Tree["branches"];
+  nodes: AchievementNode[];
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
+  const branch = branches.find((b) => b.id === n.branch);
   const missing = n.requires.filter((r) => byId.get(r)?.state !== "unlocked").map((r) => byId.get(r)?.title_es ?? r);
+  const needs = n.requires.map((r) => byId.get(r)?.title_es ?? r);
+  const unlocks = nodes.filter((o) => o.requires.includes(n.id)).map((o) => o.title_es);
   const pct = n.progress && n.progress.target > 0 ? Math.min(100, (n.progress.current / n.progress.target) * 100) : null;
-  const label = { unlocked: "Desbloqueado", available: "Disponible", locked: "Bloqueado" }[n.state];
+  const label = { unlocked: "Desbloqueado", available: "En camino", locked: "Bloqueado" }[n.state];
   return (
-    <DialogContent>
-      <DialogHeader>
-        <div className="flex items-center gap-3 pr-8">
-          <StateMark state={n.state} />
-          <DialogTitle className="leading-snug">{n.title_es}</DialogTitle>
-        </div>
-        <DialogDescription>{n.description_es}</DialogDescription>
-      </DialogHeader>
-
-      <div className="space-y-3">
-        <p>
-          <span className="text-muted-foreground">Estado: </span>
-          {label}
-        </p>
-        {n.kind === "staff" && <p className="text-muted-foreground">Lo otorga la organización.</p>}
-        <p>
-          <span className="text-muted-foreground">Cómo se desbloquea: </span>
-          {n.how_es}
-        </p>
-        {n.state === "locked" && missing.length > 0 && (
-          <p>
-            <span className="text-muted-foreground">Antes necesitás: </span>
-            {missing.join(", ")}
+    <aside
+      ref={ref}
+      tabIndex={-1}
+      aria-label={`Detalle: ${n.title_es}`}
+      onPointerDown={(e) => e.stopPropagation()}
+      className={cn(
+        "animate-unlock absolute z-10 overflow-y-auto border bg-surface p-4 shadow-lg outline-none",
+        "inset-x-0 bottom-0 max-h-[60%] rounded-t-2xl border-b-0",
+        "sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-2rem)] sm:w-96 sm:rounded-2xl sm:border-b",
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <StateMark state={n.state} />
+        <div className="min-w-0 flex-1">
+          <h3 className="leading-snug">{n.title_es}</h3>
+          <p className="text-sm text-muted-foreground">
+            {branch?.title_es} · {label}
           </p>
-        )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar detalle"
+          className="-m-1 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+
+      <div className="mt-3 space-y-3">
+        <p>{n.description_es}</p>
+        <div>
+          <p className="text-sm text-muted-foreground">Cómo se desbloquea</p>
+          <p>{n.how_es}</p>
+          {n.kind === "staff" && <p className="text-muted-foreground">Lo otorga la organización.</p>}
+        </div>
         {n.state === "available" && n.progress && pct != null && (
           <div>
             <div
-              className="h-1 overflow-hidden rounded-full bg-muted"
+              className="h-1.5 overflow-hidden rounded-full bg-muted"
               role="progressbar"
               aria-valuemin={0}
               aria-valuemax={n.progress.target}
@@ -384,23 +453,43 @@ function NodeDetail({ node: n, byId }: { node: AchievementNode; byId: Map<string
               <div className="animate-fill h-full rounded-full bg-foreground" style={{ width: `${pct}%` }} />
             </div>
             <p className="num mt-1 text-muted-foreground">
-              {Math.min(n.progress.current, n.progress.target)}/{n.progress.target}
+              Llevan {Math.min(n.progress.current, n.progress.target)} de {n.progress.target}
             </p>
           </div>
         )}
+        {n.state === "locked" && missing.length > 0 && (
+          <div>
+            <p className="text-sm text-muted-foreground">Antes necesitás</p>
+            <p>{missing.join(", ")}</p>
+          </div>
+        )}
+        {n.state !== "locked" && needs.length > 0 && (
+          <div>
+            <p className="text-sm text-muted-foreground">Viene de</p>
+            <p>{needs.join(", ")}</p>
+          </div>
+        )}
+        {unlocks.length > 0 && (
+          <div>
+            <p className="text-sm text-muted-foreground">Te abre</p>
+            <p>{unlocks.join(", ")}</p>
+          </div>
+        )}
         {n.state === "unlocked" && (
-          <>
-            {n.unlocked_at && (
+          <div>
+            {n.unlocked_at ? (
               <p className="num">
                 <span className="font-sans text-muted-foreground">Desbloqueado: </span>
                 {dateTime(n.unlocked_at)}
               </p>
+            ) : (
+              <p className="text-muted-foreground">Desbloqueado</p>
             )}
-            {n.note && <p className="text-foreground/85">“{n.note}”</p>}
-          </>
+            {n.note && <p className="mt-1 text-foreground/85">“{n.note}”</p>}
+          </div>
         )}
       </div>
-    </DialogContent>
+    </aside>
   );
 }
 

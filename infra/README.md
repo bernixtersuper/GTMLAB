@@ -23,7 +23,7 @@ browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin─�
 | **Infrastructure total** | | **~75 (≈ 2.45/day)** |
 | Bedrock (Haiku 5.5 global profile, in-app cap USD 20) | 0.10 / 0.50 per MTok | ~0.01 per coach turn |
 
-From 1 Dec to the 20 Dec teardown that's about **USD 47** of infrastructure, against the USD 100 cap (ADR-0007); us-east-1 would have been ~USD 30. To save while idle: `desired_count=0` (-0.47/day) and `aws rds stop-db-instance --db-instance-identifier gtmlab` (-0.82/day, auto-restarts after 7 days).
+From 1 Dec to the 20 Dec teardown that's about **USD 47** of infrastructure, (the USD 100 cap of ADR-0007 was lifted by ADR-0010); us-east-1 would have been ~USD 30. To save while idle: `desired_count=0` (-0.47/day) and `aws rds stop-db-instance --db-instance-identifier gtmlab` (-0.82/day, auto-restarts after 7 days).
 
 ## First deploy
 
@@ -36,7 +36,14 @@ make cloud-seed                                      # prints the demo login cod
 infra/scripts/activate-cost-tag.sh                   # after ~24 h, so the USD 100 budget can filter by tag
 ```
 
-After that, `make deploy` builds, pushes and rolls a new image. Migrations run on boot (`auto_migrate`, under an advisory lock).
+After that, every push to `main` that passes the `agent` workflow deploys itself (`.github/workflows/deploy.yml`, ADR-0010). `make deploy` still builds, pushes and rolls an image from a laptop. Migrations run on boot (`auto_migrate`, under an advisory lock).
+
+## Web and CD (ADR-0010)
+
+- **Web:** Vercel, not AWS. Root directory `web`, `NEXT_PUBLIC_API_URL` = `terraform output -raw api_url` for Production and Preview. Its domain goes in `extra_cors_origins`; preview URLs are matched by `cors_origin_regex`. Previews call the production API.
+- **CD:** GitHub OIDC provider and role `gtmlab-github-deploy` (`github.tf`), trusted only from `main` of `bernixtersuper/GTMLAB`. Permissions: push to ECR `gtmlab-agent`, register a task definition, update the `gtmlab-agent` service. After `terraform apply`, copy `terraform output deploy_role_arn` to the GitHub Actions variable `AWS_DEPLOY_ROLE_ARN`, and `api_url` to `AGENT_API_URL`.
+- **Who owns what:** Terraform owns the task definition shape; CD owns the revision the service runs (`ignore_changes = [task_definition]`). After a Terraform change to the task definition, run `make deploy` or wait for the next CD run.
+- **Rollback:** Actions → deploy → Run workflow with `image_tag` set to an earlier tag, or `make rollback TAG=...`.
 
 ## Operations
 
@@ -49,4 +56,4 @@ After that, `make deploy` builds, pushes and rolls a new image. Migrations run o
 
 - CloudFront → ALB is plain HTTP inside the VPC origin (no domain, so no ALB certificate). Viewer traffic is HTTPS.
 - DB password and JWT secret live in Terraform state (S3, encrypted, private, versioned).
-- The web app is off until `web_repository` is set (`amplify.tf`). Spec 003 deploy: [`RUNBOOK-003.md`](RUNBOOK-003.md).
+- Deploy checklist for the owner (Vercel, apply, Bedrock form): [`RUNBOOK-003.md`](RUNBOOK-003.md).

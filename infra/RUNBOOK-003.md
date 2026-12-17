@@ -10,7 +10,7 @@ Nothing here has been run. The first AWS write is step 3, after the cost quote b
 | --- | --- | --- |
 | Second Fargate task on event night | 0.25 vCPU / 1 GB ARM64 (0.0200/h) + public IPv4 (0.005/h), up to 48 h | 1.2 |
 | RDS manual snapshot before deploy | 20 GB at ~0.12/GB-month, kept to the 20 Dec teardown (upper bound; billed on used size) | 0.4 |
-| Amplify Hosting, web (sa-east-1) | ~15 builds × 4 min at 0.01/min, SSR compute 0.0000556/GB-s, 0.15/GB out for ~3 GB, ~0.3 GB stored | 1.5 |
+| Web hosting | Moved to Vercel (ADR-0010); no AWS cost | 0 |
 | `make eval SUITE=classifier BUDGET_USD=0.05` | 38 Haiku calls × (1,650 in × 0.10 + 300 out × 0.50) / 1M tokens. Hard stop at 0.05 | 0.012 |
 | `make eval SUITE=voseo BUDGET_USD=0.10` | 6 cases, tool loop, ~3 Haiku calls each at ~4k in / 0.4k out ≈ 0.01. PR #44 allows up to 0.05. Hard stop at 0.10 | 0.01–0.05 |
 | **Evals total** | PR #44 quotes ~0.06 | **≤ 0.06** (hard stops add to 0.15) |
@@ -40,9 +40,9 @@ Two things to know before approving:
 | 10k-persona market | `ensure_market` at boot generates it from `config/market.yaml` (seed 20261218) and inserts it once under an advisory lock. Immutable afterwards. | None. ~0.1 s and ~70 MB peak, fits the 1 GB task. |
 | Config yaml | `agent/Dockerfile` copies all of `config/` to `/config` (commit 4db0433). Default paths `../config/*.yaml` resolve there from `/app`. | None. A cloud-like container with no volume booted and loaded the market. |
 | Env vars | No new variable. `GTMLAB_CHECKPOINTS_PATH` is the only path set in the task definition. | None. |
-| Secrets | No new secret. Amplify needs a GitHub token to clone the repo (below). | Optional token. |
+| Secrets | No new secret. | None. |
 | Bedrock permissions | `classifier` and `market_chat` use Haiku 5.5 and `jury_qa` Haiku. `assessor` and `brief` use Sonnet 5.5. The task role already grants exactly those two global profiles. | None. |
-| Web | Not deployed anywhere (`aws amplify list-apps` is empty). New `infra/amplify.tf` creates the Amplify app only when `web_repository` is set. It bakes `NEXT_PUBLIC_API_URL` and adds the site to the API's CORS origins. | See step 6. |
+| Web | Vercel (ADR-0010). `NEXT_PUBLIC_API_URL` is set there; the Vercel domain goes in `extra_cors_origins`. | See step 6. |
 | Dry-run team | `make cloud-seed` now also creates `team-ensayo` ("Equipo Ensayo"). | See step 4. |
 
 Known limits: deck uploads go to the container disk (`/var/uploads`), so they are lost on a task replace and are not shared by two tasks. The Equipo Ensayo launch can't be deleted (append-only), so the staff panels list an 11th team.
@@ -76,15 +76,27 @@ make cloud-verify
 
 Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran through the engine: 003-launch-2 reach … clicks … buyers …`. That is the acceptance criterion "dry-run URL launches with the engine". It logs in as the organizer and as Equipo Ensayo with codes from the `gtmlab/demo-codes` secret. Re-running it after the launch exists only repeats the market check.
 
-### 6. Web (Amplify), optional until the front end is hosted
+### 6. Web (Vercel) and CD (ADR-0010)
 
-```sh
-export TF_VAR_web_access_token=<GitHub PAT with repo read>
-make deploy ARGS='-var web_repository=https://github.com/bernixtersuper/GTMLAB -var web_branch=<branch to serve>'
-terraform -chdir=infra output web_url
-```
+Amplify is gone (`amplify.tf` removed; nothing was ever created from it). Owner checklist, in order. Nothing has been run.
 
-Add the same two `-var` values to `infra/terraform.tfvars` (the token stays in the environment) so later applies keep the app. Amplify builds from `web/` with `NEXT_PUBLIC_API_URL` set to the CloudFront API URL; the deploy also adds the Amplify URL to `GTMLAB_CORS_ORIGINS`. Open `web_url`, log in with a team code, and open Lab → launch. Next 16 SSR on Amplify is untested here. If the build fails, Vercel works with the same single variable (`NEXT_PUBLIC_API_URL` = `terraform -chdir=infra output -raw api_url`) plus `-var 'extra_cors_origins=["https://<vercel domain>"]'`.
+1. **Bedrock use case form, sa-east-1.** Console → Amazon Bedrock → Model access (region sa-east-1) → submit Anthropic's use case form, then make sure Haiku 5.5 and Sonnet 5.5 are available. Check: `aws bedrock get-use-case-for-model-access --region sa-east-1` (no "not filled out" error). Tracks #66.
+2. **Vercel project** (already connected to the repo): Root Directory `web`, production branch `main`, framework Next.js. Note the production domain, for example `https://gtmlab.vercel.app`, and the team slug in preview URLs (`https://<project>-<hash>-<team>.vercel.app`).
+3. **`infra/terraform.tfvars`** (gitignored), then plan and read it:
+   ```hcl
+   budget_email       = "<the existing alert address>"
+   extra_cors_origins = ["https://gtmlab.vercel.app", "http://localhost:3000"]   # the real production domain
+   cors_origin_regex  = "https://gtmlab-[a-z0-9-]+-<team-slug>\\.vercel\\.app"      # previews; empty blocks them
+   # create_github_oidc_provider = false   # only if the account already has token.actions.githubusercontent.com
+   ```
+   `make infra-plan ARGS='-var image_tag=<tag now running>'`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (new env var only if `cors_origin_regex` is set; CORS list changes); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
+4. **`terraform apply`** (owner, after reviewing the plan): `make deploy ARGS='-var ...'` as in step 3 so the new task definition runs.
+5. **GitHub → Settings → Secrets and variables → Actions → Variables:** `AWS_DEPLOY_ROLE_ARN` = `terraform -chdir=infra output -raw deploy_role_arn`, `AGENT_API_URL` = `terraform -chdir=infra output -raw api_url`. No secrets and no AWS keys are needed.
+6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production and Preview. Redeploy (the value is baked in at build time).
+7. **GitHub branch protection on `main`:** require the `agent` and `web` checks. The deploy role runs whatever is on `main`.
+8. **Smoke test:** open the Vercel production URL, log in with a team code, open Lab → launch. Open a PR preview and check the browser console for CORS errors. Then merge any change under `agent/` and watch Actions → deploy.
+
+Preview deployments call the production API and its database (ADR-0010).
 
 ### 7. Bedrock on (after the use case form is approved)
 
@@ -93,6 +105,7 @@ make db && make eval SUITE=classifier BUDGET_USD=0.05
 make eval SUITE=voseo BUDGET_USD=0.10               # paste both results in the PR (CONTRIBUTING §6)
 cd agent && uv run python scripts/bedrock_smoke.py  # < USD 0.01
 make deploy ARGS='-var llm_backend=bedrock'         # then repeat make cloud-verify; the classifier now calls Haiku
+aws logs tail /gtmlab/agent --since 10m             # after one coach turn: no AccessDeniedException = the task role works
 ```
 
 ### Event night
@@ -112,6 +125,7 @@ Use `make deploy ARGS=...`, not a bare `terraform apply -var`: the bare form res
 | LLM misbehaves or costs too much | Organizer panel kill switch, or `make deploy ARGS='-var llm_backend=fake'`. The platform routers and the engine keep working. |
 | Compute spend | `make deploy ARGS='-var desired_count=0'`; `aws rds stop-db-instance --region sa-east-1 --db-instance-identifier gtmlab` (restarts itself after 7 days). |
 | Bad data in the DB (bad market load, wrong migration) | Rows are append-only and the persona table is immutable, so there is no down-migration. Restore the `gtmlab-pre-003-*` snapshot to a new instance (`aws rds restore-db-instance-from-db-snapshot --db-instance-identifier gtmlab-restore ...`), point the `gtmlab/database-url` secret at it, and force a new deployment. Last resort. |
-| Amplify web broken | Remove the `web_*` variables and apply (destroys only the Amplify app), or point users at the API `/docs`. |
+| Web broken | Vercel → Deployments → previous production deployment → Promote to Production. |
+| CD deployed a bad agent image | Actions → deploy → Run workflow on `main` with `image_tag` = the previous tag (list: `aws ecr describe-images --repository-name gtmlab-agent --region sa-east-1`), or `make rollback TAG=...`. A revision that fails the ALB health check is reverted by the ECS circuit breaker. |
 
 Teardown on 20 Dec is unchanged (`infra/README.md`). Also delete the `gtmlab-pre-003-*` snapshot: `aws rds delete-db-snapshot --region sa-east-1 --db-snapshot-identifier <name>`.

@@ -184,8 +184,9 @@ async def message_feed(
     cursor: datetime = row["t"]
     sent = {r["id"] for r in await _since(pool, ctx, cursor)}  # already on screen via /messages
     idle = 0.0
+    stop: asyncio.Event = request.app.state.shutdown
     yield ServerSentEvent(comment="connected")
-    while True:
+    while not stop.is_set():
         rows = await _since(pool, ctx, cursor)
         fresh = [r for r in rows if r["id"] not in sent]
         for r in fresh:
@@ -197,7 +198,11 @@ async def message_feed(
         if idle >= heartbeat_s:
             idle = 0.0
             yield ServerSentEvent(comment="keep-alive")
-        await asyncio.sleep(poll_s)
+        try:
+            await asyncio.wait_for(stop.wait(), poll_s)
+        except TimeoutError:
+            continue
+        return  # server shutting down: end the response, the client reconnects
 
 
 @router.get("/messages/stream", response_class=EventSourceResponse)

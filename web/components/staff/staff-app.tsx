@@ -62,6 +62,10 @@ function useStaffTeams() {
 }
 
 /** `/staff` (FR-13). Organisers write; mentors read and send messages. */
+/** Tab targets: 44 px tall at least, roomy sides, and the section colour on the active one (#127). */
+const STAFF_TAB =
+  "min-h-11 px-4 text-sm font-medium hover:bg-section/10 data-active:bg-section/25 data-active:font-semibold data-active:text-foreground dark:data-active:bg-section/25 dark:data-active:text-foreground data-active:shadow-[inset_0_-2px_0_var(--section)]";
+
 export function StaffApp() {
   const router = useRouter();
   // Read after mount: sessionStorage doesn't exist on the server render (hydration mismatch otherwise)
@@ -120,15 +124,15 @@ export function StaffApp() {
         <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="max-w-full overflow-x-auto">
-            <TabsList className="h-10">
-              <TabsTrigger value="equipos" className="px-3">Equipos</TabsTrigger>
-              <TabsTrigger value="puntajes" className="px-3">Puntajes</TabsTrigger>
-              <TabsTrigger value="mercado" className="px-3">Mercado (consultor)</TabsTrigger>
-              <TabsTrigger value="diario" className="px-3">Diario</TabsTrigger>
-              <TabsTrigger value="alianzas" className="px-3">Alianzas</TabsTrigger>
-              <TabsTrigger value="logros" className="px-3">Logros</TabsTrigger>
-              <TabsTrigger value="mensajes" className="px-3">Mensajes</TabsTrigger>
-              {isOrganizer && <TabsTrigger value="agente" className="px-3">Agente</TabsTrigger>}
+            <TabsList className="gap-1 border border-section/25 bg-section/10 group-data-horizontal/tabs:h-[3.25rem]">
+              <TabsTrigger value="equipos" className={STAFF_TAB}>Equipos</TabsTrigger>
+              <TabsTrigger value="puntajes" className={STAFF_TAB}>Puntajes</TabsTrigger>
+              <TabsTrigger value="mercado" className={STAFF_TAB}>Mercado (consultor)</TabsTrigger>
+              <TabsTrigger value="diario" className={STAFF_TAB}>Diario</TabsTrigger>
+              <TabsTrigger value="alianzas" className={STAFF_TAB}>Alianzas</TabsTrigger>
+              <TabsTrigger value="logros" className={STAFF_TAB}>Logros</TabsTrigger>
+              <TabsTrigger value="mensajes" className={STAFF_TAB}>Mensajes</TabsTrigger>
+              {isOrganizer && <TabsTrigger value="agente" className={STAFF_TAB}>Agente</TabsTrigger>}
             </TabsList>
             </div>
             {session && !canWrite && (

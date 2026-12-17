@@ -14,6 +14,7 @@ import {
   type Rubric,
   type RubricCriterion,
 } from "@/lib/jury";
+import { isFilled, keyScore } from "@/lib/score-scale";
 import { cn } from "@/lib/utils";
 
 /** Notes save this long after the juror stops typing; scores save on click. */
@@ -102,30 +103,49 @@ function CriterionRow({
       </div>
       <p className="mt-1 text-sm text-muted-foreground">{criterion.question_es}</p>
 
-      <div role="radiogroup" aria-labelledby={labelId} className="mt-3 grid grid-cols-5 gap-1.5" onPointerLeave={() => setPreview(null)}>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="mt-3 grid grid-cols-5 gap-1.5"
+        onPointerLeave={() => setPreview(null)}
+        onKeyDown={(e) => {
+          const next = keyScore(e.key, preview ?? value?.score);
+          if (next == null) return;
+          e.preventDefault();
+          if (locked) return;
+          if (next !== value?.score) onScore(next);
+          setPreview(next);
+          e.currentTarget.querySelector<HTMLElement>(`[data-score="${next}"]`)?.focus();
+        }}
+      >
         {SCORES.map((n) => {
           const on = value?.score === n;
+          // Range fill: every step up to the shown one (hover preview, else the saved score)
+          const filled = isFilled(n, shown);
+          const stop = value?.score ?? 1; // only one step is in the tab order (roving tabindex)
           return (
             <button
               key={n}
               type="button"
               role="radio"
+              data-score={n}
+              data-filled={filled || undefined}
               aria-checked={on}
               aria-disabled={locked || undefined}
+              tabIndex={n === stop ? 0 : -1}
               aria-label={`${n}: ${criterion.anchors[String(n)] ?? ""}`}
               title={criterion.anchors[String(n)]}
-              onPointerEnter={(e) => e.pointerType === "mouse" && setPreview(n)}
+              onPointerEnter={(e) => e.pointerType === "mouse" && !locked && setPreview(n)}
               onFocus={() => setPreview(n)}
               onBlur={() => setPreview(null)}
               onClick={() => !locked && !on && onScore(n)}
               className={cn(
                 "num h-10 rounded-lg border text-base font-semibold transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                on
-                  ? "border-section bg-section/10 text-section"
-                  : "bg-background/40 text-muted-foreground",
-                !locked && !on && "hover:bg-muted hover:text-foreground",
+                filled ? "border-section/60 bg-section/20 text-section" : "bg-background/40 text-muted-foreground",
+                on && "border-section bg-section text-background",
                 locked && "cursor-default",
-                locked && !on && "opacity-60",
+                locked && !filled && "opacity-60",
+                !locked && !filled && "hover:bg-muted hover:text-foreground",
               )}
             >
               {n}
@@ -322,34 +342,11 @@ export function ScoreSheet({
       )}
 
       {canScore && (
-        <section className="rounded-xl border bg-surface px-3.5 py-3" aria-label="Tu total">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-muted-foreground">Tu puntaje, el que cuenta</p>
-            <p className="text-sm text-muted-foreground">
-              {count} de {rubric.criteria.length} criterios
-            </p>
-          </div>
-          <p className="mt-1 flex items-baseline gap-1.5">
-            <span className="num font-heading text-2xl font-semibold">{num(total)}</span>
-            <span className="num text-muted-foreground">/ {num(max)}</span>
-            {complete && (
-              <span className="ml-auto flex items-center gap-1 text-sm text-success">
-                <Check className="size-3.5" /> Completo
-              </span>
-            )}
-          </p>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-section transition-[width]"
-              style={{ width: `${(count / Math.max(1, rubric.criteria.length)) * 100}%` }}
-            />
-          </div>
-          <p className="mt-2 text-sm text-faint">
-            {complete
-              ? "Tu planilla cuenta para el tablero. Podés cambiar un puntaje hasta que cierre la puntuación."
-              : "Tu planilla cuenta para el tablero cuando completes todos los criterios. Se guarda sola."}
-          </p>
-        </section>
+        <p className="px-1 text-sm text-faint">
+          {complete
+            ? "Tu planilla cuenta para el tablero. Podés cambiar un puntaje hasta que cierre la puntuación."
+            : "Tu planilla cuenta para el tablero cuando completes todos los criterios. Se guarda sola."}
+        </p>
       )}
 
       {sheetError && <Failed message={sheetError} retry={onRetrySheet} />}
@@ -391,6 +388,36 @@ export function ScoreSheet({
       <p className="px-1 text-sm text-faint">
         El puntaje final lo ponés vos. La tracción del lab y la IA son evidencia y sugerencia. Los logros y los posteos del equipo son color, no puntaje: no entran en la rúbrica.
       </p>
+
+      {canScore && (
+        <section
+          className="sticky -bottom-5 z-10 -mx-5 -mb-5 border-t bg-surface px-5 py-3 shadow-[0_-8px_16px_-12px_rgba(0,0,0,0.6)]"
+          aria-label="Tu total"
+        >
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-medium text-muted-foreground">Total</span>
+            <span className="num font-heading text-2xl font-semibold text-section" aria-live="polite">
+              {num(total)}
+            </span>
+            <span className="num text-muted-foreground">/ {num(max)}</span>
+            <span className="ml-auto text-sm text-muted-foreground">
+              {complete ? (
+                <span className="flex items-center gap-1 text-success">
+                  <Check className="size-3.5" /> Completo
+                </span>
+              ) : (
+                `${count} de ${rubric.criteria.length} criterios`
+              )}
+            </span>
+          </div>
+          <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-section transition-[width]"
+              style={{ width: `${(count / Math.max(1, rubric.criteria.length)) * 100}%` }}
+            />
+          </div>
+        </section>
+      )}
     </div>
   );
 }

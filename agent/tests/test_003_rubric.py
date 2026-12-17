@@ -1,5 +1,6 @@
 """Jury rubric, scores and aggregation (spec 003 FR-02, FR-04, FR-05, OQ-01, OQ-05, design §5)."""
 
+import json
 import re
 import uuid
 from collections.abc import Iterator
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from gtmlab_agent.app import create_app
 from gtmlab_agent.llm.fake import FakeLLM
-from gtmlab_agent.rubric import aggregate, load_rubric
+from gtmlab_agent.rubric import Criterion, Rubric, aggregate, load_rubric
 from gtmlab_agent.settings import Settings
 from tests.conftest import ADMIN_DSN
 
@@ -270,3 +271,16 @@ def test_003_fr02_role_guards(c):
         assert c.post("/organizer/scores/reopen", headers=h).status_code == 403
     org = auth(c, "ORG001")
     assert c.put("/jury/teams/team-a/scores/icp", headers=org, json=body).status_code == 403
+
+
+def test_003_fr04_server_total_matches_shared_cases():
+    """The juror sheet shows the same total the server stores (web/lib/score-scale.test.mjs reads
+    the same file)."""
+    cases = json.loads((ROOT / "config" / "rubric-total-cases.json").read_text())["cases"]
+    for case in cases:
+        rubric = Rubric(
+            criteria=[Criterion(k, k, "", {}, [], weight=w) for k, w in case["weights"].items()]
+        )
+        rows = [("j1", "t1", k, s) for k, s in case["scores"].items()]
+        out = aggregate(rubric, [("t1", "Equipo")], rows)
+        assert out["teams"][0]["total"] == case["total"], case["name"]

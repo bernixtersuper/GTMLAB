@@ -279,7 +279,7 @@ export function ContextPanel({
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-5">
         <TabsList className="h-9 flex-1">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
           <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
@@ -290,7 +290,7 @@ export function ContextPanel({
           <X />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <p className="mb-4 truncate font-heading font-semibold">{team.name}</p>
         <TabsContent value="resumen">
           <BriefTab teamId={team.id} onCite={onCite} />

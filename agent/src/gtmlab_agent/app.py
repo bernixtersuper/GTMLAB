@@ -30,6 +30,7 @@ from gtmlab_agent.routers import (
     decisions,
     event,
     interviews,
+    journey,
     jury,
     jury_llm,
     launches,
@@ -135,6 +136,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(interviews.router)
     app.include_router(strategy.router)
     app.include_router(alliances.router)
+    app.include_router(journey.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(jury_llm.router)
         app.include_router(market_chat.router)

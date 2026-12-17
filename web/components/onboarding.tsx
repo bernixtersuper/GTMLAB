@@ -52,8 +52,16 @@ export function Onboarding({ open, onClose }: { open: boolean; onClose: () => vo
           aria-hidden
         />
         {/* Fixed frame (owner feedback #4): only this area changes; it scrolls if a screen ever overflows. */}
-        <div className="relative h-80 overflow-y-auto sm:h-72">
-          <div key={i} className={cn("grid gap-3", dir === "next" ? "slide-next" : "slide-prev")}>
+        {/*
+          The viewport clips; the screen inside scrolls and slides. Before (feedback #7) the slide's
+          translateX ran inside an overflow-y-auto box, which also scrolls on x, so a horizontal
+          scrollbar flashed for each transition. A transformed scroller never grows its own scroll area.
+        */}
+        <div data-onboarding-viewport className="relative h-80 overflow-hidden sm:h-72">
+          <div
+            key={i}
+            className={cn("absolute inset-0 grid content-start gap-3 overflow-y-auto overscroll-contain", dir === "next" ? "slide-next" : "slide-prev")}
+          >
             <p className="flex items-baseline gap-2" aria-live="polite">
               <span className="num font-heading text-5xl leading-none font-semibold" style={{ color: "var(--vc)" }} aria-hidden>
                 {stepNumeral(i + 1)}

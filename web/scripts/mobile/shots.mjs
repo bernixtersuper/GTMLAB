@@ -14,6 +14,7 @@ const filter = process.argv[4];
 
 // STATES=1 shoots only the interactive states (sheets, dropdowns, toasts); the toast posts a real staff message
 const onlyStates = Boolean(process.env.STATES);
+const NOW = "2026-12-18T20:00:00-03:00";
 const HEIGHT = { 1440: 900, 1024: 768 };
 
 /** [name, role code, path, optional action run after load] */
@@ -105,7 +106,14 @@ export async function openScreen(browser, [name, code, path, opt], width, height
     },
     { s, seen: !opt?.onboarding },
   );
-  await page.clock.setFixedTime(new Date("2026-12-18T20:00:00-03:00"));
+  // The countdown is the schedule's server time minus the browser clock: pin both so shots repeat exactly
+  await page.clock.setFixedTime(new Date(NOW));
+  await ctx.route("**/schedule", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({ response: res, json: { ...body, now: NOW } });
+  });
   await page.goto(`${WEB}${path}`, { waitUntil: "load" });
   await page.waitForTimeout(2500);
   return { ctx, page };
@@ -137,14 +145,17 @@ async function main() {
         if (!onlyStates) await page.screenshot({ path: `${base}.png`, fullPage: true });
         for (const [suffix, on, act] of onlyStates ? STATES : []) {
           if (on !== sc[0]) continue;
+          // each state starts from a fresh page, so sheets and toasts don't pile up
+          const o = await openScreen(browser, sc, width, height);
           try {
-            await act(page);
-            await page.waitForTimeout(700);
-            await settle(page);
-            await page.screenshot({ path: `${base}-${suffix}.png`, fullPage: false });
+            await act(o.page);
+            await o.page.waitForTimeout(700);
+            await settle(o.page);
+            await o.page.screenshot({ path: `${base}-${suffix}.png`, fullPage: false });
           } catch {
             console.error(`skip ${width} ${sc[0]}-${suffix}`);
           }
+          await o.ctx.close();
         }
         if (sc[0] === "staff" && !onlyStates) {
           for (const t of STAFF_TABS) {

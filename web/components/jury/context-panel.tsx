@@ -278,7 +278,7 @@ export function ContextPanel({
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
       <div className="flex h-14 shrink-0 items-center gap-2 border-b px-5 max-sm:px-3">
-        <TabsList className="h-9 flex-1 max-sm:min-w-0 max-sm:justify-start max-sm:overflow-x-auto max-sm:scroll-hint">
+        <TabsList className="h-9 flex-1 max-sm:min-w-0 max-sm:justify-start max-sm:overflow-x-auto">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
           <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
           <TabsTrigger value="logros">Logros</TabsTrigger>

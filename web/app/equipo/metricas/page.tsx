@@ -237,7 +237,7 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
         </div>
         <div className="grid gap-4 sm:max-w-xs">
           <Field label="Precio (USD)" htmlFor="w-price">
-            <Input id="w-price" type="number" min={0} step="0.5" className="num" value={price} onChange={(e) => setPrice(e.target.value)} />
+            <Input id="w-price" type="number" inputMode="decimal" min={0} step="0.5" className="num" value={price} onChange={(e) => setPrice(e.target.value)} />
           </Field>
         </div>
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">

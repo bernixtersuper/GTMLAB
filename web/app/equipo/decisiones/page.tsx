@@ -234,7 +234,7 @@ function HypothesisRow({ h, launches, onChanged }: { h: Hypothesis; launches: La
           title={h.riskiest ? "Apuesta principal" : "Marcar como apuesta principal"}
           className={cn(
             "mt-1 shrink-0 rounded p-0.5 transition-opacity",
-            h.riskiest ? "text-foreground" : "text-faint opacity-0 group-hover:opacity-100 focus:opacity-100",
+            h.riskiest ? "text-foreground" : "text-faint opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100",
           )}
         >
           <Star className="size-4" fill={h.riskiest ? "currentColor" : "none"} />

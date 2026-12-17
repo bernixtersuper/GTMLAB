@@ -70,6 +70,12 @@ def compute(s: Snapshot, unlocked: set[str]) -> list[dict[str, Any]]:
     """Per step: `status` (done, current, locked), `override` (open only because staff said so),
     `blocked_by` (the step that has to be done first, for locked ones)."""
     sig = signals(s)
+    # Data further down the path means the earlier steps were passed (a team can launch without
+    # running a survey): a step is done when its own signal or any later gating step's holds.
+    ids = [d.id for d in STEPS]
+    for i, step_id in enumerate(ids):
+        if not sig[step_id] and any(sig[x] for x in ids[i + 1 :] if x != "rules"):
+            sig[step_id] = True
     out: list[dict[str, Any]] = []
     blocker: StepDef | None = None  # first incomplete gating step so far
     for step in STEPS:

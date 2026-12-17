@@ -71,10 +71,12 @@ def test_fr02_cases_step_is_not_a_dead_end_when_none_fired():
     assert statuses(shown)["cases"] == "current" and statuses(shown)["cash"] == "locked"
 
 
-def test_fr02_later_data_does_not_skip_a_locked_step():
-    s = Snapshot(retros=1, decks=1)
+def test_fr02_later_data_implies_earlier_steps_done():
+    # DEMO01 launched without running a survey: Validar must not hold it back
+    s = Snapshot(form=LAB, form_versions=1, launches=1, cases_shown=1, cases_resolved=1, retros=1)
     st = statuses(s)
-    assert st["lab"] == "current" and st["cash"] == "locked" and st["pitch"] == "locked"
+    assert st["validate"] == "done" and st["cash"] == "done" and st["pitch"] == "current"
+    assert statuses(Snapshot(decks=1))["lab"] == "done"
 
 
 def test_fr02_locked_step_names_what_blocks_it():

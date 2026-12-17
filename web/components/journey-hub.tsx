@@ -352,8 +352,11 @@ export function UnlockAnnouncer({ ids }: { ids: StepId[] }) {
   return (
     <div aria-live="polite" role="status" className="min-h-0">
       {text && (
-        <p className="unlock-banner flex items-center gap-2 rounded-xl border bg-surface px-4 py-3 font-medium">
-          <LockOpen className="size-4 shrink-0 text-brand" aria-hidden />
+        <p
+          className="unlock-banner flex items-center gap-2 rounded-xl border bg-surface px-4 py-3 font-medium"
+          style={{ borderColor: `color-mix(in srgb, ${STEP_LOOK[ids[0]].accent} 45%, var(--border))` }}
+        >
+          <LockOpen className="size-4 shrink-0" style={{ color: STEP_LOOK[ids[0]].accent }} aria-hidden />
           {text}
         </p>
       )}

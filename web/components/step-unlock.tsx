@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { journeyState, newlyUnlocked, STEP_BY_ID, type JourneyState, type StepId } from "@/lib/journey";
+import { sectionColor } from "@/lib/section";
 import { useTeam } from "@/lib/team";
 
 /** Fired on `window` when steps unlock while the hub is open; the hub plays the animation (005 FR-07). */
@@ -43,7 +44,7 @@ export function useStepUnlocks() {
     }
     for (const id of fresh)
       toast(`Se desbloqueó ${STEP_BY_ID[id].title} →`, {
-        icon: <LockOpen className="size-4 text-brand" />,
+        icon: <LockOpen className="size-4" style={{ color: sectionColor(id) }} />,
         action: { label: "Ver", onClick: () => router.push("/equipo") },
       });
   }, [teamId, journey, path, router]);

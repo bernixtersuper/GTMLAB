@@ -77,7 +77,7 @@ async def test_fr07_assessment_stored_separately_and_labelled_advisory(env):
     out = await assess_submission(pool, g, sub["id"])
     assert out is not None and out["coverage"]["beachhead"]["status"] == "partial"
     [row] = await rows(pool, "assessment", sub["id"])
-    assert row["model"] == pricing.SONNET and row["prompt_version"].startswith("assessor-")
+    assert row["model"] == pricing.SMART and row["prompt_version"].startswith("assessor-")
     assert fake.calls[0]["output_format"]["type"] == "json_schema"
     enum = fake.calls[0]["output_format"]["schema"]["properties"]["coverage"]["properties"]["icp"][
         "properties"

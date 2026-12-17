@@ -98,9 +98,10 @@ def test_003_fr13_schema_enums_are_closed_to_config_vertical_and_channels(pcfg, 
     assert set(item["channel"]["enum"]) == {c.id for c in mcfg.channels} | {""}
 
 
-def test_003_fr13_option_role_is_haiku_low_effort():
-    assert ROLES["survey_options"].model == pricing.HAIKU
-    assert ROLES["survey_options"].effort == "low"
+def test_003_fr13_option_role_is_fast_medium_effort_at_temperature_zero():
+    assert ROLES["survey_options"].model == pricing.FAST
+    assert ROLES["survey_options"].effort == "medium"
+    assert ROLES["survey_options"].temperature == 0.0 and not ROLES["survey_options"].thinking
 
 
 def test_003_fr13_parse_rejects_anything_outside_the_closed_lists(pcfg, mcfg):
@@ -174,7 +175,7 @@ async def test_003_fr13_llm_classifies_once_and_caches_by_input_hash(
         "hypothetical_intent",
         "channel_preference",
     ]
-    assert fake.calls[0]["model"] == pricing.HAIKU
+    assert fake.calls[0]["model"] == pricing.FAST
     logged = rows(
         settings,
         "select role, input_tokens, output_tokens from llm_call"
@@ -182,7 +183,7 @@ async def test_003_fr13_llm_classifies_once_and_caches_by_input_hash(
     )
     assert logged == [("survey_options", 700, 60)]
     stored = rows(settings, "select method, model from option_classification")
-    assert ("llm", pricing.HAIKU) in stored
+    assert ("llm", pricing.FAST) in stored
 
 
 async def test_003_fr13_options_go_in_as_untrusted_data(cpool, pcfg, mcfg, ccfg):

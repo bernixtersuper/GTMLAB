@@ -603,3 +603,71 @@ a:hover .route-title,
 a:focus-visible .route-title {
   text-decoration-color: var(--vc, currentColor);
 }
+
+/* Idle hero fades in after the form has faded out; only mounted while idle, so it can never flash on load. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-in {
+  animation: hero-in 1.2s ease-out 0.6s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-in {
+    animation: none;
+  }
+}
+
+/* Landing cursor (components/hud-cursor.tsx): the native one is hidden page-wide while the HUD is mounted; form controls keep theirs. */
+html.hud-cursor-on,
+html.hud-cursor-on * {
+  cursor: none;
+}
+html.hud-cursor-on input,
+html.hud-cursor-on textarea {
+  cursor: text;
+}
+html.hud-cursor-on button:not(:disabled),
+html.hud-cursor-on a {
+  cursor: pointer;
+}
+.hud-cursor .hud-f {
+  display: none;
+}
+.hud-cursor[data-frame="0"] .hud-f0,
+.hud-cursor[data-frame="1"] .hud-f1,
+.hud-cursor[data-frame="2"] .hud-f2,
+.hud-cursor[data-frame="3"] .hud-f3 {
+  display: inline;
+}
+@keyframes hud-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hud-spin {
+  transform-origin: 16px 16px;
+  animation: hud-spin 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-spin {
+    animation: none;
+  }
+}
+@keyframes hud-ghost {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.hud-ghost {
+  animation: hud-ghost 450ms ease-out forwards;
+}

@@ -1,10 +1,13 @@
 """Organizer-managed accounts and hardened login (#157, part of #102 and #43)."""
 
+import asyncio
+import contextlib
 import re
 import time
 import uuid
 from collections.abc import Iterator
 
+import httpx
 import jwt
 import psycopg
 import pytest
@@ -269,7 +272,7 @@ def test_dev_codes_refused_in_production(settings):
         assert login(c2, "JUR001").status_code == 401
 
 
-def test_organizer_code_is_long_hashed_and_strictly_limited(settings):
+def test_organizer_code_is_long_hashed_and_wrong_guesses_are_limited(settings):
     code = codes.generate_organizer_code()
     assert re.fullmatch(f"([{codes.ALPHABET}]{{4}}-){{4}}[{codes.ALPHABET}]{{4}}", code)
     s = settings.model_copy(update={"organizer_fail_per_window": 2})
@@ -287,42 +290,24 @@ def test_organizer_code_is_long_hashed_and_strictly_limited(settings):
         wrong = codes.generate_organizer_code()
         assert login(c2, wrong).status_code == 401
         assert login(c2, wrong).status_code == 401
-        assert login(c2, wrong).status_code == 429
-        assert login(c2, code).status_code == 429  # locked out, even with the right code
-        # organizer-shaped failures are audited as such and raise the alert
+        r = login(c2, wrong)
+        assert r.status_code == 429 and int(r.headers["retry-after"]) > 0
+        # the right code is never locked out, not even from the IP that is being limited
+        assert login(c2, code).status_code == 200
     assert rows(settings, "select 1 from audit_event where kind = 'login_failed_organizer'")
 
 
-def test_limiter_backoff_grows_and_expires():
-    lim = LoginLimiter(2, 100)
-    lim.failed("ip", 0)
-    assert lim.retry_after("ip", 1) == 0
-    lim.failed("ip", 1)
-    assert lim.retry_after("ip", 2) > 0
-    assert lim.retry_after("ip", 200) == 0
-    assert lim.retry_after("other", 2) == 0
-
-
-def test_admin_cli_sets_the_organizer_code_hashed_and_revokes_sessions(settings, monkeypatch):
-    import asyncio
-
-    from gtmlab_agent import admin_cli
-
-    with TestClient(create_app(settings, backend=FakeLLM([]))) as c2:
-        old = auth(c2, "ORG001")
-        code = codes.generate_organizer_code()
-        monkeypatch.setenv("GTMLAB_DATABASE_URL", settings.database_url)
-        monkeypatch.setenv("GTMLAB_JWT_SECRET", PEPPER)
-        monkeypatch.setenv("ORGANIZER_CODE", code)
-        assert asyncio.run(admin_cli._run("organizer-code")) == "organizer code set"
-        assert c2.get("/me", headers=old).status_code == 401  # the old session is closed
-        assert login(c2, code).json()["role"] == "organizer"
-        assert login(c2, "ORG001").status_code == 401  # the old short code is gone
-        monkeypatch.setenv("ORGANIZER_CODE", "SHORT-1234")
-        with pytest.raises(SystemExit):
-            asyncio.run(admin_cli._run("organizer-code"))
-    row = rows(settings, "select code, code_hash from staff where id = 'org-1'")[0]
-    assert row["code"] is None and code.replace("-", "") not in row["code_hash"]
+def test_limiter_blocks_per_ip_and_backoff_grows_while_blocked():
+    lim = LoginLimiter(2)
+    assert lim.record("ip", 0) == 0 and lim.record("ip", 1) == 0
+    first = lim.record("ip", 2)  # third attempt in the window
+    assert first > 0
+    later = lim.record("ip", 3)  # an attempt while blocked pushes the unblock time out
+    assert later >= first
+    assert lim.record("other", 3) == 0  # other IPs are untouched
+    assert lim.record("ip", 400) == 0  # window and block expired
+    lim.forgive("ip")
+    assert lim.record("ip", 401) == 0
 
 
 def test_event_reset_wipes_accounts_and_the_reseed_logs_in(settings):
@@ -353,3 +338,202 @@ def test_event_reset_wipes_accounts_and_the_reseed_logs_in(settings):
     finally:
         with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
             conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+# ---- review fixes (client ip, global flood, races, streams, hints, go-live) ----
+
+
+@contextlib.asynccontextmanager
+async def aclient(s, peer="10.0.0.1"):
+    """In-process async client; `peer` is the socket address the app sees."""
+    app = create_app(s, backend=FakeLLM([]))
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app, client=(peer, 5000))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            yield ac, app
+
+
+def prod(settings, **extra):
+    return settings.model_copy(update={"env": "production", **extra})
+
+
+def test_ip_is_the_viewer_cloudfront_wrote_not_the_edge_or_the_spoof(settings):
+    s = prod(settings, login_fail_per_min_ip=2)
+    cf = "130.176.1.1"  # the ALB's peer: always a CloudFront address
+
+    def attempt(c2, viewer, spoof="1.1.1.1"):
+        h = {"x-forwarded-for": f"{spoof}, {viewer}, {cf}"}
+        return c2.post("/auth/login", json={"code": "WRONG123"}, headers=h).status_code
+
+    with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
+        assert [attempt(c2, "200.0.0.7") for _ in range(2)] == [401, 401]
+        assert attempt(c2, "200.0.0.7") == 429  # same viewer is counted
+        assert attempt(c2, "200.0.0.7", spoof="9.9.9.9") == 429  # a spoofed prefix does not help
+        assert attempt(c2, "200.0.0.8") == 401  # another viewer behind the same edge is not blocked
+    ev = rows(settings, "select input from audit_event where kind = 'login_failed' order by id")
+    assert {"200.0.0.7", "200.0.0.8"} <= {e["input"]["ip"] for e in ev}
+    assert cf not in {e["input"]["ip"] for e in ev}
+
+
+def test_forwarded_for_is_ignored_outside_production(settings):
+    s = settings.model_copy(update={"login_fail_per_min_ip": 2})  # env local
+    with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
+        codes_ = []
+        for i in range(3):  # a client cannot dodge the limit by rotating its own header
+            h = {"x-forwarded-for": f"8.8.8.{i}, 9.9.9.9"}
+            codes_.append(c2.post("/auth/login", json={"code": "WRONG123"}, headers=h).status_code)
+        assert codes_ == [401, 401, 429]
+
+
+async def test_a_flood_from_other_ips_never_blocks_a_correct_code(settings):
+    s = settings.model_copy(update={"login_fail_per_min_global": 5})
+    code = codes.generate_organizer_code()
+    with psycopg.connect(s.database_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into staff (id, role, code_hash, code_hint, name) values"
+            " ('o-flood','organizer',%s,%s,'Admin') on conflict do nothing",
+            (codes.hash_code(PEPPER, code), codes.hint(code)),
+        )
+    async with aclient(s, "10.1.0.1") as (ac, app):
+        for i in range(30):  # regular and organizer-shaped failures from 30 other IPs
+            wrong = codes.generate_organizer_code() if i % 2 else "WRONG123"
+            app_peer = httpx.ASGITransport(app=app, client=(f"10.9.0.{i}", 1))
+            async with httpx.AsyncClient(transport=app_peer, base_url="http://test") as other:
+                assert (await other.post("/auth/login", json={"code": wrong})).status_code == 401
+        r = await ac.post("/auth/login", json={"code": "TEAM02"})  # a fresh IP, a correct code
+        assert r.status_code in (200, 401) and r.status_code != 429
+        r = await ac.post("/auth/login", json={"code": code})
+        assert r.status_code == 200 and r.json()["role"] == "organizer"
+        org = {"Authorization": "Bearer " + r.json()["token"]}
+        sec = (await ac.get("/organizer/security", headers=org)).json()
+        assert sec["flood_alert"] is True and sec["failed_logins_1m"] >= 30
+
+
+async def test_concurrent_failures_cannot_slip_past_the_limit(settings):
+    s = settings.model_copy(update={"login_fail_per_min_ip": 5})
+    async with aclient(s, "10.2.0.1") as (ac, _):
+        rs = await asyncio.gather(
+            *(ac.post("/auth/login", json={"code": f"WRONG{i:03d}"}) for i in range(40))
+        )
+        got = sorted(r.status_code for r in rs)
+        assert got.count(401) == 5 and got.count(429) == 35
+        waits = [int(r.headers["retry-after"]) for r in rs if r.status_code == 429]
+        assert max(waits) > min(waits)  # attempts while blocked push the backoff out
+
+
+async def test_open_message_stream_ends_when_the_session_is_revoked(settings):
+    async with aclient(settings, "10.3.0.1") as (ac, _):
+        org = {
+            "Authorization": "Bearer "
+            + (await ac.post("/auth/login", json={"code": "ORG001"})).json()["token"]
+        }
+        made = (
+            await ac.post(
+                "/organizer/staff", headers=org, json={"role": "mentor", "name": "Stream"}
+            )
+        ).json()
+        h = {
+            "Authorization": "Bearer "
+            + (await ac.post("/auth/login", json={"code": made["code"]})).json()["token"]
+        }
+        stream = asyncio.create_task(ac.get("/messages/stream", headers=h))
+        await asyncio.sleep(1.5)
+        assert not stream.done()  # still open
+        await ac.post(f"/organizer/staff/{made['id']}/rotate-code", headers=org)
+        r = await asyncio.wait_for(stream, timeout=10)  # ended by the server
+        assert r.status_code == 200 and "connected" in r.text
+
+
+def test_code_hints_are_for_organizers_only(c, settings):
+    c.post("/organizer/staff", headers=auth(c, "ORG001"), json={"role": "juror", "name": "Pista"})
+    with psycopg.connect(settings.database_url) as conn:
+        conn.execute("set role gtmlab_app")
+        conn.execute("select set_config('app.role', 'team', false)")
+        conn.execute("select set_config('app.team_id', 't-2', false)")
+        assert conn.execute("select count(*) from account_hint").fetchone()[0] == 0
+        conn.rollback()
+        conn.execute("set role gtmlab_app")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("select code_hint from team")
+        conn.rollback()
+        conn.execute("set role gtmlab_app")
+        conn.execute("select set_config('app.role', 'organizer', false)")
+        assert conn.execute("select count(*) from account_hint").fetchone()[0] > 0
+    assert all(
+        len(t["code_hint"]) == 2
+        for t in c.get("/organizer/teams/accounts", headers=auth(c, "ORG001")).json()
+    )
+
+
+def test_production_refuses_codes_shorter_than_a_current_code(settings):
+    good = "ABCD2345"
+    with psycopg.connect(settings.database_url, autocommit=True) as conn:
+        conn.execute(
+            "insert into team (id, code_hash, code_hint, name) values ('t-new',%s,%s,'Nuevo')"
+            " on conflict do nothing",
+            (codes.hash_code(PEPPER, good), codes.hint(good)),
+        )
+        conn.execute(
+            "insert into team (id, code_hash, code_hint, name) values ('t-short',%s,'66','Corto')"
+            " on conflict do nothing",
+            (codes.hash_code(PEPPER, "SHRT66"),),
+        )
+    with TestClient(create_app(prod(settings), backend=FakeLLM([]))) as c2:
+        assert login(c2, good).json()["team_id"] == "t-new"
+        assert login(c2, "SHRT66").status_code == 401  # a 6-character seed code: dead in production
+    with TestClient(create_app(settings, backend=FakeLLM([]))) as c3:  # local still accepts it
+        assert login(c3, "SHRT66").status_code == 200
+
+
+def test_rotate_everything_covers_teams_jurors_and_mentors_but_not_the_organizer(c):
+    org = auth(c, "ORG001")
+    mentor = auth(c, "MENT01")
+    r = c.post("/organizer/accounts/rotate-all", headers=org)
+    assert r.status_code == 200
+    out = r.json()
+    assert {"j-old", "m-1"} <= {p["id"] for p in out["staff"]} and out["teams"]
+    assert "org-1" not in {p["id"] for p in out["staff"]}
+    assert login(c, "JURY01").status_code == 401 and login(c, "MENT01").status_code == 401
+    assert c.get("/me", headers=mentor).status_code == 401  # their sessions are gone
+    assert c.get("/me", headers=org).status_code == 200  # the organizer keeps working
+    new = {p["id"]: p["code"] for p in out["staff"]}
+    assert login(c, new["j-old"]).json()["role"] == "juror"
+    assert (
+        c.post("/organizer/accounts/rotate-all", headers=auth(c, new["j-old"])).status_code == 403
+    )
+
+
+def test_the_shell_hash_matches_the_service_hash(tmp_path):
+    """seed.sh and rotate-organizer-code.sh hash on the operator's machine (lib-codes.sh)."""
+    import subprocess
+    from pathlib import Path
+
+    lib = Path(__file__).parents[2] / "infra" / "scripts" / "lib-codes.sh"
+    out = subprocess.run(
+        ["bash", "-c", f'source {lib}; PEPPER="$1"; hash_code "$2"', "x", "pepper-123", "abcd-2345"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()  # fmt: skip
+    assert out == codes.hash_code("pepper-123", "ABCD2345")
+
+
+def test_admin_cli_sets_the_organizer_code_hashed_and_revokes_sessions(settings, monkeypatch):
+    import asyncio
+
+    from gtmlab_agent import admin_cli
+
+    with TestClient(create_app(settings, backend=FakeLLM([]))) as c2:
+        old = auth(c2, "ORG001")
+        code = codes.generate_organizer_code()
+        monkeypatch.setenv("GTMLAB_DATABASE_URL", settings.database_url)
+        monkeypatch.setenv("GTMLAB_JWT_SECRET", PEPPER)
+        monkeypatch.setenv("ORGANIZER_CODE_HASH", codes.hash_code(PEPPER, code))
+        monkeypatch.setenv("ORGANIZER_CODE_HINT", codes.hint(code))
+        assert asyncio.run(admin_cli._run("organizer-code")) == "organizer code set"
+        assert c2.get("/me", headers=old).status_code == 401  # the old session is closed
+        assert login(c2, code).json()["role"] == "organizer"
+        assert login(c2, "ORG001").status_code == 401  # the old short code is gone
+        monkeypatch.setenv("ORGANIZER_CODE_HASH", "not-a-hash")
+        with pytest.raises(SystemExit):
+            asyncio.run(admin_cli._run("organizer-code"))
+    row = rows(settings, "select code, code_hash from staff where id = 'org-1'")[0]
+    assert row["code"] is None and row["code_hash"] == codes.hash_code(PEPPER, code)

@@ -178,7 +178,7 @@ The deployed-stack steps are step 5 above (`make cloud-verify`) and the checklis
 | Problem | Action |
 | --- | --- |
 | Deploy fails health checks | Nothing. The ECS circuit breaker rolls back to the previous task definition. |
-| New image misbehaves | `make rollback TAG=<previous tag>` (previous image: `f635590`, or the SHA from `aws ecs describe-task-definition --task-definition gtmlab-agent`). Migrations stay applied; they are additive and the older image ignores them. |
+| New image misbehaves | `make rollback TAG=<previous tag>` (previous image: `f635590`, or the SHA from `aws ecs describe-task-definition --task-definition gtmlab-agent`). Migrations stay applied and are additive, **except 033 (#157)**: it moves every login code to a hash, so an image from before it cannot log anyone in. Rolling back past the #157 deploy means the RDS snapshot taken before it (`make cloud-snapshot`) restored as in the "Bad data in the DB" row, plus the previous image. Image-only rollback is not enough. |
 | LLM misbehaves or costs too much | Organizer panel kill switch, or `make deploy ARGS='-var llm_backend=fake'`. The platform routers and the engine keep working. |
 | Compute spend | `make deploy ARGS='-var desired_count=0'`; `aws rds stop-db-instance --region sa-east-1 --db-instance-identifier gtmlab` (restarts itself after 7 days). |
 | Bad data in the DB (bad market load, wrong migration) | Rows are append-only and the persona table is immutable, so there is no down-migration. Restore the `gtmlab-pre-003-*` snapshot to a new instance (`aws rds restore-db-instance-from-db-snapshot --db-instance-identifier gtmlab-restore ...`), point the `gtmlab/database-url` secret at it, and force a new deployment. Last resort. |
@@ -217,21 +217,27 @@ Local equivalent: `make reset-local CONFIRM=wipe-event-data [LOCAL_DB=gtmlab]` r
 
 ## Códigos para el evento (#157)
 
-Codes are stored hashed; nobody can read one back. A code is shown once, when it is created or rotated. Rotating or disabling an account closes all of its open sessions.
+Codes are stored hashed; nobody can read one back. A code is shown once, when it is created or rotated. Rotating or disabling an account closes all of its open sessions. The service runs as production unless `GTMLAB_ENV=local` is set, so a missing variable never accepts the public dev codes, and production refuses every code shorter than 8 characters.
 
-**Before doors open**
+**Go-live order (the deploy that ships #157)**
 
-1. `make cloud-seed` (first time only: creates the 10 teams, `team-ensayo` and the demo staff).
-2. `make cloud-organizer-code` creates the organizer code (20 characters, `XXXX-XXXX-XXXX-XXXX-XXXX`) and prints it once. It is also kept in Secrets Manager. Recover it with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/organizer-code --query SecretString --output text`.
-3. Log in at `/staff` as the organizer, open **Cuentas** and press **Generar códigos nuevos para todos**. The list shows once: copy it or print it and hand each team its code. Do this after any rehearsal, so the event codes are new.
-4. Rotate the organizer code again after the event (`make cloud-organizer-code`).
+1. `make cloud-snapshot`. Migration 033 moves every code to a hash; an older image cannot log in against it, so this snapshot plus the previous image is the only rollback.
+2. `make deploy` (terraform apply: the `gtmlab/organizer-code` secret, `GTMLAB_ENV=production`; `gtmlab/demo-codes` is deleted, so the old plain codes are gone). Then let CD ship the image from `main` (or run the deploy workflow), so the running task definition has `GTMLAB_ENV`.
+3. After the deploy every old session and every 6-character seed code is dead (migration 033 bumps each account's session version and production refuses short codes). The organizer cannot log in yet.
+4. `make cloud-organizer-code` creates the organizer code (20 characters, `XXXX-XXXX-XXXX-XXXX-XXXX`) and prints it once. The script hashes it on your machine: only the hash reaches the ECS task, so it is not in CloudTrail or CloudWatch. The plain code is kept in Secrets Manager. Recover it with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/organizer-code --query SecretString --output text`.
+5. Log in at `/staff` as the organizer, open **Cuentas** and press **Rotar todo (equipos y staff)**. The list shows once: copy it or print it, hand each team its code and give the jurors and the mentor theirs. (`make cloud-seed` does the same from the CLI and prints the codes once; it is only needed on a fresh database.)
+6. `make cloud-verify`. It logs in as the organizer and takes a fresh code for Equipo Ensayo from the API.
+7. Rotate the organizer code again after the event (`make cloud-organizer-code`).
+
+Rehearsals: after any rehearsal, rotate everything again so the event codes are new.
 
 **On the night**
 
 - A team lost its code: Cuentas, row of the team, **Nuevo código**. Give it the new code; the old one and its sessions stop working.
 - Add a juror or mentor: Cuentas, **Nuevo jurado / mentor**, name and role, **Crear cuenta**. Write down the code from the dialog and hand it over. The new juror can score right away; team totals average only the jurors who scored a full sheet, so someone who joins late does not need to review every team.
-- A code leaked or someone left: **Desactivar** on the row (or **Nuevo código** to replace it). Disabling keeps the scores and messages of that person. **Reactivar** undoes it.
-- The panel shows failed logins. Logins are rate limited (10 wrong codes per minute per IP, then 429 with backoff); the admin code has a stricter limit (5 wrong tries per 15 minutes per IP) and each failed try shows as an alert.
+- A code leaked or someone left: **Desactivar** on the row (or **Nuevo código** to replace it). Disabling keeps the scores and messages of that person. **Reactivar** undoes it. Open message streams close when the session is revoked.
+- Logins are rate limited **per IP** (10 wrong codes per minute, then 429 with a growing backoff). A right code is never blocked by other people's mistakes. The admin code allows 5 wrong tries per 15 minutes per IP, and the right code always works. The Cuentas tab shows failed logins and raises an alert on a flood (120 failed logins in a minute) or on wrong tries at the admin code.
+- The limiter is in the memory of one task, so the event stays at `desired_count=1`. With two tasks the limits would be per task and a user could see 429 from one and 401 from the other.
 - The organizer account cannot be created, rotated or disabled from the app, only with `make cloud-organizer-code`. Its sessions last 12 hours.
 
 Follow-up, not built: a second factor (TOTP) for the organizer.

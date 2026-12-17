@@ -13,15 +13,18 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://gtmlab:gtmlab@localhost:5433/gtmlab"
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
-    # GTMLAB_ENV=production refuses the public dev codes of seed_dev.sql (#157).
-    env: Literal["local", "dev", "production"] = "local"
+    # Fails closed: without GTMLAB_ENV the service runs as production, which refuses the public dev
+    # codes of seed_dev.sql and any code shorter than 8 characters (#157). `make dev`, compose,
+    # the tests and the dry run set GTMLAB_ENV=local.
+    env: Literal["local", "dev", "production"] = "production"
     # Pepper for access-code hashes; defaults to the JWT secret. Changing it invalidates every code.
     code_pepper: str | None = None
-    # Failed logins per client IP per minute before 429, and across all IPs (#157). Only failures
-    # count, so a venue full of people behind one wifi can still log in.
+    # Failed logins per client IP per minute before 429 (#157). Only failures count, so a venue full
+    # of people behind one wifi can still log in. The global figure never blocks anyone: past it,
+    # the organizer panel shows a flood alert.
     login_fail_per_min_ip: int = 10
     login_fail_per_min_global: int = 120
-    # Organizer-shaped codes: failures per 15 minutes per IP (#157), then lockout with backoff.
+    # Organizer-shaped codes: failures per 15 minutes per IP (#157). The right code always works.
     organizer_fail_per_window: int = 5
     organizer_token_ttl_s: int = 12 * 3600
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).

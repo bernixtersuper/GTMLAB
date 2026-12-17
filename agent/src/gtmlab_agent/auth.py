@@ -45,6 +45,19 @@ def verify_token(secret: str, token: str) -> Ctx:
     return decode_token(secret, token)[0]
 
 
+async def session_valid(pool: Any, ctx: Ctx, sv: int) -> bool:
+    """False once the account was rotated, disabled or removed since the token was issued."""
+    table = "team" if ctx.role == "team" else "staff"
+    async with pool.connection() as conn:
+        row = await (
+            await conn.execute(
+                f"select session_version, disabled_at from {table} where id = %s",  # noqa: S608
+                (ctx.actor_id,),
+            )
+        ).fetchone()
+    return row is not None and row["session_version"] == sv and row["disabled_at"] is None
+
+
 async def current_ctx(
     request: Request,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
@@ -56,16 +69,9 @@ async def current_ctx(
     except (jwt.InvalidTokenError, ValueError) as e:
         raise HTTPException(401, "Token inválido o vencido. Volvé a ingresar.") from e
     # A rotated or disabled account loses every session it had (#157).
-    table = "team" if ctx.role == "team" else "staff"
-    async with request.app.state.pool.connection() as conn:
-        row = await (
-            await conn.execute(
-                f"select session_version, disabled_at from {table} where id = %s",  # noqa: S608
-                (ctx.actor_id,),
-            )
-        ).fetchone()
-    if row is None or row["session_version"] != sv or row["disabled_at"] is not None:
+    if not await session_valid(request.app.state.pool, ctx, sv):
         raise HTTPException(401, "Tu sesión se cerró. Ingresá de nuevo con tu código.")
+    request.state.session_version = sv  # long-lived streams re-check it
     return ctx
 
 

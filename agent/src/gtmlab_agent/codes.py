@@ -23,6 +23,7 @@ DEV_CODES = frozenset(
 )
 
 
+MIN_CODE_LEN = CODE_LEN  # production refuses anything shorter (old 6-character seed codes)
 ORGANIZER_CODE_LEN = 20  # printed as XXXX-XXXX-XXXX-XXXX-XXXX
 
 

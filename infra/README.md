@@ -48,7 +48,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 ## Operations
 
 - **Pause the agent (keep forms):** organizer panel kill switch, or `-var llm_backend=fake`.
-- **Event night:** `make deploy ARGS='-var desired_count=2'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
+- **Event night:** stay at `desired_count=1` (login limits and uploads are per task; RUNBOOK-003). If you do change it, use `make deploy ARGS='-var desired_count=N'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
 - **Logs:** `aws logs tail /gtmlab/agent --follow`.
 - **Teardown (20 Dec, T-23):** set `deletion_protection = false` on the DB and apply, then `terraform -chdir=infra destroy`. RDS leaves a final snapshot `gtmlab-final`.
 

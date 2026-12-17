@@ -14,6 +14,9 @@ import pytest
 
 from gtmlab_agent.settings import Settings
 
+# The service defaults to production (no public dev codes, no short codes); tests use both.
+os.environ.setdefault("GTMLAB_ENV", "local")
+
 ADMIN_DSN = os.environ.get(
     "TEST_ADMIN_DATABASE_URL", "postgresql://gtmlab:gtmlab@localhost:5433/postgres"
 )

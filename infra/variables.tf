@@ -22,7 +22,7 @@ variable "image_tag" {
 
 variable "desired_count" {
   type    = number
-  default = 1 # 2 on event night (design §8); 0 to pause compute
+  default = 1 # stays 1 on event night: login rate limits and uploads are per task; 0 to pause compute
 }
 
 variable "models" {

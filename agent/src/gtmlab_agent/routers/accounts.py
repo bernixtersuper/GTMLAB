@@ -80,13 +80,18 @@ def _staff_row(r: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-STAFF_COLS = "id, role, name, code_hint, created_at, created_by, last_login_at, disabled_at"
+# code_hint is not selectable from the tables by the app role; the view serves organizer scopes only
+STAFF_FROM = (
+    "select s.id, s.role, s.name, h.code_hint, s.created_at, s.created_by, s.last_login_at,"
+    " s.disabled_at from staff s left join account_hint h on h.kind = 'staff' and h.id = s.id"
+    " where s.role in ('juror','mentor')"
+)
 
 
 async def _staff_target(conn: AsyncConnection[DictRow], staff_id: str) -> dict[str, Any]:
     row = await (
         await conn.execute(
-            f"select {STAFF_COLS} from staff where id = %s and role in ('juror','mentor')",  # noqa: S608
+            STAFF_FROM + " and s.id = %s",
             (staff_id,),
         )
     ).fetchone()
@@ -119,12 +124,7 @@ async def create_staff(body: StaffIn, ctx: Organizer, request: Request) -> dict[
 @router.get("/staff")
 async def list_staff(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        rows = await (
-            await conn.execute(
-                f"select {STAFF_COLS} from staff where role in ('juror','mentor')"  # noqa: S608
-                " order by created_at, id"
-            )
-        ).fetchall()
+        rows = await (await conn.execute(STAFF_FROM + " order by s.created_at, s.id")).fetchall()
     return [_staff_row(r) for r in rows]
 
 
@@ -170,7 +170,10 @@ async def enable_staff(staff_id: str, ctx: Organizer, request: Request) -> dict[
 
 # ---- teams ----
 
-TEAM_COLS = "id, name, code_hint, created_at, last_login_at, disabled_at"
+TEAM_FROM = (
+    "select t.id, t.name, h.code_hint, t.created_at, t.last_login_at, t.disabled_at"
+    " from team t left join account_hint h on h.kind = 'team' and h.id = t.id"
+)
 
 
 def _team_row(r: dict[str, Any], vertical: str | None = None) -> dict[str, Any]:
@@ -186,9 +189,7 @@ def _team_row(r: dict[str, Any], vertical: str | None = None) -> dict[str, Any]:
 
 
 async def _team_target(conn: AsyncConnection[DictRow], team_id: str) -> dict[str, Any]:
-    row = await (
-        await conn.execute(f"select {TEAM_COLS} from team where id = %s", (team_id,))  # noqa: S608
-    ).fetchone()
+    row = await (await conn.execute(TEAM_FROM + " where t.id = %s", (team_id,))).fetchone()
     if row is None:
         raise HTTPException(404, "No encontramos ese equipo.")
     return row
@@ -197,31 +198,37 @@ async def _team_target(conn: AsyncConnection[DictRow], team_id: str) -> dict[str
 @router.get("/teams/accounts")
 async def list_team_accounts(ctx: Organizer, request: Request) -> list[dict[str, Any]]:
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        rows = await (
-            await conn.execute(
-                f"select {TEAM_COLS} from team order by length(id), id"  # noqa: S608
-            )
-        ).fetchall()
+        rows = await (await conn.execute(TEAM_FROM + " order by length(t.id), t.id")).fetchall()
         chosen = await verticals.current(conn, [r["id"] for r in rows])
     return [_team_row(r, (chosen.get(r["id"]) or {}).get("vertical_id")) for r in rows]
 
 
-@router.post("/teams/rotate-all")
-async def rotate_all_team_codes(ctx: Organizer, request: Request) -> dict[str, Any]:
-    """Brand new codes for every team, shown once (hand-out list)."""
+async def _rotate_many(request: Request, ctx: Ctx, *, staff: bool) -> dict[str, Any]:
+    """Fresh codes for every team (and every juror and mentor), applied in one transaction."""
     pepper = _pepper(request)
-    out: list[dict[str, str]] = []
-    async with scoped_tx(request.app.state.pool, ctx) as conn:
-        rows = await (
+    pool = request.app.state.pool
+    async with scoped_tx(pool, ctx) as conn:
+        teams = await (
             await conn.execute("select id, name from team order by length(id), id")
         ).fetchall()
+        people = (
+            await (
+                await conn.execute(
+                    "select id, name, role from staff where role in ('juror','mentor')"
+                    " order by role, created_at, id"
+                )
+            ).fetchall()
+            if staff
+            else []
+        )
     taken: set[str] = set()
     fresh: dict[str, str] = {}
-    for r in rows:
+    for r in [*teams, *people]:
         fresh[r["id"]] = await _fresh(request, taken)
         taken.add(fresh[r["id"]])
-    async with scoped_tx(request.app.state.pool, ctx) as conn:
-        for r in rows:
+    out: dict[str, list[dict[str, str]]] = {"teams": [], "staff": []}
+    async with scoped_tx(pool, ctx) as conn:
+        for r in teams:
             code = fresh[r["id"]]
             await conn.execute(
                 "update team set code_hash = %s, code_hint = %s,"
@@ -229,8 +236,31 @@ async def rotate_all_team_codes(ctx: Organizer, request: Request) -> dict[str, A
                 (codes.hash_code(pepper, code), codes.hint(code), r["id"]),
             )
             await _audit(conn, ctx, "team_rotate_code", {"team_id": r["id"], "bulk": True}, r["id"])
-            out.append({"id": r["id"], "name": r["name"], "code": code})
-    return {"teams": out}
+            out["teams"].append({"id": r["id"], "name": r["name"], "code": code})
+        for r in people:
+            code = fresh[r["id"]]
+            await conn.execute(
+                "update staff set code_hash = %s, code_hint = %s,"
+                " session_version = session_version + 1 where id = %s",
+                (codes.hash_code(pepper, code), codes.hint(code), r["id"]),
+            )
+            await _audit(conn, ctx, "staff_rotate_code", {"staff_id": r["id"], "bulk": True})
+            out["staff"].append({"id": r["id"], "name": r["name"], "role": r["role"], "code": code})
+    return out
+
+
+@router.post("/teams/rotate-all")
+async def rotate_all_team_codes(ctx: Organizer, request: Request) -> dict[str, Any]:
+    """Brand new codes for every team, shown once (hand-out list)."""
+    out = await _rotate_many(request, ctx, staff=False)
+    return {"teams": out["teams"]}
+
+
+@router.post("/accounts/rotate-all")
+async def rotate_all_accounts(ctx: Organizer, request: Request) -> dict[str, Any]:
+    """Brand new codes for every team, juror and mentor (go-live), shown once. The organizer is
+    not touched: its code only changes through the CLI."""
+    return await _rotate_many(request, ctx, staff=True)
 
 
 @router.post("/teams/{team_id}/rotate-code")
@@ -299,6 +329,8 @@ async def security(ctx: Organizer, request: Request) -> dict[str, Any]:
             await conn.execute(
                 """
                 select
+                  count(*) filter (where at > now() - interval '1 minute'
+                                   and kind like 'login_%%' and kind <> 'login_blocked') as failed_1m,
                   count(*) filter (where at > now() - interval '1 hour'
                                    and kind in ('login_failed','login_disabled')) as failed_1h,
                   count(*) filter (where at > now() - interval '24 hours'
@@ -317,4 +349,6 @@ async def security(ctx: Organizer, request: Request) -> dict[str, Any]:
         "organizer_failed_24h": row["organizer_failed_24h"],
         "last_failed_at": _iso(row["last_failed_at"]),
         "organizer_alert": row["organizer_failed_24h"] > 0,
+        "failed_logins_1m": row["failed_1m"],
+        "flood_alert": row["failed_1m"] >= request.app.state.settings.login_fail_per_min_global,
     }

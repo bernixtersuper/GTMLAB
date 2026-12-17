@@ -15,7 +15,7 @@ db:            ## just Postgres, for tests and `make dev`
 
 # make dev CLOCK=2026-12-18T22:05:00-03:00 starts the server clock there (review the night early)
 dev: db        ## agent service with reload, against the compose Postgres
-	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
+	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_ENV=local GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest

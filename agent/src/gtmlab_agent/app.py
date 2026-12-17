@@ -110,12 +110,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.pool = pool
         async with pool.connection() as conn:
             await hash_plain_codes(conn, settings.code_pepper or settings.jwt_secret)
-        app.state.login_limiter = LoginLimiter(
-            settings.login_fail_per_min_ip, settings.login_fail_per_min_global
-        )
-        app.state.organizer_limiter = LoginLimiter(
-            settings.organizer_fail_per_window, settings.organizer_fail_per_window * 4, 900.0
-        )
+        app.state.login_limiter = LoginLimiter(settings.login_fail_per_min_ip)
+        app.state.organizer_limiter = LoginLimiter(settings.organizer_fail_per_window, 900.0)
         app.state.shutdown = asyncio.Event()  # set on SIGTERM/SIGINT; long streams end on it
         restore_signals = shutdown.install(app.state.shutdown)
         app.state.settings = settings

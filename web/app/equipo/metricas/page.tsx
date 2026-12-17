@@ -203,11 +203,9 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
   const f = form?.fields ?? {};
   const t = l.traction;
   const [price, setPrice] = useState(String(f.price_usd ?? ""));
-  const [fee, setFee] = useState(String(form?.card_fee_pct ?? 0));
-  const [variable, setVariable] = useState(String(form?.variable_cost_usd ?? 0));
 
   const base = margin(f.price_usd ?? 0, form?.card_fee_pct ?? 0, form?.variable_cost_usd ?? 0);
-  const what = margin(Number(price) || 0, Number(fee) || 0, Number(variable) || 0);
+  const what = margin(Number(price) || 0, form?.card_fee_pct ?? 0, form?.variable_cost_usd ?? 0);
   const defined = cacDefined(t);
   const ratio = t.ltv_cac !== undefined ? t.ltv_cac : t.ltv_usd && t.cac ? t.ltv_usd / t.cac : null;
   const payback = (m: number) => (m > 0 && defined && t.cac ? Math.ceil(t.cac / m) : null);
@@ -232,20 +230,14 @@ function UnitEconomics({ l, form }: { l: Launch; form: FormState | null }) {
       </div>
       <Panel className="space-y-4">
         <div>
-          <p className="font-medium">¿Y si cambio el precio o la comisión?</p>
+          <p className="font-medium">¿Y si cambio el precio?</p>
           <p className="text-muted-foreground">
-            Calcula el margen por venta y cuántas ventas tarda un cliente en pagar lo que costó traerlo. No corre un lanzamiento.
+            Calcula el margen por venta con la comisión y el costo variable del juego, y cuántas ventas tarda un cliente en pagar lo que costó traerlo. No corre un lanzamiento.
           </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:max-w-xs">
           <Field label="Precio (USD)" htmlFor="w-price">
             <Input id="w-price" type="number" min={0} step="0.5" className="num" value={price} onChange={(e) => setPrice(e.target.value)} />
-          </Field>
-          <Field label="Comisión de tarjeta (%)" htmlFor="w-fee">
-            <Input id="w-fee" type="number" min={0} max={30} step="0.5" className="num" value={fee} onChange={(e) => setFee(e.target.value)} />
-          </Field>
-          <Field label="Costo variable (USD)" htmlFor="w-var">
-            <Input id="w-var" type="number" min={0} step="0.5" className="num" value={variable} onChange={(e) => setVariable(e.target.value)} />
           </Field>
         </div>
         <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">

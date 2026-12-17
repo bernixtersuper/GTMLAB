@@ -45,7 +45,7 @@ export function Onboarding({ open, onClose }: { open: boolean; onClose: () => vo
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="flex max-w-[calc(100%-2rem)] flex-col gap-6 overflow-hidden p-7 sm:max-w-lg sm:p-10" style={{ "--vc": s.accent } as React.CSSProperties}>
+      <DialogContent className="flex max-w-[calc(100%-2rem)] flex-col gap-6 overflow-hidden max-lg:overflow-y-auto p-7 sm:max-w-lg sm:p-10" style={{ "--vc": s.accent } as React.CSSProperties}>
         <span
           className="pointer-events-none absolute inset-x-0 top-0 h-40"
           style={{ background: "radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--vc) 18%, transparent), transparent 70%)" }}

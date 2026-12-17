@@ -110,7 +110,7 @@ export function PostCard({
                 title={on ? `Sacar «${s.label_es}»` : s.label_es}
                 className={cn(
                   "flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors disabled:opacity-60",
-                  on ? "border-primary bg-primary-soft text-primary" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
+                  on ? "border-section bg-surface-2 text-foreground" : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >
                 <span aria-hidden>{s.emoji}</span>

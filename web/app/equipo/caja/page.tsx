@@ -22,7 +22,7 @@ export default function Caja() {
         return (
           <div className="space-y-10">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat label="Saldo" value={usd(c.balance_usd)} hint={initial ? `Empezaste con ${usd(initial)}` : undefined} />
+              <Stat tone="accent" label="Saldo" value={usd(c.balance_usd)} hint={initial ? `Empezaste con ${usd(initial)}` : undefined} />
               <Stat label="Gastado" value={usd(spent)} />
               <Stat label="Ingresos" value={usd(revenue)} tone={revenue > 0 ? "success" : undefined} />
               <Stat
@@ -59,7 +59,7 @@ export default function Caja() {
                         </span>
                       </div>
                       <div className="mt-1 h-2 rounded-full bg-muted">
-                        <div className="h-2 rounded-full bg-primary/70" style={{ width: `${(v / spent) * 100}%` }} />
+                        <div className="h-2 rounded-full bg-section/70" style={{ width: `${(v / spent) * 100}%` }} />
                       </div>
                     </div>
                   ))}

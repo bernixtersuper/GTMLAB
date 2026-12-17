@@ -161,9 +161,10 @@ def test_003_fr07_every_role_reads_the_consigna(client, code):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["title_es"] == "Cómo se juega"
-    assert [i["n"] for i in body["items"]] == list(range(1, 10))
+    assert [i["n"] for i in body["items"]] == list(range(1, 11))
     assert "B2C" in body["items"][0]["text_md"]
     assert "Builders off the record" in body["items"][8]["text_md"]
+    assert "Vas a volver a pasos anteriores" in body["items"][9]["text_md"]  # 005 FR-08
 
 
 def test_003_fr07_consigna_does_not_undersell_the_simulator(client):

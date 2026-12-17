@@ -1,0 +1,23 @@
+{
+  "_note": "Shared by agent/tests/test_003_rubric.py (server aggregate) and web/lib/score-scale.test.mjs (juror sheet total). Both must give the same total.",
+  "cases": [
+    {
+      "name": "equal weights, all fives",
+      "weights": {"a": 1, "b": 1, "c": 1, "d": 1, "e": 1, "f": 1},
+      "scores": {"a": 5, "b": 5, "c": 5, "d": 5, "e": 5, "f": 5},
+      "total": 30
+    },
+    {
+      "name": "equal weights, mixed",
+      "weights": {"a": 1, "b": 1, "c": 1, "d": 1, "e": 1, "f": 1},
+      "scores": {"a": 4, "b": 3, "c": 5, "d": 2, "e": 4, "f": 5},
+      "total": 23
+    },
+    {
+      "name": "one doubled, one half weight",
+      "weights": {"a": 2, "b": 0.5, "c": 1, "d": 1, "e": 1, "f": 1},
+      "scores": {"a": 4, "b": 3, "c": 5, "d": 2, "e": 4, "f": 5},
+      "total": 25.5
+    }
+  ]
+}

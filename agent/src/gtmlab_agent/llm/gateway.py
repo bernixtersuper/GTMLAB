@@ -15,7 +15,17 @@ from gtmlab_agent.db import Pool
 from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
 
-LLMRole = Literal["assessor", "brief", "jury_qa", "classifier", "market_chat", "eval"]
+LLMRole = Literal[
+    "assessor",
+    "brief",
+    "jury_qa",
+    "classifier",
+    "market_chat",
+    "influencer",
+    "survey_options",
+    "case_wording",
+    "eval",
+]
 
 
 @dataclass(frozen=True)
@@ -23,20 +33,36 @@ class RoleConfig:
     model: str
     effort: Effort
     max_tokens: int
+    # 0.0 for pure classification (two runs must agree). Ignored where the model or `thinking`
+    # rules it out (llm/bedrock.py).
+    temperature: float | None = None
+    # Adaptive thinking: single-shot smart roles only. Roles with a tool loop keep it off, so no
+    # thinking blocks travel through the stored message history.
+    thinking: bool = False
 
 
+# Owner decision, 17 Dec: reasoning quality over cost. Smart roles run at high effort, fast roles
+# at medium, and pure classification at temperature 0 (ADR-0011).
 ROLES: dict[LLMRole, RoleConfig] = {
-    "jury_qa": RoleConfig(pricing.HAIKU, "low", 1500),
-    "market_chat": RoleConfig(pricing.HAIKU, "low", 1500),
-    "assessor": RoleConfig(pricing.SONNET, "medium", 3000),
-    "brief": RoleConfig(pricing.SONNET, "medium", 4000),
+    "jury_qa": RoleConfig(pricing.SMART, "high", 1500),  # tool loop: no thinking blocks
+    "market_chat": RoleConfig(pricing.FAST, "medium", 1500),
+    # max_tokens covers the thinking tokens as well as the answer
+    "assessor": RoleConfig(pricing.SMART, "high", 8000, thinking=True),
+    "brief": RoleConfig(pricing.SMART, "high", 8000, thinking=True),
     # spec 003 FR-18: one short structured answer per canvas, cached by input hash
-    "classifier": RoleConfig(pricing.HAIKU, "low", 600),
-    "eval": RoleConfig(pricing.HAIKU, "low", 1500),
+    "classifier": RoleConfig(pricing.FAST, "medium", 600, temperature=0.0),
+    # spec 002 FR-14: one short reply wording per approach, stored with the reply
+    "influencer": RoleConfig(pricing.FAST, "medium", 400),
+    # spec 003 FR-13: one structured answer per survey (its options), cached by input hash
+    "survey_options": RoleConfig(pricing.FAST, "medium", 500, temperature=0.0),
+    # spec 002 FR-07: short rewrite of one case narrative, cached by input hash
+    "case_wording": RoleConfig(pricing.FAST, "medium", 800),
+    "eval": RoleConfig(pricing.FAST, "medium", 1500),
 }
 
 # Haiku 5.5 bills the whole request at 5x above 100k input tokens (design §7). Conservative guess:
 # ~3 characters per token for Spanish text and JSON.
+WARN_RATIO = Decimal("0.8")  # the organizer panel warns at this share of the spend cap
 MAX_PROMPT_TOKENS = 90_000
 CHARS_PER_TOKEN = 3
 
@@ -94,6 +120,19 @@ class Gateway:
             ).fetchone()
         return Decimal(row["s"]) if row else Decimal(0)
 
+    @property
+    def cap_usd(self) -> Decimal:
+        return self._cap
+
+    async def spend_status(self) -> dict[str, Any]:
+        """Spend against the cap for the organizer panel. `warning` turns on at 80% of the cap."""
+        spent = await self.spent_usd()
+        return {
+            "spent_usd": str(spent),
+            "cap_usd": str(self._cap),
+            "warning": spent >= self._cap * WARN_RATIO,
+        }
+
     async def complete(
         self,
         *,
@@ -134,6 +173,8 @@ class Gateway:
             output_format=output_format,
             max_tokens=cfg.max_tokens,
             on_delta=on_delta,
+            temperature=cfg.temperature,
+            thinking=cfg.thinking,
         )
         result.usd = pricing.usd(cfg.model, result.usage)
         await self._log(log_as or role, ctx, cfg.model, result, trace_id)  # evals log as 'eval'

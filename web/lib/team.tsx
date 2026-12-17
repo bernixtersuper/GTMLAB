@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useState } from "react";
 import { api, getSession, type Session } from "@/lib/api";
+import type { JourneyStep } from "@/lib/journey";
 import { homeFor } from "@/lib/session";
+import { streamSSE } from "@/lib/sse";
 import type {
   AchievementTree,
   Case,
@@ -28,12 +30,16 @@ type TeamShell = {
   messages: StaffMessage[] | null;
   /** The team's vertical (004 FR-03). Null until loaded; teams without one are sent to /vertical. */
   vertical: Vertical | null;
+  /** False until the vertical is known to be set (or unreachable). Teams without one are redirected and never become ready. */
+  ready: boolean;
   /** The team's achievements tree (004 FR-08), polled with the rest. */
   achievements: AchievementTree | null;
   /** Set when the achievements request failed and there is nothing to show yet. */
   achievementsError: string | null;
   /** The next launch and whether its window is open (spec 003 FR-17), polled with the rest. */
   launchWindow: LaunchWindow | null;
+  /** The guided path (spec 005 FR-02), derived server-side, polled with the rest. */
+  journey: JourneyStep[] | null;
   /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
   skewMs: number;
   /** Call after any write that can move cash, cases or deadlines. */
@@ -62,11 +68,13 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [achievements, setAchievements] = useState<AchievementTree | null>(null);
   const [achievementsError, setAchievementsError] = useState<string | null>(null);
   const [launchWindow, setLaunchWindow] = useState<LaunchWindow | null>(null);
+  const [journey, setJourney] = useState<JourneyStep[] | null>(null);
   const [skewMs, setSkew] = useState(0);
+  const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
     const sent = Date.now();
-    const [c, k, p, s, m, a, v, w] = await Promise.allSettled([
+    const [c, k, p, s, m, a, v, w, j] = await Promise.allSettled([
       api<Cash>("/cash"),
       api<Case[]>("/cases"),
       api<Checkpoint[]>("/checkpoints"),
@@ -75,6 +83,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       api<AchievementTree>("/achievements"),
       api<VerticalChoice>("/vertical"),
       api<LaunchWindow>("/launches/window"),
+      api<{ steps: JourneyStep[] }>("/journey"),
     ]);
     if (c.status === "fulfilled") setCash(c.value);
     if (k.status === "fulfilled") setCases(k.value);
@@ -89,12 +98,70 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       setAchievementsError(null);
     } else setAchievementsError(a.reason instanceof Error ? a.reason.message : "No se pudieron cargar los logros.");
     if (w.status === "fulfilled") setLaunchWindow(w.value);
+    if (j.status === "fulfilled") setJourney(j.value.steps);
     // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
     if (v.status === "fulfilled") {
-      if (v.value.vertical) setVertical(v.value.vertical);
-      else router.replace("/vertical");
-    }
+      if (v.value.vertical) {
+        setVertical(v.value.vertical);
+        setReady(true);
+      } else router.replace("/vertical");
+    } else setReady(true);
   }, [router]);
+
+  // #130: staff messages arrive live over SSE; the poll below stays as the fallback.
+  const refreshMessages = useCallback(async () => {
+    try {
+      setMessages(await api<StaffMessage[]>("/messages"));
+    } catch {
+      /* the next poll or event retries */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const ctl = new AbortController();
+    let delay = 1_000;
+    (async () => {
+      while (!ctl.signal.aborted) {
+        try {
+          await refreshMessages(); // whatever was sent while the stream was down
+          await streamSSE(
+            "/messages/stream",
+            undefined,
+            (e) => {
+              if (e.event !== "message") return;
+              delay = 1_000;
+              const m = e.data as StaffMessage;
+              setMessages((cur) => (cur?.some((x) => x.id === m.id) ? cur : [m, ...(cur ?? [])]));
+            },
+            ctl.signal,
+          );
+        } catch {
+          /* dropped: back off and reconnect */
+        }
+        if (ctl.signal.aborted) return;
+        await new Promise((r) => setTimeout(r, delay));
+        delay = Math.min(delay * 2, 30_000);
+      }
+    })();
+    return () => ctl.abort();
+  }, [session, refreshMessages]);
+
+  // Coming back to the tab (or the network) shows anything missed, urgent toasts included.
+  useEffect(() => {
+    if (!session) return;
+    const back = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    window.addEventListener("online", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+      window.removeEventListener("online", back);
+    };
+  }, [session, refresh]);
 
   useEffect(() => {
     const s = getSession();
@@ -112,7 +179,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, achievementsError, launchWindow, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, ready, achievements, achievementsError, launchWindow, journey, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

@@ -16,7 +16,7 @@ import { ApiError, post, useApi } from "@/lib/api";
 import { num, time, usd } from "@/lib/format";
 import { costLines, hasSpend, SHARED_FACTOR, totalPay, warningsKey } from "@/lib/launch";
 import { clock, useNow, useTeam } from "@/lib/team";
-import type { Alliance, ChannelBuy, ChannelCatalogue, FormState, Launch, LaunchBudget, LaunchWindow } from "@/lib/types";
+import type { Alliance, ApproachReply, ChannelBuy, ChannelCatalogue, FormState, Launch, LaunchBudget, LaunchWindow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
@@ -114,6 +114,7 @@ function Influencers({
   allZones,
   picked,
   ally,
+  deals,
   onChange,
 }: {
   cat: ChannelCatalogue;
@@ -121,6 +122,7 @@ function Influencers({
   allZones: string[];
   picked: ChannelBuy[];
   ally: Ally;
+  deals: ApproachReply[];
   onChange: (v: ChannelBuy[]) => void;
 }) {
   const [interest, setInterest] = useState("all");
@@ -177,8 +179,9 @@ function Influencers({
         {shown.map((i) => {
           const buy = picked.find((b) => b.id === i.id);
           const off = outside(i.zones);
+          const deal = deals.find((d) => d.influencer_id === i.id);
           return (
-            <Panel key={i.id} className={cn("space-y-3 p-4", buy && "border-primary")}>
+            <Panel key={i.id} className={cn("space-y-3 p-4", buy && "border-section")}>
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{i.name}</p>
@@ -191,7 +194,15 @@ function Influencers({
               <dl className="grid grid-cols-2 gap-2 text-sm">
                 <div>
                   <dt className="text-muted-foreground">Costo</dt>
-                  <dd className="num font-medium">{usd(i.cost_usd)}</dd>
+                  <dd className="num font-medium">
+                    {deal ? (
+                      <>
+                        {usd(deal.price_usd ?? i.cost_usd)} <span className="text-xs font-normal text-success">acuerdo</span> <s className="text-xs font-normal text-muted-foreground">{usd(i.cost_usd)}</s>
+                      </>
+                    ) : (
+                      usd(i.cost_usd)
+                    )}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">Alcance estimado</dt>
@@ -244,7 +255,7 @@ function Events({
         const buy = picked.find((b) => b.id === e.id);
         const off = !zones.includes(e.zone);
         return (
-          <Panel key={e.id} className={cn("space-y-3 p-4", buy && "border-primary")}>
+          <Panel key={e.id} className={cn("space-y-3 p-4", buy && "border-section")}>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{e.label_es}</p>
@@ -275,20 +286,22 @@ function Events({
   );
 }
 
-function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: ChannelCatalogue; form: FormState; ally: Ally; onLaunched: () => void }) {
+function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; cat: ChannelCatalogue; form: FormState; ally: Ally; deals: ApproachReply[]; onLaunched: () => void }) {
   const router = useRouter();
   const { session, refresh } = useTeam();
   const now = useNow();
   const [ig, setIg] = useState("");
   const [tt, setTt] = useState("");
-  const [influencers, setInfluencers] = useState<ChannelBuy[]>([]);
+  // FR-14: an accepted deal is already a channel in this launch (the team can still drop it).
+  const [influencers, setInfluencers] = useState<ChannelBuy[]>(() => deals.map((d) => ({ id: d.influencer_id })));
+  const dealFactors = Object.fromEntries(deals.map((d) => [d.influencer_id, d.price_factor ?? 1]));
   const [events, setEvents] = useState<ChannelBuy[]>([]);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const budget: LaunchBudget = { instagram_usd: toUsd(ig), tiktok_usd: toUsd(tt), influencers, events };
-  const lines = costLines(budget, cat);
+  const lines = costLines(budget, cat, dealFactors);
   const total = totalPay(lines);
   const zones = form.fields.zones ?? [];
   const closed = closedReason(w, now);
@@ -382,7 +395,7 @@ function Builder({ w, cat, form, ally, onLaunched }: { w: LaunchWindow; cat: Cha
       </Section>
 
       <Section title="Influencers" description="Llegan a gente con su mismo interés, en las zonas donde está su comunidad.">
-        <Influencers cat={cat} zones={zones} allZones={form.zones} picked={influencers} ally={ally} onChange={setInfluencers} />
+        <Influencers cat={cat} zones={zones} allZones={form.zones} picked={influencers} ally={ally} deals={deals} onChange={setInfluencers} />
       </Section>
 
       <Section title="Eventos universitarios" description="Costo y alcance fijos, personas de 18 a 25 años de esa zona.">
@@ -477,6 +490,7 @@ export default function Lanzar() {
   const form = useApi<FormState>("/form");
   // FR-16: 404 (or any error) means no alliance; the share toggle only shows with an ally.
   const alliance = useApi<Alliance>("/alliance");
+  const deals = useApi<ApproachReply[]>("/influencers/deals"); // FR-14: accepted deals, if any
   const ally = alliance.data?.ally ?? null;
 
   return (
@@ -498,8 +512,8 @@ export default function Lanzar() {
             form.reload();
           }}
         />
-      ) : win.data && cat.data && form.data && !alliance.loading ? (
-        <Builder w={win.data} cat={cat.data} form={form.data} ally={ally} onLaunched={win.reload} />
+      ) : win.data && cat.data && form.data && !alliance.loading && !deals.loading ? (
+        <Builder w={win.data} cat={cat.data} form={form.data} ally={ally} deals={deals.data ?? []} onLaunched={win.reload} />
       ) : (
         <Loading />
       )}

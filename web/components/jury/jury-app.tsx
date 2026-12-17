@@ -1,6 +1,7 @@
 "use client";
 
-import { ClipboardCheck, FileSearch, Menu, PanelLeft, PanelRight } from "lucide-react";
+import { ClipboardCheck, FileSearch, Images, Menu, PanelLeft, PanelRight } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -251,7 +252,7 @@ export function JuryApp() {
         </Sheet>
       )}
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-w-0 flex-1 flex-col xl:pr-4">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
           {(!isMd || !sidebarOpen) && (
             <Button
@@ -298,6 +299,12 @@ export function JuryApp() {
               )}
             </Button>
           )}
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/galeria" aria-label="Abrir la galería">
+              <Images />
+              <span className="hidden sm:inline">Galería</span>
+            </Link>
+          </Button>
           {team && (
             <Button
               variant={panelOpen ? "secondary" : "ghost"}
@@ -345,11 +352,11 @@ export function JuryApp() {
           <aside
             className={cn(
               "shrink-0 overflow-hidden border-l bg-surface/40 transition-[width] duration-200 ease-out",
-              panelOpen ? "w-[400px]" : "w-0 border-l-0",
+              panelOpen ? "w-[480px]" : "w-0 border-l-0",
             )}
             aria-hidden={!panelOpen}
           >
-            <div className="h-full w-[400px]">{panelOpen && panel}</div>
+            <div className="h-full w-[480px]">{panelOpen && panel}</div>
           </aside>
         ) : (
           <Sheet open={panelOpen} onOpenChange={setPanelOpen}>

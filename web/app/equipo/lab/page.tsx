@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CHANNEL_SUGGESTIONS } from "@/components/form-fields";
 import { EditableText, InlineList, InlineValue } from "@/components/canvas";
-import { Timeline } from "@/components/timeline";
 import { post, useApi } from "@/lib/api";
 import { num, pct, senderOf, time, usd } from "@/lib/format";
 import { clock, useNow, useTeam } from "@/lib/team";
@@ -32,7 +31,7 @@ const PARTS: { key: keyof FormFields | "price"; label: string }[] = [
 function Block({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-1 py-5 sm:grid-cols-[9rem_1fr] sm:gap-6">
-      <h3 className="pt-1.5 text-sm font-medium text-muted-foreground">{label}</h3>
+      <h3 className="pt-1.5 text-sm font-medium text-section">{label}</h3>
       <div className="min-w-0">{children}</div>
     </section>
   );
@@ -96,7 +95,7 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
       <div className="mt-4 flex items-center gap-3">
         <div className="flex flex-1 gap-1" aria-hidden>
           {PARTS.map((p, i) => (
-            <span key={p.key} className={cn("h-1 flex-1 rounded-full transition-colors duration-300", i < done ? "bg-foreground" : "bg-surface-2")} />
+            <span key={p.key} className={cn("h-1 flex-1 rounded-full transition-colors duration-300", i < done ? "bg-section" : "bg-surface-2")} />
           ))}
         </div>
         <span className="num shrink-0 text-sm text-muted-foreground">
@@ -210,7 +209,7 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
     <div className="divide-y rounded-xl border">
       <section className="p-4">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-sm font-medium text-muted-foreground">Te escribieron</h3>
+          <h3 className="text-sm font-medium text-section">Te escribieron</h3>
           <Link href="/equipo/casos" className="text-sm text-muted-foreground hover:text-foreground">
             {open.length ? `${open.length} sin responder` : "Ver casos"}
           </Link>
@@ -238,7 +237,7 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
       </section>
       {cp && (
         <section className="p-4">
-          <h3 className="text-sm font-medium text-muted-foreground">Próxima entrega</h3>
+          <h3 className="text-sm font-medium text-section">Próxima entrega</h3>
           <p className="mt-1.5 text-sm font-medium">{cp.title.replace(/^Checkpoint \d+: /, "")}</p>
           <ul className="mt-2 space-y-1">
             {cp.deliverables.map((d) => {
@@ -257,7 +256,7 @@ function Pending({ hyps }: { hyps: Hypothesis[] | null }) {
         </section>
       )}
       <section className="p-4">
-        <h3 className="text-sm font-medium text-muted-foreground">Apuesta principal</h3>
+        <h3 className="text-sm font-medium text-section">Apuesta principal</h3>
         {bet ? (
           <p className="mt-1.5 text-sm">{bet.statement}</p>
         ) : (
@@ -280,7 +279,7 @@ function Launches({ launches }: { launches: Launch[] | null }) {
   return (
     <section className="rounded-xl border p-4">
       <div className="flex items-baseline justify-between">
-        <h3 className="text-sm font-medium text-muted-foreground">Compradores por lanzamiento</h3>
+        <h3 className="text-sm font-medium text-section">Compradores por lanzamiento</h3>
         <Link href="/equipo/metricas" className="text-sm text-muted-foreground hover:text-foreground">
           Mercado →
         </Link>
@@ -292,7 +291,7 @@ function Launches({ launches }: { launches: Launch[] | null }) {
             <div key={n} className="flex flex-1 flex-col items-center gap-1">
               <span className="num text-sm text-muted-foreground">{l ? num(l.traction.buyers) : ""}</span>
               <div
-                className={cn("w-full rounded-sm", l ? (l === last ? "bg-foreground" : "bg-muted-foreground") : "border border-dashed")}
+                className={cn("w-full rounded-sm", l ? (l === last ? "bg-section" : "bg-section/40") : "border border-dashed")}
                 style={{ height: l ? `${Math.max(4, (l.traction.buyers / max) * 52)}px` : "4px" }}
               />
               <span className="num text-sm text-faint">L{n}</span>
@@ -312,16 +311,8 @@ export default function Lab() {
   const form = useApi<FormState>("/form");
   const launches = useApi<Launch[]>("/launches");
   const hyps = useApi<Hypothesis[]>("/hypotheses");
-  const { schedule } = useTeam();
   return (
     <div className="space-y-8">
-      {schedule && (
-        <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          <div className="min-w-[48rem] px-12">
-            <Timeline schedule={schedule} />
-          </div>
-        </div>
-      )}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {form.data ? <Canvas form={form.data} reload={form.reload} /> : <div className="h-96" aria-busy="true" />}
         <aside className="space-y-4">

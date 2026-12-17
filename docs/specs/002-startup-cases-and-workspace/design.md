@@ -83,6 +83,7 @@ The agent tool `resolve_case` (later ticket) drafts the same payload and uses th
 | `GET/POST /workspace` · `POST /workspace/deck` | team | FR-18 |
 | `GET /organizer/cases` · `POST /organizer/cases` (publish live) · `POST /organizer/cases/reload` | organizer, juror (publish) | FR-01, FR-03, FR-21 |
 | `GET /jury/teams/{id}/cases|forms|workspace|cash` | juror, mentor, organizer | FR-20 |
+| `GET /jury/case-resolutions/{id}/assessment` | juror, organizer | Advisory AI reading of a resolution, or `null`. Table `case_assessment` (migration 028): append-only, no team policy, so a team token reads zero rows. The agent writes it after `POST /cases/{instance}/resolution` returns, with the `assessor` role (Sonnet) and prompt `case_assessor`. Same rules as 001 FR-07: untrusted team text in `<team_resolution>`, schema-checked output with one retry, injection flag, silent skip when the agent is off. FR-09 |
 
 ## 5. Web app (FR-15, FR-16, NFR-01, NFR-02)
 
@@ -131,7 +132,8 @@ Profile interviews (FR-13), influencers (FR-14) and buyer feedback (FR-25) need 
 | FR-11, FR-17 | §1 engine boundary, §2 `launch` |
 | FR-15, FR-16, NFR-01, NFR-02 | §5 |
 | FR-18, FR-22, FR-23, FR-28 | §2, §4 |
-| FR-09, FR-10, FR-13, FR-14, FR-20, FR-25, FR-27 | §7 (later) |
+| FR-14 | §10 |
+| FR-09, FR-10, FR-13, FR-20, FR-25, FR-27 | §7 (later) |
 | FR-15 (rev 2), NFR-01 (rev 2) | §9.5 |
 | FR-29, BR-13 | §9.3 |
 | FR-30, FR-31, BR-12, NFR-07 | §9.1 |
@@ -173,6 +175,14 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 - Each template gains `sender {name_es, role_es}` and `exhibit` (`zone_conversion | channel_cac | unit_margin | cash_runway | none`). The exhibit is drawn in the browser from the team's own launches, form and cash. No new numbers are invented (FR-07).
 - The resolution is 4 steps on the client: Diagnose (questions + diagnosis + evidence) → Options (≥ 2, pros and cons) → Decide (choice, rationale, product changes) → Impact (field diff + cash charge preview, then confirm). There's one `POST /cases/{id}/resolution` at the end, unchanged.
 
+### 9.4b Wording pass (FR-07)
+
+- `cases/wording.py` rewrites a filled narrative (`service.fill`) with Haiku (gateway role `case_wording`, prompt `case_wording.md`). Off by default (`GTMLAB_CASE_WORDING_LLM=1` turns it on). The model only changes tone: the engine's numbers, zones and outcomes are never inputs it can alter (ADR-0001).
+- Guard: the rewrite is accepted only if its set of numbers equals the original's (verbatim, same separators), every string value from the trigger (zone and channel names) is still in it, it has no `{}` or tags, and it is at most 1.5x as long. Otherwise, and on kill switch, spend cap, refusal, timeout (8 s) or any backend error, the reader gets the deterministic narrative.
+- Cache: table `case_wording`, key = sha256 of (prompt version, model, deterministic text), append-only. The same inputs give the same text and the model is called once per narrative. Fallbacks are not stored; a failed hash is remembered in-process so a poll doesn't repeat a paid call.
+- `GET /cases` rewrites open cases outside the DB transaction. Staff views (`/jury/teams/{id}/company`) read the cache only. Each case carries `narrative_source` (`template` or `llm`).
+- Cost: one Haiku call of about 400 input and 150 output tokens per case instance (about USD 0.001), inside NFR-04.
+
 ### 9.5 Web layout and theme (FR-15 rev 2, NFR-01 rev 2)
 
 - **Shell:** a top **event bar** (team, current stage, countdown to the next checkpoint or launch close, cash, messages, agent button), then horizontal tabs (Lab, Casos, Mercado, Caja, Decisiones, Pitch), then the page. On phones the tabs scroll horizontally. The agent opens in a right-side drawer (a bottom sheet on phones).
@@ -194,6 +204,23 @@ Computed in the browser from `GET /form`, `GET /launches` and `GET /cases`. Ther
 - HTTP: schedule save → checkpoint deadline and open case deadline move, a resolved case doesn't (`test_002_fr30_*`). Messages: broadcast vs targeted visibility, withdrawal, 403 for team send (`test_002_fr32_*`).
 - Pure: schedule validation, plus "current stage and next deadline at time t" (`test_002_fr31_*`).
 
-## 10. Changelog
+## 10. Influencer approach (FR-14, BR-05, BR-06, NFR-03)
 
+Built after the 2026-12-15 sync. The influencer roster and price formula already exist (003 design §2.4); this adds the approach and reply.
+
+- **Config** (`influencer_approach` in `config/market.yaml`): per approach (`collab`, `discount_code`, `paid_post`, `ambassador`) a `price_factor`, `accept_at`, `counter_at` (null = never counters); fit weights; closed pitch categories with Spanish keywords and a fit `bonus`. Nothing is hard-coded.
+- **Price (BR-06):** `price = round(followers / 1000 × cost_per_k_usd × price_factor, 2)`. A counter offers `paid_post` at its own factor. No other price is ever offered.
+- **Pitch** (optional, ≤ 500 chars) is classified by keywords into one closed category (`audience`, `value`, `authentic`, `pushy`, `none`). No LLM classifies it; the text itself never reaches the reply logic.
+- **Fit** = `w_interest × (influencer interest in the team's classified interests) + w_zone × (share of the influencer's zones the team sells in) + pitch bonus`, from the team's current classified canvas (keyword path, the same one the interviews use). The reply is `accept` when fit ≥ `accept_at`, `counter` when fit ≥ `counter_at`, otherwise `decline`. Same canvas, approach and pitch category give the same reply (NFR-03).
+- **Wording** (Haiku role `influencer`, off on the fake backend unless `GTMLAB_INFLUENCER_LLM` is set) rewords a deterministic Spanish template. The model gets the decision and price as facts; its text is used only when it passes checks (non-empty, ≤ 400 chars, contains the exact price and no other amount). Anything else falls back to the template.
+- **Data:** `influencer_approach` (append-only, RLS like `interview`): team, influencer, approach, pitch category, input key, fit, decision, offered approach, price, wording, `after_launch` (launches done when asked). Repeating the same input returns the stored row.
+- **Deal to channel:** the latest `accept` (or `counter`, once the team accepts it with `POST /influencers/approaches/{id}/accept`) for an influencer becomes a deal. In the next launch that includes this influencer, the engine charges the deal price through the existing per-channel `cost_factors`. A deal is used up by the first launch that includes the influencer after it was made. Cash is charged at launch (BR-10), never at the reply.
+- **HTTP:** `GET /influencers/approaches/options`, `GET /influencers/approaches`, `POST /influencers/approaches`, `POST /influencers/approaches/{id}/accept`, `GET /influencers/deals`.
+- **Web:** inside Mercado › Canales (roster) and Lanzar. The `/equipo` hub lists it as a side quest (#103).
+- **Tests:** `test_002_fr14_*`.
+
+## 11. Changelog
+
+- 2026-12-17: FR-09 designed and built (issue #90): `case_assessment`, `cases/assessor.py`, route in §4, eval suite `case_assessor`. No verdict in the output, only strengths, gaps and a rationale, so it does not anchor the juror (ADR-0004).
 - 2026-12-15: status synced with `main`. §7 "out of this pass" is partly done: interviews (FR-13, PR #48) and the jury and organizer screens (FR-20, FR-21) exist. Still not built: advisory assessment and juror ruling of case resolutions (FR-09, FR-10, `case_ruling` has no code), influencer approach (FR-14), buyer feedback texts (FR-25), the decision tree view (FR-16) and the `resolve_case` agent tool (dropped with the coach, 004 FR-10). The coach router in the §1 diagram no longer exists. See the 002 requirements changelog for the full list.
+- 2026-12-17: added §10 influencer approach (FR-14, #91).

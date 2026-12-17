@@ -57,7 +57,7 @@ export type AchievementsOverview = {
   }[];
 };
 
-export type AgentStatus = { enabled: boolean; spent_usd: string };
+export type AgentStatus = { enabled: boolean; spent_usd: string; cap_usd: string; warning: boolean };
 
 /** Body of `POST /staff/messages` (routers/event.py MessageIn). `targets: null` = every team. */
 export type StaffMessageIn = {

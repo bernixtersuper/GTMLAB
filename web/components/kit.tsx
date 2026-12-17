@@ -20,7 +20,7 @@ export function Section({
   return (
     <section className={cn("space-y-4", className)}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 border-l-2 border-section pl-3">
           <h3>{title}</h3>
           {description && <p className="mt-1 text-muted-foreground">{description}</p>}
         </div>
@@ -44,14 +44,16 @@ export function Stat({
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
-  tone?: "success" | "warning" | "danger";
+  tone?: "accent" | "success" | "warning" | "danger";
 }) {
   return (
     <div className="rounded-xl border bg-surface px-4 py-3">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "num mt-0.5 font-heading text-2xl",
+          "num mt-0.5 font-heading text-[1.75rem] leading-tight",
+          !tone && "text-foreground",
+          tone === "accent" && "text-section",
           tone === "success" && "text-success",
           tone === "warning" && "text-warning",
           tone === "danger" && "text-danger",
@@ -72,7 +74,7 @@ export function Pill({ tone = "neutral", children }: { tone?: Tone; children: Re
       className={cn(
         "inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-sm font-medium whitespace-nowrap",
         tone === "neutral" && "bg-muted text-muted-foreground",
-        tone === "accent" && "bg-primary-soft text-primary",
+        tone === "accent" && "bg-surface-2 text-section",
         tone === "success" && "bg-success-soft text-success",
         tone === "warning" && "bg-warning-soft text-warning",
         tone === "danger" && "bg-danger-soft text-danger",
@@ -184,7 +186,7 @@ export function Chips({
             className={cn(
               "h-9 rounded-full border px-3.5 text-sm font-medium transition-colors",
               on
-                ? "border-primary bg-primary-soft text-primary"
+                ? "border-section bg-surface-2 text-foreground"
                 : "bg-surface text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >

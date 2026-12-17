@@ -51,7 +51,7 @@ export default function Resumen() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Producto" value={form.data ? `v${form.data.version}` : "-"} hint={form.data?.fields.name} />
         <Stat label="Lanzamientos" value={ls.length} />
-        <Stat label="Casos resueltos" value={`${resolved.length} de ${cases.data?.length ?? 0}`} />
+        <Stat tone="accent" label="Casos resueltos" value={`${resolved.length} de ${cases.data?.length ?? 0}`} />
         <Stat label="Caja" value={usd(cash?.balance_usd)} />
       </div>
 
@@ -115,7 +115,7 @@ export default function Resumen() {
               <ol className="relative space-y-0 border-l-2 border-border pl-5">
                 {rows.reverse().map(({ e, text }, i) => (
                   <li key={i} className="relative py-2">
-                    <span className="absolute top-4 -left-[1.625rem] size-2.5 rounded-full border-2 border-background bg-primary" />
+                    <span className="absolute top-4 -left-[1.625rem] size-2.5 rounded-full border-2 border-background bg-section" />
                     <p>{text}</p>
                     <p className="num text-sm text-muted-foreground" title={dateTime(e.at)}>
                       {time(e.at)}

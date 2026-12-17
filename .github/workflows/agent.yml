@@ -2,10 +2,10 @@ name: agent
 
 on:
   pull_request:
-    paths: ["agent/**", ".github/workflows/agent.yml"]
+    paths: ["agent/**", "config/**", ".github/workflows/agent.yml"]
   push:
     branches: [main]
-    paths: ["agent/**"]
+    paths: ["agent/**", "config/**"]
 
 permissions:
   contents: read

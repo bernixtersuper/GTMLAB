@@ -6,7 +6,6 @@ locals {
   account = data.aws_caller_identity.me.account_id
   cors = concat(
     ["https://${aws_cloudfront_distribution.api.domain_name}"],
-    local.web ? ["https://${local.web_host}"] : [],
     var.extra_cors_origins,
   )
 }
@@ -71,10 +70,22 @@ resource "aws_iam_role_policy" "execution_secrets" {
   })
 }
 
-# Task role: only InvokeModel on the global inference profiles of the two models (ADR-0009). Global
+# Task role: only InvokeModel on the global inference profiles of var.models (ADR-0009, ADR-0011). Global
 # profiles need three grants: the profile, the in-region model and the region-less global model.
 locals {
   profiles = { for m in var.models : m => "arn:aws:bedrock:${var.region}:${local.account}:inference-profile/global.${m}" }
+}
+
+resource "terraform_data" "models_allowed" {
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        contains(var.models, trimprefix(var.model_fast, "global.")),
+        contains(var.models, trimprefix(var.model_smart, "global.")),
+      ])
+      error_message = "model_fast and model_smart must be in var.models, or the task role cannot invoke them."
+    }
+  }
 }
 
 resource "aws_iam_role" "task" {
@@ -142,10 +153,13 @@ resource "aws_ecs_task_definition" "agent" {
     name         = "agent"
     image        = "${aws_ecr_repository.agent.repository_url}:${var.image_tag}"
     essential    = true
+    stopTimeout  = 30 # SIGTERM to SIGKILL; above uvicorn's --timeout-graceful-shutdown (10 s)
     portMappings = [{ containerPort = 8000, protocol = "tcp" }]
     environment = [
       { name = "GTMLAB_LLM_BACKEND", value = var.llm_backend },
       { name = "GTMLAB_AWS_REGION", value = var.region },
+      { name = "GTMLAB_MODEL_FAST", value = var.model_fast },
+      { name = "GTMLAB_MODEL_SMART", value = var.model_smart },
       { name = "GTMLAB_SPEND_CAP_USD", value = tostring(var.spend_cap_usd) },
       { name = "GTMLAB_CORS_ORIGINS", value = jsonencode(local.cors) },
       { name = "GTMLAB_CHECKPOINTS_PATH", value = "/config/checkpoints.yaml" },
@@ -181,7 +195,7 @@ resource "aws_lb_target_group" "agent" {
   protocol             = "HTTP"
   target_type          = "ip"
   vpc_id               = aws_vpc.main.id
-  deregistration_delay = 30
+  deregistration_delay = 15 # SSE streams end on SIGTERM and reconnect; a longer drain buys nothing
   health_check {
     path                = "/health"
     healthy_threshold   = 2
@@ -221,6 +235,11 @@ resource "aws_ecs_service" "agent" {
   deployment_circuit_breaker {
     enable   = true
     rollback = true
+  }
+  # The deploy workflow (github.tf) registers a new task definition revision per image and points the
+  # service at it, so Terraform must not move the service back to the revision in its state.
+  lifecycle {
+    ignore_changes = [task_definition]
   }
   depends_on = [aws_lb_listener.http]
 }

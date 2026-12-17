@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gtmlab_agent.app import create_app
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
 
 DECISION = {
@@ -62,7 +63,7 @@ def test_fr14_answer_uses_tools_and_streams(make):
     text = "".join(e["data"] for e in events if e["event"] == "token")
     assert text == "Pivotearon por el CAC [d:x]."
     assert events[-1]["event"] == "done"
-    assert fake.calls[0]["model"] == "global.anthropic.claude-haiku-5-5"
+    assert fake.calls[0]["model"] == pricing.SMART
 
 
 def test_fr14_tools_cannot_read_another_teams_rows(make):
@@ -119,6 +120,18 @@ def test_nfr01_kill_switch_returns_503(make):
         assert r.status_code == 503 and fake.calls == []
     finally:
         c.post("/organizer/agent", headers=org, json={"enabled": True})
+
+
+def test_nfr01_organizer_status_reports_cap_and_default_is_150(make, settings):
+    from decimal import Decimal
+
+    assert settings.spend_cap_usd == Decimal("150")
+    c, _ = make([])
+    r = c.get("/organizer/agent", headers=auth(c, "ORG001"))
+    body = r.json()
+    assert r.status_code == 200 and body["enabled"] is True
+    assert body["cap_usd"] == "150" and isinstance(body["warning"], bool)
+    assert "spent_usd" in body
 
 
 def test_fr14_unknown_team_404(make):

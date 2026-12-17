@@ -4,9 +4,13 @@ spec 003 FR-07).
 Platform router: no LLM, never blocked by the kill switch (001 design §4.4).
 """
 
+import asyncio
+from collections.abc import AsyncIterator
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
 
 from gtmlab_agent import schedule
@@ -136,6 +140,76 @@ async def messages(ctx: CurrentCtx, request: Request) -> list[dict[str, Any]]:
             )
         ).fetchall()
     return [_row(r, staff) for r in rows]
+
+
+# How often a stream looks for new rows, and how often it says "still here" so an idle proxy
+# (ALB idle timeout is 60 s by default) keeps the connection open.
+STREAM_POLL_S = 1.0
+STREAM_HEARTBEAT_S = 20.0
+STREAM_LOOKBACK_S = 30  # a transaction that commits late still carries its earlier created_at
+
+
+async def _since(pool: Any, ctx: Ctx, cursor: datetime) -> list[dict[str, Any]]:
+    async with scoped_tx(pool, ctx) as conn:
+        return await (
+            await conn.execute(
+                f"select {MESSAGE_COLS} from staff_message m"
+                " left join staff_message_withdrawal w on w.message_id = m.id"
+                " where w.message_id is null"
+                "   and m.created_at > %s::timestamptz - make_interval(secs => %s)"
+                " order by m.created_at",
+                (cursor, STREAM_LOOKBACK_S),
+            )
+        ).fetchall()
+
+
+async def message_feed(
+    request: Request,
+    ctx: Ctx,
+    poll_s: float = STREAM_POLL_S,
+    heartbeat_s: float = STREAM_HEARTBEAT_S,
+) -> AsyncIterator[ServerSentEvent]:
+    """New staff messages for `ctx`, as they are created. Same RLS scope as `GET /messages`.
+
+    A short DB poll instead of LISTEN/NOTIFY: NOTIFY needs one pinned connection per open tab
+    (the pool has 10), and a poll is one cheap indexed query per second per tab that works the
+    same behind any number of tasks. Nothing before the connect is replayed; the client refetches
+    `/messages` when it (re)connects.
+    """
+    staff = ctx.role != "team"
+    pool = request.app.state.pool
+    async with scoped_tx(pool, ctx) as conn:
+        row = await (await conn.execute("select now() as t")).fetchone()
+    assert row
+    cursor: datetime = row["t"]
+    sent = {r["id"] for r in await _since(pool, ctx, cursor)}  # already on screen via /messages
+    idle = 0.0
+    stop: asyncio.Event = request.app.state.shutdown
+    yield ServerSentEvent(comment="connected")
+    while not stop.is_set():
+        rows = await _since(pool, ctx, cursor)
+        fresh = [r for r in rows if r["id"] not in sent]
+        for r in fresh:
+            sent.add(r["id"])
+            cursor = max(cursor, r["created_at"])
+            yield ServerSentEvent(event="message", data=_row(r, staff))
+        sent = {i for i in sent if any(r["id"] == i for r in rows)}
+        idle = 0.0 if fresh else idle + poll_s
+        if idle >= heartbeat_s:
+            idle = 0.0
+            yield ServerSentEvent(comment="keep-alive")
+        try:
+            await asyncio.wait_for(stop.wait(), poll_s)
+        except TimeoutError:
+            continue
+        return  # server shutting down: end the response, the client reconnects
+
+
+@router.get("/messages/stream", response_class=EventSourceResponse)
+async def messages_stream(ctx: CurrentCtx, request: Request) -> AsyncIterator[ServerSentEvent]:
+    """Live staff messages for an open page (SSE). Teams get what `GET /messages` would show them."""
+    async for e in message_feed(request, ctx):
+        yield e
 
 
 @router.post("/organizer/messages/{message_id}/withdraw")

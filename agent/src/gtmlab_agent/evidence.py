@@ -42,6 +42,8 @@ from typing import Any, TypedDict
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow
 
+from gtmlab_agent.engine import poll
+
 Conn = AsyncConnection[DictRow]
 
 ADAPT_KINDS = ("pivot", "persevere", "product", "price", "channel", "icp", "expansion", "case")
@@ -81,6 +83,7 @@ CASH_ES = {
 }
 
 SURVEY_KIND_ES = {
+    "poll": "Encuesta con opciones",
     "interest": "Pregunta de interés",
     "behaviour": "Pregunta por lo que ya hacen",
     "hypothetical": "Pregunta hipotética (¿lo comprarías?)",
@@ -398,6 +401,23 @@ async def submissions(conn: Conn, team_id: str, checkpoint: str | None, __: set[
     return out
 
 
+def poll_summary(res: dict[str, Any]) -> str:
+    """One line for an encuesta con opciones: each option's share, and for the top one the
+    archetype that answered it most."""
+    d = poll.digest(res)
+    mode = "una sola opción" if d["answer_mode"] == "single" else "varias opciones"
+    parts = []
+    for o in d["options"]:
+        tag = " (hipotética)" if o["hypothetical"] else ""
+        parts.append(f"«{o['text']}»{tag} {_num(Decimal(str(o['pct'])))}%")
+    out = f"Encuesta de opciones ({mode}, {d['sample_size']} personas): " + "; ".join(parts) + "."
+    top = max(d["options"], key=lambda o: o["pct"], default=None)
+    if top and top["best_archetype"]:
+        b = top["best_archetype"]
+        out += f" La opción más elegida la eligieron más {b['label_es']} ({_num(Decimal(str(b['pct'])))}%)."
+    return out
+
+
 async def surveys(conn: Conn, team_id: str, _: str | None, __: set[str]) -> list[Row]:
     """The team's encuestas (FR-13): the question, its kind and how many said yes."""
     rows = await (
@@ -411,7 +431,9 @@ async def surveys(conn: Conn, team_id: str, _: str | None, __: set[str]) -> list
     for r in rows:
         res = r["result"] or {}
         kind = SURVEY_KIND_ES.get(r["question_kind"], r["question_kind"])
-        if r["gap"]:
+        if r["question_kind"] == "poll":
+            summary = poll_summary(res)
+        elif r["gap"]:
             summary = f"{kind}. El mercado no tenía ese dato: quedó pedido a la organización."
         else:
             n, yes = int(res.get("sample_size", 0)), int(res.get("yes", 0))

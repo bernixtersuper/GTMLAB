@@ -5,11 +5,12 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 
-from gtmlab_agent import achievements, consigna, schedule, social, verticals
+from gtmlab_agent import achievements, consigna, schedule, shutdown, social, verticals
 from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
@@ -29,7 +30,9 @@ from gtmlab_agent.routers import (
     company,
     decisions,
     event,
+    influencers,
     interviews,
+    journey,
     jury,
     jury_llm,
     launches,
@@ -41,8 +44,12 @@ from gtmlab_agent.routers import (
     strategy,
     surveys,
 )
+from gtmlab_agent.routers import (
+    gallery as gallery_routes,
+)
 from gtmlab_agent.routers import social as social_routes
 from gtmlab_agent.settings import Settings
+from gtmlab_agent.textguard import TextGuardMiddleware, data_error_handler
 
 
 def _backend(settings: Settings) -> Backend:
@@ -98,6 +105,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.verticals = await verticals.load_config(Path(settings.verticals_path))
         app.state.achievements = await achievements.load_config(Path(settings.achievements_path))
         app.state.pool = pool
+        app.state.shutdown = asyncio.Event()  # set on SIGTERM/SIGINT; long streams end on it
+        restore_signals = shutdown.install(app.state.shutdown)
         app.state.settings = settings
         app.state.clock = _clock(settings.clock_start)  # tests may override
         app.state.gateway = Gateway(
@@ -109,9 +118,13 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         try:
             yield
         finally:
+            app.state.shutdown.set()
+            restore_signals()
             await pool.close()
 
     app = FastAPI(title="GTM Lab agent", lifespan=lifespan)
+    app.add_exception_handler(psycopg.DataError, data_error_handler)
+    app.add_middleware(TextGuardMiddleware)  # inside CORS, so its 422 still carries CORS headers
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -129,12 +142,15 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(event.router)
     app.include_router(rubric.router)
     app.include_router(social_routes.router)
+    app.include_router(gallery_routes.router)
     app.include_router(market.router)
     app.include_router(market_events.router)
     app.include_router(surveys.router)
     app.include_router(interviews.router)
+    app.include_router(influencers.router)
     app.include_router(strategy.router)
     app.include_router(alliances.router)
+    app.include_router(journey.router)
     if settings.agent_enabled:  # AGENT_ENABLED=0 boots platform routers only (design §4.4)
         app.include_router(jury_llm.router)
         app.include_router(market_chat.router)

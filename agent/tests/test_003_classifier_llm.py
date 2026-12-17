@@ -133,9 +133,10 @@ def test_003_fr18_schema_enums_are_closed_to_the_vertical_and_config(cfg):
     assert set(s["required"]) == set(props)
 
 
-def test_003_fr18_classifier_role_is_haiku_low_effort():
+def test_003_fr18_classifier_role_is_fast_medium_effort_at_temperature_zero():
     role = ROLES["classifier"]
-    assert role.model == pricing.HAIKU and role.effort == "low"
+    assert role.model == pricing.FAST and role.effort == "medium"
+    assert role.temperature == 0.0 and not role.thinking
 
 
 # ---- LLM path through the cache ----
@@ -146,8 +147,8 @@ async def test_003_fr18_llm_path_parses_output_and_stores_method_llm(cfg, cpool,
     llm = classify_llm.LLMClassifier(gateway(cpool, fake))
     inp = canvas("parse")
     out = await clf.classify_with_meta(cpool, inp, cfg, team_id="ll-a", llm=llm)
-    assert len(fake.calls) == 1 and fake.calls[0]["model"] == pricing.HAIKU
-    assert out.method == "llm" and out.model == pricing.HAIKU
+    assert len(fake.calls) == 1 and fake.calls[0]["model"] == pricing.FAST
+    assert out.method == "llm" and out.model == pricing.FAST
     f = out.form
     assert f.interests == frozenset({"idiomas", "examenes_internacionales"})
     assert (f.target_age_min, f.target_age_max) == (18, 25)
@@ -161,7 +162,7 @@ async def test_003_fr18_llm_path_parses_output_and_stores_method_llm(cfg, cpool,
         "select method, model from classification where input_hash = %s",
         (clf.input_hash(inp),),
     )
-    assert stored == [("llm", pricing.HAIKU)]
+    assert stored == [("llm", pricing.FAST)]
 
 
 async def test_003_fr18_second_classify_makes_no_llm_call(cfg, cpool):
@@ -183,8 +184,8 @@ async def test_003_fr18_llm_call_is_logged_with_usd(cfg, cpool, settings):
         "select role, model, input_tokens, output_tokens, usd from llm_call"
         " where role = 'classifier' order by id desc limit 1",
     )
-    assert logged and logged[0][:4] == ("classifier", pricing.HAIKU, 900, 80)
-    assert logged[0][4] == pricing.usd(pricing.HAIKU, {"input_tokens": 900, "output_tokens": 80})
+    assert logged and logged[0][:4] == ("classifier", pricing.FAST, 900, 80)
+    assert logged[0][4] == pricing.usd(pricing.FAST, {"input_tokens": 900, "output_tokens": 80})
 
 
 async def test_003_fr18_canvas_is_wrapped_as_untrusted_data(cfg, cpool):
@@ -344,7 +345,7 @@ def test_003_fr18_staff_endpoint_uses_the_llm_classifier_when_enabled(settings):
             r = c.get(url, headers=auth(c, "LLORG1"))
             assert r.status_code == 200, r.text
             body = r.json()
-            assert body["method"] == "llm" and body["model"] == pricing.HAIKU
+            assert body["method"] == "llm" and body["model"] == pricing.FAST
             assert body["interests"] == ["examenes_internacionales", "idiomas"]
     assert len(fake.calls) == 1
 
@@ -426,7 +427,7 @@ async def test_003_fr18_eval_runner_grades_classifier_cases_without_cache(cpool,
     assert [c["pass"] for c in result.cases] == [True, False, False]
     assert result.cases[1]["fails"] == ["injection_suspected=False"]
     assert result.prompt_version.startswith("classifier-v")
-    assert result.model == pricing.HAIKU and Decimal(result.usd) > 0
+    assert result.model == pricing.FAST and Decimal(result.usd) > 0
     async with cpool.connection() as conn:
         roles = await (
             await conn.execute(

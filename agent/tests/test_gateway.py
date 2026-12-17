@@ -5,8 +5,9 @@ from decimal import Decimal
 import pytest
 
 from gtmlab_agent.context import Ctx
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply
-from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, PromptTooLarge
+from gtmlab_agent.llm.gateway import ROLES, AgentDisabled, Gateway, PromptTooLarge
 
 TEAM = Ctx(role="team", team_id="team-a", actor_id="team-a")
 USER = [{"role": "user", "content": "hola"}]
@@ -34,8 +35,8 @@ async def total_usd(pool):
 async def test_nfr07_every_call_logged_with_usd(fresh):
     fake = FakeLLM([text_reply("¡Hola!", input_tokens=1000, output_tokens=200, cache_read=10_000)])
     await gw(fresh, fake).complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
-    # Haiku 5.5 global profile: 0.10 in, 0.50 out, 0.01 cache read per MTok (ADR-0009)
-    assert await total_usd(fresh) == Decimal("0.000300")
+    # Opus 4.6 global profile: 5 in, 25 out, 0.50 cache read per MTok (ADR-0011)
+    assert await total_usd(fresh) == Decimal("0.015000")
 
 
 async def test_nfr07_role_picks_model_and_effort(fresh):
@@ -44,23 +45,52 @@ async def test_nfr07_role_picks_model_and_effort(fresh):
     await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
     await g.complete(role="assessor", ctx=None, system="s", messages=USER)
     assert [(c["model"], c["effort"]) for c in fake.calls] == [
-        ("global.anthropic.claude-haiku-5-5", "low"),
-        ("global.anthropic.claude-sonnet-5-5", "medium"),
+        (pricing.SMART, "high"),
+        (pricing.SMART, "high"),
     ]
+
+
+async def test_nfr07_roles_effort_temperature_and_thinking(fresh):
+    """Owner, 17 Dec: smart roles at high effort, fast roles at medium, classification at 0."""
+    smart = {"assessor", "brief", "jury_qa"}
+    for role, cfg in ROLES.items():
+        assert cfg.model == (pricing.SMART if role in smart else pricing.FAST), role
+        assert cfg.effort == ("high" if role in smart else "medium"), role
+    assert {r for r, c in ROLES.items() if c.temperature == 0.0} == {"classifier", "survey_options"}
+    # thinking only on single-shot smart roles; the jury Q&A tool loop and temperature-0 roles stay off
+    assert {r for r, c in ROLES.items() if c.thinking} == {"assessor", "brief"}
+    fake = FakeLLM([text_reply("a"), text_reply("b")])
+    g = gw(fresh, fake)
+    await g.complete(role="classifier", ctx=None, system="s", messages=USER)
+    await g.complete(role="assessor", ctx=None, system="s", messages=USER)
+    assert [(c["temperature"], c["thinking"]) for c in fake.calls] == [(0.0, False), (None, True)]
+
+
+async def test_nfr07_spend_status_warns_at_80_percent(fresh):
+    fake = FakeLLM([text_reply("x", input_tokens=1_000_000, output_tokens=0)])
+    g = gw(fresh, fake, cap=Decimal("10"))
+    assert (await g.spend_status())["warning"] is False
+    await g.complete(role="classifier", ctx=None, system="s", messages=USER)  # 1M in at 3/MTok = 3
+    s = await g.spend_status()
+    assert s == {"spent_usd": "3.000000", "cap_usd": "10", "warning": False}
+    async with fresh.connection() as conn:
+        await conn.execute("update llm_call set usd = 8")
+    s = await g.spend_status()
+    assert s["warning"] is True and s["cap_usd"] == "10" and g.cap_usd == Decimal("10")
 
 
 async def test_nfr07_kill_switch_trips_at_cap(fresh):
     g = gw(
         fresh,
-        FakeLLM([text_reply("x", input_tokens=1_000_000, output_tokens=0)] * 3),
-        cap=Decimal("0.20"),
+        FakeLLM([text_reply("x", input_tokens=100_000, output_tokens=0)] * 3),
+        cap=Decimal("0.60"),
     )
-    await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)  # 0.10
+    await g.complete(role="market_chat", ctx=TEAM, system="s", messages=USER)  # 0.30 (fast)
     await g.complete(
-        role="jury_qa", ctx=TEAM, system="s", messages=USER
-    )  # 0.20 >= cap: trips after
+        role="market_chat", ctx=TEAM, system="s", messages=USER
+    )  # 0.60 >= cap: trips after
     with pytest.raises(AgentDisabled):
-        await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
+        await g.complete(role="market_chat", ctx=TEAM, system="s", messages=USER)
     assert await g.agent_enabled() is False
 
 
@@ -69,7 +99,7 @@ async def test_nfr01_switch_off_means_no_backend_call(fresh):
     g = gw(fresh, fake)
     await g.set_agent_enabled(False, by="org-1")
     with pytest.raises(AgentDisabled):
-        await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
+        await g.complete(role="market_chat", ctx=TEAM, system="s", messages=USER)
     assert fake.calls == []
 
 
@@ -103,3 +133,16 @@ async def test_streaming_deltas_reach_callback(fresh):
         role="jury_qa", ctx=TEAM, system="s", messages=USER, on_delta=seen.append
     )
     assert "".join(seen) == out.text == "Hola equipo"
+
+
+async def test_llm_call_role_check_accepts_every_gateway_role(pool):
+    """Each migration that rewrites `llm_call_role_check` must keep earlier roles: after all
+    migrations, every role in ROLES is a valid `llm_call.role`."""
+    async with pool.connection() as conn:
+        for role in ROLES:
+            async with conn.transaction(force_rollback=True):
+                await conn.execute(
+                    "insert into llm_call (role, model, input_tokens, output_tokens, usd)"
+                    " values (%s, 'm', 0, 0, 0)",
+                    (role,),
+                )

@@ -28,6 +28,9 @@ The fixed synthetic population of about 10,000 **Personas** generated before the
 One synthetic consumer in the **Market**, with demographics, interests and an adopter type.
 _Avoid_: Agent (reserved for the coaching **Agent**), user, customer
 
+**Archetype** (UI: _arquetipo_):
+One of the 4 to 6 fixed, named groups of personas of a vertical, assigned by rules over zone, age, NSE, interests and budget. Every persona belongs to exactly one, so survey percentages by archetype are comparable across teams. _Avoid_: segment, cluster.
+
 **Form**:
 The team's structured description of its idea: problem, ICP, price, channels, beachhead.
 _Avoid_: Ficha (in English docs), pitch sheet, submission
@@ -138,3 +141,30 @@ _Avoid_: Agenda, run of show (once it lives in the app), virtual time
 **Staff message**:
 A one-way notice from an **Organizer**, **Mentor** or **Juror** to all or chosen **Teams**, marked info or urgent.
 _Avoid_: Chat, alert (alone), notification (for the stored message)
+
+## Team app
+
+**Hub**:
+The team's home screen at `/equipo`: one tile per step of the main quest plus a row of optional missions, each with its status (locked, current, done). Replaces the old row of tabs (spec 005).
+_Avoid_: Dashboard, menu
+
+**Side quest** (UI: _misión opcional_):
+An optional activity that is always open and sits outside the sequence: Social, Alianzas, Logros and Decisiones in the hub. Others (consultor, slide sorpresa, diario de la noche, fuck-up night) are run by staff and have no team page.
+_Avoid_: Extra, bonus
+
+**Main quest**:
+The required path of steps: Reglas, Lab, Validar, Lanzar y mercado, Casos, Caja, Pitch. A step unlocks when the previous one is done.
+
+**Round** (UI: _ronda_):
+One of the up to three launch windows. Once the second opens, the recurring steps (Lab, Validar, Lanzar y mercado, Casos) show "Ronda n/3", because teams go back to them between launches.
+_Avoid_: Iteration, sprint
+
+**Rules read** (UI: _reglas leídas_):
+The append-only, idempotent record that a team pressed "Ya leí las reglas". Lab stays locked until it exists. A team with later data counts as having read them.
+
+**Staff unlock**:
+An organizer's override that opens one step or all steps for a team, with a reason, written to the audit log. Locks guide navigation and never block saving.
+
+**Galería** (gallery):
+The page where every participant sees the pitches and social posts that teams published and reacts with six fixed SVG reactions. Closed to teams while they play; the organizer opens it. Reactions never feed scores.
+_Avoid_: Showcase, feed

@@ -50,7 +50,7 @@ export default function VerticalPicker() {
         api<{ verticals: Vertical[] }>("/verticals"),
       ]);
       if (mine.vertical) {
-        router.replace("/equipo/lab");
+        router.replace("/equipo");
         return;
       }
       setVerticals(all.verticals);
@@ -73,13 +73,13 @@ export default function VerticalPicker() {
       setUnlocked(pick.id);
       setPick(null);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => router.replace("/equipo/lab"), reduce ? 0 : UNLOCK_HOLD_MS);
+      setTimeout(() => router.replace("/equipo"), reduce ? 0 : UNLOCK_HOLD_MS);
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         // Already chosen (another device of the team) or the vertical filled up: re-read and decide.
         const mine = await api<VerticalChoice>("/vertical").catch(() => null);
         if (mine?.vertical) {
-          router.replace("/equipo/lab");
+          router.replace("/equipo");
           return;
         }
         await load();
@@ -115,12 +115,14 @@ export default function VerticalPicker() {
       </header>
 
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 py-3 md:py-8 lg:px-8">
-        <div className="max-w-2xl">
-          <h1 className="text-3xl sm:text-5xl">Elegí tu power-up.</h1>
-          <p className="mt-1 text-muted-foreground md:mt-4 md:text-lg">
-            Antes de arrancar, charlalo con tu equipo: la vertical que elijas es para toda la noche.
-          </p>
-          <B2CNote className="mt-2 md:mt-5" />
+        <div className="flex flex-col gap-2 md:gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          <div className="lg:max-w-2xl">
+            <h1 className="text-3xl sm:text-5xl">Elegí tu power-up.</h1>
+            <p className="mt-1 text-muted-foreground md:mt-4 md:text-lg">
+              Antes de arrancar, charlalo con tu equipo: la vertical que elijas es para toda la noche.
+            </p>
+          </div>
+          <B2CNote className="rounded-l-none border-l-2 border-l-brand lg:w-96 lg:shrink-0" />
         </div>
 
         {error && !pick && <p className="mt-6 text-danger" role="alert">{error}</p>}

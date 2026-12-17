@@ -41,4 +41,6 @@ class Backend(Protocol):
         output_format: dict[str, Any] | None,
         max_tokens: int,
         on_delta: OnDelta | None,
+        temperature: float | None = None,
+        thinking: bool = False,
     ) -> LLMResult: ...

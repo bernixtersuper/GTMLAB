@@ -1,5 +1,6 @@
 """Spec 002 platform routers (design §4): cases, form, cash, launches, hypotheses, retros,
-workspace. No LLM, never blocked by the kill switch (001 design §4.4)."""
+workspace. Never blocked by the kill switch (001 design §4.4). The only LLM call is the advisory
+assessment of a resolution (FR-09), run after the response and skipped when the agent is off."""
 
 import asyncio
 import dataclasses
@@ -9,15 +10,18 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from gtmlab_agent import company
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
+from gtmlab_agent.cases import wording
+from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.decisions import list_decisions
 from gtmlab_agent.engine import channels
 from gtmlab_agent.engine import config as market_config
 
@@ -64,24 +68,35 @@ async def list_cases(ctx: TeamCtx, request: Request) -> list[dict[str, Any]]:
         await cases.sync(conn, ctx.team_id, now, app.state.game)
         # FR-10, OQ-08: rulings stay hidden from the team until the event is over
         over = await cases.event_over(conn, app.state.game, now)
-        return await cases.list_cases(conn, ctx.team_id, now, rulings="team" if over else "hide")
+        items = await cases.list_cases(conn, ctx.team_id, now, rulings="team" if over else "hide")
+    # FR-07: outside the transaction, so a slow model call never holds a connection
+    return await wording.apply(
+        app.state.pool, app.state.gateway, items, enabled=app.state.settings.case_wording_llm
+    )
 
 
 @router.post("/cases/{instance_id}/resolution", status_code=201)
 async def resolve(
-    instance_id: str, body: cases.ResolutionIn, ctx: TeamCtx, request: Request
+    instance_id: str,
+    body: cases.ResolutionIn,
+    ctx: TeamCtx,
+    request: Request,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     app = request.app
     assert ctx.team_id
     try:
         async with scoped_tx(app.state.pool, ctx) as conn:
-            return await cases.resolve(
+            out = await cases.resolve(
                 conn, ctx.team_id, instance_id, body, now=app.state.clock(), game=app.state.game
             )
     except cases.CaseNotFound as e:
         raise HTTPException(404, "Ese caso no existe.") from e
     except company.InsufficientCash as e:
         raise _no_cash(e) from e
+    # FR-09: advisory assessment after the response; skipped silently if the agent is off
+    background.add_task(assess_resolution, app.state.pool, app.state.gateway, out["id"])
+    return out
 
 
 # ---- form (FR-08) ----
@@ -360,10 +375,11 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         ws = await company.workspace(conn, team_id)
         ws.pop("deck_path", None)
-        return {
-            "cases": await cases.list_cases(
-                conn, team_id, now, rulings="staff" if ctx.role != "mentor" else "hide"
-            ),
+        case_items = await cases.list_cases(
+            conn, team_id, now, rulings="staff" if ctx.role != "mentor" else "hide"
+        )
+        result = {
+            "cases": case_items,
             "form": await company.current_form(conn, team_id),
             "versions": await company.form_versions(conn, team_id),
             "launches": await company.launches(conn, team_id),
@@ -372,6 +388,15 @@ async def team_company(team_id: str, ctx: Staff, request: Request) -> dict[str, 
             "retros": await company.retros(conn, team_id),
             "workspace": ws,
         }
+    # FR-07: staff see the wording the team saw (cache only), never a paid call
+    await wording.apply(
+        request.app.state.pool,
+        request.app.state.gateway,
+        case_items,
+        enabled=request.app.state.settings.case_wording_llm,
+        cache_only=True,
+    )
+    return result
 
 
 @router.post("/jury/case-resolutions/{resolution_id}/ruling", status_code=201)
@@ -399,6 +424,21 @@ async def team_case_rulings(
     """Rulings per resolution id, oldest first (FR-10)."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         return await cases.rulings_for(conn, team_id, staff=True)
+
+
+@router.get("/jury/teams/{team_id}/decisions")
+async def team_decisions(team_id: str, ctx: Staff, request: Request) -> list[dict[str, Any]]:
+    """The team's decision log, oldest first, for the decision tree (FR-16, FR-20). Read-only."""
+    return await list_decisions(request.app.state.pool, ctx, team_id)
+
+
+@router.get("/jury/case-resolutions/{resolution_id}/assessment")
+async def resolution_assessment(
+    resolution_id: str, ctx: Publisher, request: Request
+) -> dict[str, Any] | None:
+    """AI suggestion for a resolution, or null (FR-09). Jurors and organizers only, never teams."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        return await latest_assessment(conn, resolution_id)
 
 
 @router.get("/jury/teams/{team_id}/deck")

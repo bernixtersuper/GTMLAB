@@ -228,3 +228,116 @@ def test_002_fr32_withdrawn_message_disappears_for_teams(client):
     assert mid not in team
     staff = next(x for x in client.get("/messages", headers=org).json() if x["id"] == mid)
     assert staff["withdrawn_at"] is not None
+
+
+# ---- live delivery (#130) ----
+
+
+def _feed(client, code, send, want, poll_s=0.05, wait_s=0.6):
+    """Open a message feed for `code`, run `send()` once it is connected, return what arrived."""
+    from types import SimpleNamespace
+
+    from gtmlab_agent.context import Ctx
+    from gtmlab_agent.routers.event import message_feed
+
+    ctx = Ctx(role="team", team_id=code, actor_id=code)
+    req = SimpleNamespace(app=client.app)
+
+    async def run():
+        import asyncio
+
+        got = []
+
+        async def read():
+            async for e in message_feed(req, ctx, poll_s=poll_s, heartbeat_s=0.2):
+                if e.event == "message":
+                    got.append(e.data)
+                elif e.comment == "connected":
+                    await asyncio.to_thread(send)
+                if len(got) >= want:
+                    return
+
+        try:
+            await asyncio.wait_for(read(), timeout=wait_s if want == 0 else 5)
+        except TimeoutError:
+            pass
+        return got
+
+    return client.portal.call(run)
+
+
+def test_130_stream_requires_a_token(client):
+    assert client.get("/messages/stream").status_code == 401
+
+
+def test_130_stream_sends_a_broadcast_and_what_targets_this_team(client):
+    org = auth(client, "ORG001")
+
+    def send():
+        client.post("/staff/messages", headers=org, json={"body": "Para todos", "level": "urgent"})
+        client.post("/staff/messages", headers=org, json={"body": "Solo B", "targets": ["ev-b"]})
+
+    got = _feed(client, "ev-a", send, want=1)
+    assert [m["body"] for m in got] == ["Para todos"]
+    assert got[0]["level"] == "urgent" and "targets" not in got[0]  # BR-09
+
+
+def test_130_stream_does_not_leak_another_teams_message(client):
+    org = auth(client, "ORG001")
+
+    def send():
+        client.post("/staff/messages", headers=org, json={"body": "Solo B", "targets": ["ev-b"]})
+
+    assert _feed(client, "ev-a", send, want=0) == []
+    assert [m["body"] for m in _feed(client, "ev-b", send, want=1)] == ["Solo B"]
+
+
+def test_135_sigterm_closes_an_open_stream_within_2s(ev_settings):
+    """A real uvicorn process: an open /messages/stream must not hold shutdown (it used to wait
+    for --timeout-graceful-shutdown, and forever without one)."""
+    import os
+    import signal
+    import socket
+    import subprocess
+    import sys
+    import time
+
+    import httpx
+
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {
+        **os.environ,
+        "GTMLAB_DATABASE_URL": ev_settings.database_url,
+        "GTMLAB_JWT_SECRET": ev_settings.jwt_secret,
+        "GTMLAB_LLM_BACKEND": "fake",
+    }
+    base = f"http://127.0.0.1:{port}"
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "gtmlab_agent.app:create_app", "--factory"]
+        + ["--port", str(port), "--log-level", "warning"],
+        env=env,
+        cwd=Path(__file__).parents[1],
+    )
+    try:
+        for _ in range(100):
+            try:
+                if httpx.get(f"{base}/health").status_code == 200:
+                    break
+            except httpx.TransportError:
+                time.sleep(0.2)
+        token = httpx.post(f"{base}/auth/login", json={"code": "EVA001"}).json()["token"]
+        with httpx.stream(
+            "GET", f"{base}/messages/stream", headers={"Authorization": f"Bearer {token}"}
+        ) as r:
+            lines = r.iter_lines()
+            assert ": connected" in [next(lines) for _ in range(2)]
+            t0 = time.monotonic()
+            proc.send_signal(signal.SIGTERM)
+            assert list(lines) is not None  # the body ends instead of hanging
+            assert time.monotonic() - t0 < 2
+        assert proc.wait(timeout=2) in (0, -signal.SIGTERM)  # uvicorn re-raises the signal
+    finally:
+        if proc.poll() is None:
+            proc.kill()

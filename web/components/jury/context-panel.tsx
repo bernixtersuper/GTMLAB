@@ -3,11 +3,12 @@
 import { ExternalLink, FileText, LoaderCircle, PauseCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DecisionTree } from "@/components/decision-tree";
 import { Failed } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dateTime, time } from "@/lib/format";
-import type { Case } from "@/lib/types";
+import type { Case, Decision, Launch } from "@/lib/types";
 import {
   describeRow,
   openDeck,
@@ -24,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AchievementsView } from "./achievements";
 import { CaseRulings } from "./case-rulings";
+import { AiNote } from "./ai-note";
 import { Markdown } from "./markdown";
 import { TeamPosts } from "./team-posts";
 
@@ -73,6 +75,7 @@ function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) =>
     );
   return (
     <div>
+      <AiNote className="mb-3" />
       <Markdown text={r.data.body_md} onCite={onCite} className="text-[0.9375rem]" />
       <p className="mt-5 flex flex-wrap items-center gap-x-2 border-t pt-3 text-sm text-faint">
         <span>Generado {dateTime(r.data.generated_at)}</span>
@@ -110,6 +113,7 @@ function TeamTab({
 }) {
   const company = useResource<TeamCompany>(path(team.id, "company"));
   const timeline = useResource<TimelineRow[]>(path(team.id, "timeline"));
+  const decisions = useResource<Decision[]>(path(team.id, "decisions"));
   const [opening, setOpening] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const fields = (company.data?.workspace?.fields ?? {}) as Record<string, unknown>;
@@ -191,6 +195,21 @@ function TeamTab({
         onRuled={company.reload}
       />
 
+      <section>
+        <p className="mb-2 text-sm font-medium text-muted-foreground">Árbol de decisiones</p>
+        {decisions.error ? (
+          <Failed message={decisions.error.message} retry={decisions.reload} />
+        ) : !decisions.data || (!company.data && !company.error) ? (
+          <Skeleton rows={4} />
+        ) : (
+          <DecisionTree
+            decisions={decisions.data}
+            cases={(company.data?.cases as Case[] | undefined) ?? []}
+            launches={(company.data?.launches as Launch[] | undefined) ?? []}
+          />
+        )}
+      </section>
+
       <TeamPosts teamId={team.id} vertical={vertical} />
 
       <section>
@@ -260,7 +279,7 @@ export function ContextPanel({
 }) {
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-5">
         <TabsList className="h-9 flex-1">
           <TabsTrigger value="resumen">Resumen</TabsTrigger>
           <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
@@ -271,7 +290,7 @@ export function ContextPanel({
           <X />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
         <p className="mb-4 truncate font-heading font-semibold">{team.name}</p>
         <TabsContent value="resumen">
           <BriefTab teamId={team.id} onCite={onCite} />

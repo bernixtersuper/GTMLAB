@@ -71,8 +71,18 @@ export function AgentPanel() {
                 value={r.data.enabled ? "Prendido" : "Pausado"}
                 tone={r.data.enabled ? "success" : "warning"}
               />
-              <Stat label="Gasto LLM total" value={usd(Number(r.data.spent_usd), true)} hint="Tope del evento: USD 100" />
+              <Stat
+                label="Gasto LLM total"
+                value={usd(Number(r.data.spent_usd), true)}
+                hint={`Tope del evento: USD ${Number(r.data.cap_usd)}`}
+                tone={r.data.warning ? "warning" : undefined}
+              />
             </div>
+            {r.data.warning && (
+              <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
+                El gasto llegó al 80% del tope (USD {Number(r.data.cap_usd)}). Al llegar al tope, el agente se pausa solo.
+              </p>
+            )}
             <p className="text-muted-foreground">
               Pausado, el chat del jurado y los resúmenes nuevos dejan de funcionar. Los resúmenes ya generados, los logros y las
               líneas de tiempo siguen disponibles.

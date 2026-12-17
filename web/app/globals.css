@@ -41,6 +41,7 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-section: var(--section);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -88,11 +89,34 @@
   --border: #1f1f1f;
   --input: #2a2a2a;
   --ring: #8a8a8a;
-  --chart-1: #f5f5f5;
-  --chart-2: #8a8a8a;
-  --chart-3: #5a5a5a;
-  --chart-4: #3a3a3a;
-  --chart-5: #2a2a2a;
+  /*
+   * Section accents (issue #125): one colour per route station, the single source for the hub, the
+   * team pages, the jury sheet and staff. lib/section.ts maps pages to these names. All are AA on
+   * --background and --surface; text on a solid accent uses --background.
+   */
+  --section-rules: #94a3b8;
+  --section-lab: #a78bfa;
+  --section-validate: #38bdf8;
+  --section-launch: #fb923c;
+  --section-cases: #f472b6;
+  --section-cash: #34d399;
+  --section-pitch: #facc15;
+  --section-social: #38bdf8;
+  --section-alliances: #fb923c;
+  --section-achievements: #facc15;
+  --section-decisions: #a78bfa;
+  --section-gallery: #f472b6;
+  --section-agenda: #2dd4bf;
+  --section-jury: #facc15;
+  --section-staff: #38bdf8;
+  /* The accent of the page being shown; set by the layout, falls back to plain foreground. */
+  --section: var(--foreground);
+  /* Shared chart series: the section colours, in an order that keeps neighbours apart. */
+  --chart-1: var(--section-validate);
+  --chart-2: var(--section-launch);
+  --chart-3: var(--section-lab);
+  --chart-4: var(--section-cash);
+  --chart-5: var(--section-cases);
 }
 
 @layer base {
@@ -118,6 +142,11 @@
   h1 { font-size: 2rem; }
   h2 { font-size: 1.5rem; }
   h3 { font-size: 1.125rem; }
+  /* Page title rule in the section accent (set with data-section on the page frame) */
+  [data-section] h1 {
+    border-left: 3px solid var(--section);
+    padding-left: 0.75rem;
+  }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
   }
@@ -321,4 +350,324 @@
   .slide-card:last-child {
     break-after: auto;
   }
+}
+
+/* 005 hub: the main quest as a route. The current station breathes; nothing moves under reduced motion. */
+@keyframes route-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vc) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.route-now {
+  animation: route-pulse 2s ease-out infinite;
+}
+a:hover .route-node:not(.route-now),
+a:focus-visible .route-node:not(.route-now),
+a:hover .route-now,
+a:focus-visible .route-now {
+  transform: scale(1.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-now {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc) 30%, transparent);
+  }
+  a:hover .route-node,
+  a:focus-visible .route-node {
+    transform: none !important;
+  }
+}
+
+/*
+ * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
+ * body, >= 4.6:1 muted on every route accent). Hover (owner pick D): a 12%-darker dot texture fades
+ * in (200 ms) in a feathered circle around the pointer; muted text darkens so it stays >= 4.5:1 even over a dot. Pressing
+ * dips the card and a ripple spreads from the press point. Side quests use .vcard (above).
+ */
+.hero-card {
+  --x: 50%;
+  --y: 50%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--vc);
+  color: #0a0a0a;
+  transition: transform 160ms ease-out, box-shadow 200ms ease-out;
+}
+.hero-card .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 72%, var(--vc));
+}
+.hero-card .hero-rule {
+  border-color: color-mix(in srgb, #0a0a0a 18%, transparent);
+}
+.hero-card .hero-arrow {
+  border-color: color-mix(in srgb, #0a0a0a 30%, transparent);
+}
+.hero-texture,
+.hero-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* Hub mission cards: flat (not composited) at rest; the tilt transform exists only while hovered */
+.vcard-flat:not(:hover):not(:focus-visible) {
+  transform: none;
+}
+@media (hover: none) {
+  .vcard-flat {
+    transform: none !important;
+  }
+}
+/* Owner pick "D": a fine texture in a darker shade of the step colour fades in on hover */
+.hero-texture {
+  opacity: 0;
+  /* Dots read calmer than stripes at 1440 (both tried) */
+  background-image: radial-gradient(color-mix(in srgb, #0a0a0a 12%, var(--vc)) 1.4px, transparent 1.8px);
+  background-size: 12px 12px;
+  /* Feedback #10: only a feathered circle around the pointer (--x/--y, set on pointermove) */
+  -webkit-mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  transition: opacity 200ms ease-out;
+}
+/* Keyboard focus has no pointer: a small patch by the arrow instead */
+.hero-card:focus-visible:not(:hover) .hero-texture {
+  -webkit-mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
+}
+.hero-card:hover .hero-texture,
+.hero-card:focus-visible .hero-texture {
+  opacity: 1;
+}
+.hero-card .hero-muted {
+  transition: color 240ms ease-out;
+}
+.hero-card:hover .hero-muted,
+.hero-card:focus-visible .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 85%, var(--vc));
+}
+.hero-card:active {
+  transform: scale(0.985);
+}
+.hero-ripple {
+  opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgb(255 255 255 / 0.45) 0, rgb(255 255 255 / 0.3) 5%, transparent 9%);
+  background-size: 100% 100%;
+}
+@keyframes hero-ripple {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(6); }
+}
+.hero-card[data-pressed] .hero-ripple {
+  transform-origin: var(--x) var(--y);
+  animation: hero-ripple 280ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-texture {
+    display: none;
+  }
+  .hero-card .hero-muted {
+    transition: none;
+  }
+  .hero-card:active {
+    transform: none;
+  }
+  .hero-card[data-pressed] .hero-ripple {
+    animation: none;
+  }
+}
+
+/* Onboarding: screens slide in from the side you're heading to. */
+@keyframes slide-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes slide-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+.slide-next { animation: slide-from-right 260ms ease-out both; }
+.slide-prev { animation: slide-from-left 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-next,
+  .slide-prev { animation: none; }
+}
+
+/*
+ * 005 FR-07: the slow unlock. The line draws in from the previous station (~1 s), then the station
+ * fills with its section colour and the lock opens and fades (~1.6 s in all). Reduced motion: no
+ * movement; the state is already final and the announcement carries the news.
+ */
+@keyframes unlock-line {
+  from { clip-path: inset(0 0 var(--rl-seg) 0); }
+}
+@keyframes unlock-line-x {
+  from { clip-path: inset(0 var(--rl-seg) 0 0); }
+}
+@keyframes unlock-fill {
+  0% { background: var(--background); border-color: var(--border); transform: scale(0.8); box-shadow: 0 0 0 0 transparent; }
+  50% { transform: scale(1.15); box-shadow: 0 0 0 10px color-mix(in srgb, var(--vc) 35%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes unlock-lock {
+  0% { opacity: 1; transform: rotate(0) scale(1); color: var(--faint); }
+  45% { opacity: 1; transform: rotate(-14deg) scale(1.2); color: var(--vc); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.8); }
+}
+@keyframes unlock-banner {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes unlock-hero {
+  0% { opacity: 0.35; transform: translateY(8px) scale(0.985); }
+  100% { opacity: 1; transform: none; }
+}
+/* One neutral line behind every station: dashed track for the whole route, solid brighter part up to the furthest open station. */
+.route-line {
+  position: absolute;
+  z-index: 0;
+  left: var(--rl-x, 0);
+  top: var(--rl-y, 0);
+  width: 2px;
+  height: var(--rl-len, 0);
+  margin-left: -1px;
+  pointer-events: none;
+  visibility: hidden;
+  background: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 22%, transparent) 0 6px, transparent 6px 11px);
+}
+.route[data-measured] .route-line {
+  visibility: visible;
+}
+.route-line-progress {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: var(--rl-prog, 0);
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--foreground) 50%, transparent);
+}
+.route-line-progress[data-drawing] {
+  animation: unlock-line 1000ms ease-out both;
+}
+@media (min-width: 1024px) {
+  .route-line {
+    width: var(--rl-len, 0);
+    height: 2px;
+    margin-left: 0;
+    margin-top: -1px;
+    background: repeating-linear-gradient(to right, color-mix(in srgb, var(--foreground) 22%, transparent) 0 6px, transparent 6px 11px);
+  }
+  .route-line-progress {
+    width: var(--rl-prog, 0);
+    height: 100%;
+  }
+}
+.route-node[data-unlocking] {
+  animation: unlock-fill 1400ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
+}
+.route-node[data-unlocking].route-now {
+  animation: unlock-fill 1400ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both, route-pulse 2s ease-out 2100ms infinite;
+}
+.unlock-lock {
+  animation: unlock-lock 1500ms ease-in-out 700ms both;
+  pointer-events: none;
+}
+.unlock-banner {
+  animation: unlock-banner 500ms ease-out both;
+}
+.hero-card[data-unlocking] {
+  animation: unlock-hero 1500ms cubic-bezier(0.22, 1, 0.36, 1) 700ms both;
+}
+@media (min-width: 1024px) {
+  .route-line-progress[data-drawing] {
+    animation-name: unlock-line-x;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-line-progress[data-drawing],
+  .route-node[data-unlocking],
+  .hero-card[data-unlocking],
+  .unlock-banner {
+    animation: none;
+  }
+  .unlock-lock {
+    display: none;
+  }
+}
+
+/* 005 FR-08: done stations are links back; the title underlines in the section colour on hover. */
+.route-title {
+  text-decoration: underline transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms;
+}
+a:hover .route-title,
+a:focus-visible .route-title {
+  text-decoration-color: var(--vc, currentColor);
+}
+
+/* Idle hero fades in after the form has faded out; only mounted while idle, so it can never flash on load. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-in {
+  animation: hero-in 1.2s ease-out 0.6s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-in {
+    animation: none;
+  }
+}
+
+/* Landing cursor (components/hud-cursor.tsx): the native one is hidden page-wide while the HUD is mounted; form controls keep theirs. */
+html.hud-cursor-on,
+html.hud-cursor-on * {
+  cursor: none;
+}
+html.hud-cursor-on input,
+html.hud-cursor-on textarea {
+  cursor: text;
+}
+html.hud-cursor-on button:not(:disabled),
+html.hud-cursor-on a {
+  cursor: pointer;
+}
+.hud-cursor .hud-f {
+  display: none;
+}
+.hud-cursor[data-frame="0"] .hud-f0,
+.hud-cursor[data-frame="1"] .hud-f1,
+.hud-cursor[data-frame="2"] .hud-f2,
+.hud-cursor[data-frame="3"] .hud-f3 {
+  display: inline;
+}
+@keyframes hud-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hud-spin {
+  transform-origin: 16px 16px;
+  animation: hud-spin 9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-spin {
+    animation: none;
+  }
+}
+@keyframes hud-ghost {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.hud-ghost {
+  animation: hud-ghost 450ms ease-out forwards;
 }

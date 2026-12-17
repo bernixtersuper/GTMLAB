@@ -26,9 +26,35 @@ variable "desired_count" {
 }
 
 variable "models" {
-  type        = list(string)
-  default     = ["anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"]
-  description = "Foundation models the task role may invoke through their global. inference profiles."
+  type = list(string)
+  default = [
+    "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "anthropic.claude-sonnet-4-6",
+    "anthropic.claude-opus-4-6-v1",
+    "anthropic.claude-haiku-5-5",
+    "anthropic.claude-sonnet-5-5",
+  ]
+  description = "Foundation models the task role may invoke through their global. inference profiles (ADR-0011: Sonnet 4.6 and Opus 4.6 in use, Haiku 4.5 and 5.5 kept so switching needs no IAM change)."
+}
+
+variable "model_fast" {
+  type        = string
+  default     = "global.anthropic.claude-sonnet-4-6"
+  description = "Inference profile ID for the fast roles (classifier, voseo, wording, survey options, influencer, market chat, eval). Becomes GTMLAB_MODEL_FAST; must have a price in agent/src/gtmlab_agent/llm/pricing.py."
+  validation {
+    condition     = startswith(var.model_fast, "global.")
+    error_message = "Use a global. inference profile ID."
+  }
+}
+
+variable "model_smart" {
+  type        = string
+  default     = "global.anthropic.claude-opus-4-6-v1"
+  description = "Inference profile ID for the smart roles (assessor, brief, jury Q&A, case assessor). Becomes GTMLAB_MODEL_SMART."
+  validation {
+    condition     = startswith(var.model_smart, "global.")
+    error_message = "Use a global. inference profile ID."
+  }
 }
 
 variable "llm_backend" {
@@ -42,13 +68,13 @@ variable "llm_backend" {
 
 variable "spend_cap_usd" {
   type    = number
-  default = 20 # in-app kill switch (ADR-0007); 25 on event night
+  default = 150 # in-app kill switch (ADR-0007, lifted by the owner on 17 Dec); the organizer panel warns at 80%
 }
 
 variable "extra_cors_origins" {
   type        = list(string)
-  default     = ["http://localhost:3000"]
-  description = "Origins allowed besides the CloudFront domain (the Next.js app when it exists)."
+  default     = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
+  description = "Origins allowed besides the CloudFront domain: the Vercel production domain (project gtmlab, team bernardo-ortizs-projects, root directory web) and local dev. Only main deploys on Vercel (ADR-0010), so there are no preview origins."
 }
 
 variable "budget_email" {
@@ -57,23 +83,15 @@ variable "budget_email" {
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
 }
 
-# Web hosting (Amplify). Empty repository = no web resources. Pass the token as TF_VAR_web_access_token
-# (a GitHub PAT with repo access; it ends up in Terraform state like the DB password).
-variable "web_repository" {
+# GitHub Actions deploys (ADR-0010).
+variable "github_repository" {
   type        = string
-  default     = ""
-  description = "GitHub repo URL for the Amplify app, e.g. https://github.com/bernixtersuper/GTMLAB. Empty = no web app."
+  default     = "bernixtersuper/GTMLAB"
+  description = "owner/repo allowed to assume the deploy role, from main only."
 }
 
-variable "web_branch" {
-  type        = string
-  default     = "main"
-  description = "Branch Amplify builds and serves as the production site."
-}
-
-variable "web_access_token" {
-  type        = string
-  default     = ""
-  sensitive   = true
-  description = "GitHub personal access token Amplify uses to clone and set up the webhook."
+variable "create_github_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "false if the account already has a token.actions.githubusercontent.com provider (one per account); it is then looked up instead."
 }

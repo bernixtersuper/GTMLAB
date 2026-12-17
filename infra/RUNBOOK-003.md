@@ -1,6 +1,6 @@
 # Runbook: deploy spec 003 to sa-east-1 (T-50, issue #43)
 
-Nothing here has been run. The first AWS write is step 3, after the cost quote below is approved (ADR-0007).
+The 001 stack from 1 Dec is still running (the CloudFront `/health` answers and serves the 1 Dec image). What this runbook has not applied yet is the 003 image and the ADR-0010 changes: OIDC, the deploy role, the new env vars and the task-role Bedrock policy. The first AWS write is step 3, after the cost quote below is approved.
 
 ## Cost quote (read from AWS on 2026-12-15, Cost Explorer and Pricing API)
 
@@ -8,29 +8,28 @@ Nothing here has been run. The first AWS write is step 3, after the cost quote b
 
 | Item added by the 003 deploy | Assumption | USD |
 | --- | --- | --- |
-| Second Fargate task on event night | 0.25 vCPU / 1 GB ARM64 (0.0200/h) + public IPv4 (0.005/h), up to 48 h | 1.2 |
+| Second Fargate task on event night | Not planned: the event stays at `desired_count=1` (uploads are per task, see Event night). It would cost 0.25 vCPU / 1 GB ARM64 (0.0200/h) + public IPv4 (0.005/h), up to 48 h | 0 (1.2 if used) |
 | RDS manual snapshot before deploy | 20 GB at ~0.12/GB-month, kept to the 20 Dec teardown (upper bound; billed on used size) | 0.4 |
 | Web hosting | Moved to Vercel (ADR-0010); no AWS cost | 0 |
-| `make eval SUITE=classifier BUDGET_USD=0.05` | 38 Haiku calls × (1,650 in × 0.10 + 300 out × 0.50) / 1M tokens. Hard stop at 0.05 | 0.012 |
-| `make eval SUITE=voseo BUDGET_USD=0.10` | 6 cases, tool loop, ~3 Haiku calls each at ~4k in / 0.4k out ≈ 0.01. PR #44 allows up to 0.05. Hard stop at 0.10 | 0.01–0.05 |
-| **Evals total** | PR #44 quotes ~0.06 | **≤ 0.06** (hard stops add to 0.15) |
-| Bedrock during the event (jury Q&A, market chat, classifier, assessor, brief) | 10 teams × 3 checkpoints; ~300 Haiku chat turns at ~0.01; ~30 assessor (Sonnet, ~0.027) and ~30 brief (Sonnet, ~0.036) runs; classifier ~0.0003 per distinct canvas. In-app kill switch at USD 25 | ~5 (cap 25) |
+| Evals on Sonnet 4.6 / Opus 4.6 (#153, #154) | Already run: classifier 0.926 (gate 0.90), survey_options 1.0, voseo, wording, case_assessor and injection 1.0. A full rerun stays under USD 5 (ADR-0011) | 0 left to spend |
+| Bedrock during the event (jury Q&A, market chat, classifier, assessor, brief) | Fast model Sonnet 4.6 (3 / 15 per MTok in/out), smart model Opus 4.6 (5 / 25), 1.7 times Sonnet per token. 10 teams × 3 checkpoints, ~300 chat turns, ~30 assessor and ~30 brief runs. Estimate from ADR-0011 prices; the meter shows the real number | **15–40** (kill switch 150) |
 | Terraform plan changes, secrets, ALB, RDS, CloudFront | no change. The plan only replaces the task definition (new image tag) | 0 |
 
 | | USD |
 | --- | --- |
 | Already spent, 1–15 Dec | 32.6 |
 | Baseline 16–20 Dec (5 days × 2.45, teardown on 20 Dec) | 12.2 |
-| 003 additions, expected (without Bedrock in the event) | 3.2 |
-| Bedrock in the event, expected | ~5 |
-| **Projected total through the event** | **~53** |
-| Worst case (Bedrock reaches the 25 kill switch, 48 h of two tasks, evals at their hard stops) | ~74 |
-| Cap | 100 |
+| 003 additions, expected (snapshot, without Bedrock in the event) | 0.4 |
+| Bedrock in the event, expected | 15–40 |
+| **Projected total through the event** | **~60–85** |
+| Worst case (Bedrock reaches the in-app kill switch of USD 150) | ~195 |
+
+The in-app kill switch (`spend_cap_usd`, USD 150) stops LLM calls and the organizer panel warns at 80% (USD 120). It replaces the USD 25 switch and the USD 100 cap of the first quote (ADR-0010, ADR-0011). The meter counts every Bedrock call from the start of the `llm_call` log, so smoke tests and rehearsal on the deployed stack count toward the 150.
 
 Two things to know before approving:
 
-1. **Bedrock is not usable yet.** `aws bedrock get-use-case-for-model-access --region sa-east-1` answers "You have not filled out the request form". The account owner has to submit the Anthropic use case form (handoff blocker 1). Until then the evals can't run and the stack stays on `llm_backend=fake`. Everything in 003 except the LLM classifier and the staff market chat works on `fake` (the classifier falls back to keywords).
-2. **The USD 100 budget alert is blind.** Budget `gtmlab-usd-100` filters on the cost tag `project`, and that tag is `Inactive` (`ActualSpend` reads 0.0). Run `infra/scripts/activate-cost-tag.sh` (no cost). AWS needs ~24 h before it filters.
+1. **Bedrock works for the models in use.** Sonnet 4.6 and Opus 4.6 are enabled and the evals pass (#66, #153, #154). 5.5 is not enabled (AWS Sales only) and Bedrock rejects `temperature` (#154). `llm_backend` defaults to `bedrock` in `variables.tf`, so the first `make deploy` turns Bedrock on unless `infra/terraform.tfvars` sets `llm_backend = "fake"`. Remove any leftover `fake` from the 1 Dec handoff, or keep it on purpose. The only check left is ADR-0010 check 3: the task role invoking Bedrock from ECS (§7).
+2. **The AWS budget alert is still USD 100 and was blind.** Budget `gtmlab-usd-100` (`infra/budget.tf`) filters on the cost tag `project`, which was `Inactive` (`ActualSpend` read 0.0). Run `infra/scripts/activate-cost-tag.sh` (no cost; AWS needs ~24 h before it filters). The alert limit is below the in-app cap of USD 150, so it would fire before the app stops spending. Recommendation: set `budget_limit_usd = 200` in `infra/terraform.tfvars` (variable added in `variables.tf`, default stays 100; the notifications stay at absolute USD 50/80/100, so the 100 mail still arrives). The resource name stays `gtmlab-usd-100`; changing the limit updates it in place.
 
 ## What 003 needs in the stack (all checked against the code and a fresh image)
 
@@ -39,9 +38,9 @@ Two things to know before approving:
 | Migrations | The cloud DB is at 005 (Dec 1 image). The new image applies 006–021 on boot (`auto_migrate`, advisory lock), including 012–021 for spec 003. All additive; the two `llm_call_role_check` changes (017, 018) only widen it. | None. Tested locally by upgrading a 005 database with data. |
 | 10k-persona market | `ensure_market` at boot generates it from `config/market.yaml` (seed 20261218) and inserts it once under an advisory lock. Immutable afterwards. | None. ~0.1 s and ~70 MB peak, fits the 1 GB task. |
 | Config yaml | `agent/Dockerfile` copies all of `config/` to `/config` (commit 4db0433). Default paths `../config/*.yaml` resolve there from `/app`. | None. A cloud-like container with no volume booted and loaded the market. |
-| Env vars | No new variable. `GTMLAB_CHECKPOINTS_PATH` is the only path set in the task definition. | None. |
+| Env vars | New in the task definition: `GTMLAB_MODEL_FAST`, `GTMLAB_MODEL_SMART`, `GTMLAB_SPEND_CAP_USD=150`, `GTMLAB_LLM_BACKEND=bedrock` and the CORS list. | Read in the plan (step 6 of the checklist). |
 | Secrets | No new secret. | None. |
-| Bedrock permissions | `classifier`, `market_chat` and `jury_qa` use the fast model (Haiku 4.5, `GTMLAB_MODEL_FAST`). `assessor` and `brief` use the smart model (Sonnet 4.6, `GTMLAB_MODEL_SMART`). The task role grants the 4.x and 5.5 global profiles (ADR-0011). | None. |
+| Bedrock permissions | `classifier`, `market_chat` and the other fast roles (`infra/variables.tf`) use the fast model (Sonnet 4.6, `GTMLAB_MODEL_FAST`). `assessor`, `brief`, `jury_qa` and `case_assessor` use the smart model (Opus 4.6, `GTMLAB_MODEL_SMART`). The task role grants the 4.x and 5.5 global profiles (ADR-0011). | None. |
 | Web | Vercel (ADR-0010). `NEXT_PUBLIC_API_URL` is set there; the Vercel domain goes in `extra_cors_origins`. | See step 6. |
 | Dry-run team | `make cloud-seed` now also creates `team-ensayo` ("Equipo Ensayo"). | See step 4. |
 
@@ -80,38 +79,48 @@ Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran t
 
 Amplify is gone (`amplify.tf` removed; nothing was ever created from it). Owner checklist, in order. Nothing has been run.
 
-1. **Bedrock use case form, sa-east-1.** Console → Amazon Bedrock → Model access (region sa-east-1) → submit Anthropic's use case form, then make sure Haiku 5.5 and Sonnet 5.5 are available. Check: `aws bedrock get-use-case-for-model-access --region sa-east-1` (no "not filled out" error). Tracks #66.
+1. **Bedrock use case form, sa-east-1.** Submitted on 17 Dec; Sonnet 4.6 and Opus 4.6 are enabled, 5.5 is not (AWS Sales). Check: `aws bedrock get-use-case-for-model-access --region sa-east-1` (no "not filled out" error). Tracks #66.
 2. **Vercel project** (already connected to the repo): Root Directory `web`, production branch `main`, framework Next.js. Values: team `bernardo-ortizs-projects`, project `gtmlab`, root directory `web`, production domain `https://gtmlab-bice.vercel.app` (no custom domain for now). Preview deployments are off: `web/vercel.json` sets `git.deploymentEnabled` to `{"**": false, "main": true}` (PR #116), so only `main` deploys.
 3. **`infra/terraform.tfvars`** (gitignored), then plan and read it:
    ```hcl
    budget_email       = "<the existing alert address>"
-   extra_cors_origins = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]   # already the default
+   budget_limit_usd   = 200   # AWS budget alert; the default 100 is below the in-app cap of 150
+extra_cors_origins = ["https://gtmlab-bice.vercel.app"]   # production only. The variable default still lists http://localhost:3000
    # create_github_oidc_provider = false   # only if the account already has token.actions.githubusercontent.com
    ```
-   `terraform -chdir=infra plan -var image_tag=<tag now running>`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (the CORS list in `GTMLAB_CORS_ORIGINS` changes only if the tfvars differ from the default); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
+   `terraform -chdir=infra plan -var image_tag=<tag now running>` (not a bare `make infra-plan`: it plans `image_tag=latest`). Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (new `MODEL_FAST`, `MODEL_SMART`, spend cap, `LLM_BACKEND=bedrock`; the CORS list in `GTMLAB_CORS_ORIGINS` changes only if the tfvars differ from the default); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
 4. **`terraform apply`** (owner, after reviewing the plan): `make deploy ARGS='-var ...'` as in step 3 so the new task definition runs.
-5. **GitHub → Settings → Secrets and variables → Actions → Variables:** `AWS_DEPLOY_ROLE_ARN` = `terraform -chdir=infra output -raw deploy_role_arn`, `AGENT_API_URL` = `terraform -chdir=infra output -raw api_url`. No secrets and no AWS keys are needed. **Setting `AWS_DEPLOY_ROLE_ARN` is what turns CD on:** the `deploy` job has `if: vars.AWS_DEPLOY_ROLE_ARN != ''`, so until the owner sets it after `terraform apply` the job is skipped (not failed).
-6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production only (previews are off). Redeploy (the value is baked in at build time).
-7. **GitHub branch protection on `main`:** require the `agent` and `web` checks. The deploy role runs whatever is on `main`.
+5. **GitHub → Settings → Secrets and variables → Actions → Variables:** `AWS_DEPLOY_ROLE_ARN` = `terraform -chdir=infra output -raw deploy_role_arn`, `AGENT_API_URL` = `terraform -chdir=infra output -raw api_url` (set both: the deploy health step curls `AGENT_API_URL`). No secrets and no AWS keys are needed. **Setting `AWS_DEPLOY_ROLE_ARN` is what turns CD on:** the `deploy` job has `if: vars.AWS_DEPLOY_ROLE_ARN != ''`, so until the owner sets it after `terraform apply` the job is skipped (not failed).
+6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production only (previews are off). Redeploy (the value is baked in at build time). On 17 Dec the live bundle at gtmlab-bice.vercel.app still contained `http://localhost:8000`; check the bundle again after the redeploy.
+7. **GitHub branch protection on `main`:** require the `agent` and `web` checks. Not set on 17 Dec (the API answers 404). The deploy role runs whatever is on `main`, so set it before CD is on.
 8. **Smoke test:** open the Vercel production URL, log in with a team code, open Lab → launch. Check the browser console for CORS errors. Then merge any change under `agent/` and watch Actions → deploy.
 
 Review of web changes stays local (`make dev`); there are no preview deployments (ADR-0010).
 
-### 7. Bedrock on (after the use case form is approved)
+### 7. Bedrock (default `bedrock`; evals already pass)
+
+`llm_backend` defaults to `bedrock`, so step 3 of the deploy turns it on. The evals on Sonnet 4.6 and Opus 4.6 passed (#66). What is left is ADR-0010 check 3, through the task role:
 
 ```sh
-make db && make eval SUITE=classifier BUDGET_USD=0.05
-make eval SUITE=voseo BUDGET_USD=0.10               # paste both results in the PR (CONTRIBUTING §6)
-cd agent && uv run python scripts/bedrock_smoke.py  # < USD 0.01
-make deploy ARGS='-var llm_backend=bedrock'         # then repeat make cloud-verify; the classifier now calls Haiku
-aws logs tail /gtmlab/agent --since 10m             # after one coach turn: no AccessDeniedException = the task role works
+make cloud-verify                                   # market + one launch through the engine
+# trigger one LLM path (classifier on a Lab save, or a jury Q&A), then:
+aws logs tail /gtmlab/agent --since 10m             # no AccessDeniedException = the task role works
 ```
+
+To re-run the evals (about USD 0.1 to 5): `make db && make eval SUITE=classifier BUDGET_USD=0.50`, and paste the result in the PR (CONTRIBUTING §6). If the task role fails, `make deploy ARGS='-var llm_backend=fake'` is the fallback.
 
 ### Event night
 
 ```sh
-make deploy ARGS='-var desired_count=2 -var llm_backend=bedrock'
+make deploy ARGS='-var llm_backend=bedrock'   # stays at desired_count=1
 ```
+
+- **Stay at `desired_count=1`.** Uploads go to the container disk of each task and are not shared, so with 2 tasks a deck or Galería deck download can 404. SSE is polled from the DB, so it doesn't need 2 tasks. Local p95 max was 612 ms. Go to 2 only if uploads move to S3.
+- **Unset `AWS_DEPLOY_ROLE_ARN` during the event** (GitHub → Actions variables). Every agent deploy replaces the task, and the decks in `/var/uploads` are lost. Set it again after the event.
+- **Both Actions variables matter:** `AWS_DEPLOY_ROLE_ARN` turns CD on, and `AGENT_API_URL` is needed by the health step of `deploy.yml`.
+- **Vercel `NEXT_PUBLIC_API_URL`** must point at the `api_url` value before the event (see step 6 above).
+- **Branch protection on `main`** (`agent` and `web` required) before CD is enabled.
+- **Code freeze:** tag `main` (for example `event-2026-12-18`) and record the tag as the rollback target.
 
 Use `make deploy ARGS=...`, not a bare `terraform apply -var`: the bare form resets `image_tag` to `latest`, which isn't in ECR. Keep the same `ARGS` on every later deploy or rollback, or put the values in `infra/terraform.tfvars`.
 
@@ -143,6 +152,13 @@ It does not replace the dry run on the deployed stack: no real people, no browse
 ### On the deployed stack
 
 The deployed-stack steps are step 5 above (`make cloud-verify`) and the checklist in issue #68.
+
+**`dry_run.py` is local-only.** It has no `--base-url`: it hardcodes `http://127.0.0.1:{port}`, creates and drops its own database, seeds with SQL, restarts the API with `GTMLAB_CLOCK_START`, blocks non-loopback sockets and reads tables directly. The run on the deployed stack is manual: people in browsers with the `team-ensayo` and staff codes, p95 from the ALB or CloudWatch, spend from the organizer panel.
+
+**Data pollution warning.** Logs are append-only and there is no reset. Staff actions (diario market events, alliances, closing the scoring, tie-break, slide sorpresa, opening the Galería) and launches by real teams become part of the event data for good. Decide before the run:
+
+1. Keep the run to `team-ensayo` plus read-only staff views. Nothing to clean up, except the 11th team that stays listed.
+2. Do a full rehearsal, then wipe the database. This is destructive and needs the owner's explicit approval: drop and recreate the `gtmlab` database in a one-off task, force a new deployment (migrations and market load), then `make cloud-seed` and `make cloud-verify`. Take `make cloud-snapshot` first.
 
 ## Rollback
 

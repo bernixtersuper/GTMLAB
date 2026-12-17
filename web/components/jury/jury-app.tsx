@@ -253,7 +253,7 @@ export function JuryApp() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col xl:pr-4">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 max-lg:h-[calc(3.5rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)]">
           {(!isMd || !sidebarOpen) && (
             <Button
               variant="ghost"
@@ -299,7 +299,7 @@ export function JuryApp() {
               )}
             </Button>
           )}
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" className="min-w-11" asChild>
             <Link href="/galeria" aria-label="Abrir la galería">
               <Images />
               <span className="hidden sm:inline">Galería</span>
@@ -360,7 +360,7 @@ export function JuryApp() {
           </aside>
         ) : (
           <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-            <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md" showCloseButton={false}>
+            <SheetContent side="right" className="w-full gap-0 p-0 max-sm:data-[side=right]:w-full! sm:max-w-md" showCloseButton={false}>
               <SheetTitle className="sr-only">Panel del equipo</SheetTitle>
               <SheetDescription className="sr-only">Resumen, puntaje, logros y línea de tiempo del equipo.</SheetDescription>
               {panel}

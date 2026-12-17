@@ -111,7 +111,7 @@ function EventBar() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b bg-background">
+      <header className="safe-top sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 lg:px-6">
           <Link href="/equipo" className="mr-1 hidden max-w-40 shrink-0 truncate font-medium sm:block">
             {session?.name ?? "\u00a0"}

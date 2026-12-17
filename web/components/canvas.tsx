@@ -195,7 +195,7 @@ export function InlineList({
             type="button"
             aria-label={`Quitar ${v}`}
             onClick={() => onChange(values.filter((x) => x !== v))}
-            className="ml-0.5 self-center rounded p-0.5 text-faint opacity-0 transition-opacity group-hover/tag:opacity-100 hover:text-foreground focus:opacity-100"
+            className="ml-0.5 self-center rounded p-0.5 text-faint opacity-0 transition-opacity group-hover/tag:opacity-100 hover:text-foreground focus:opacity-100 pointer-coarse:-my-3 pointer-coarse:opacity-100"
           >
             <X className="size-3" />
           </button>

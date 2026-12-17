@@ -144,6 +144,9 @@ export default function Login() {
                 autoFocus
                 autoComplete="off"
                 autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 placeholder="EQ1A2B"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}

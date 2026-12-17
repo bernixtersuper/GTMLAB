@@ -412,7 +412,7 @@ function NodeDetail({
       className={cn(
         "animate-unlock absolute z-10 overflow-y-auto border bg-surface p-4 shadow-lg outline-none",
         n.state === "unlocked" && "border-success/50",
-        "inset-x-0 bottom-0 max-h-[60%] rounded-t-2xl border-b-0",
+        "inset-x-0 bottom-0 max-h-[60%] rounded-t-2xl border-b-0 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]",
         "sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-2rem)] sm:w-96 sm:rounded-2xl sm:border-b",
       )}
     >

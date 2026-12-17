@@ -26,7 +26,7 @@ export function MarketNav() {
   const path = usePathname();
   const open = useLaunchOpen();
   return (
-    <nav className="-mt-2 mb-8 flex gap-2 overflow-x-auto pb-1" aria-label="Mercado">
+    <nav className="scroll-hint [--hint-bg:var(--background)] -mt-2 mb-8 flex gap-2 overflow-x-auto pb-1" aria-label="Mercado">
       {LINKS.map((l) => {
         const active = path === l.href;
         const launch = l.href === "/equipo/lanzar";

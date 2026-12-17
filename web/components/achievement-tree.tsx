@@ -255,7 +255,7 @@ export function AchievementTree({ tree }: { tree: Tree }) {
                   fill="none"
                   strokeWidth={e.state === "unlocked" ? 2.5 : 1.5}
                   strokeDasharray={e.state === "locked" ? "4 5" : undefined}
-                  className={cn(e.state === "unlocked" ? "stroke-foreground/70" : e.state === "available" ? "stroke-foreground/35" : "stroke-border")}
+                  className={cn(e.state === "unlocked" ? "stroke-success" : e.state === "available" ? "stroke-foreground/35" : "stroke-border")}
                 />
               );
             })}
@@ -367,8 +367,8 @@ function NodeTile({
       aria-label={`${n.title_es}, ${label.toLowerCase()}`}
       className={cn(
         "absolute flex cursor-pointer items-center gap-3 rounded-xl border px-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
-        expanded && "border-foreground ring-2 ring-foreground/30",
-        n.state === "unlocked" && "border-foreground/40 bg-surface-2 hover:border-foreground/70",
+        expanded && (n.state === "unlocked" ? "border-success ring-2 ring-success/30" : "border-foreground ring-2 ring-foreground/30"),
+        n.state === "unlocked" && "border-success/60 bg-success-soft hover:border-success",
         n.state === "available" && "border-input bg-surface hover:border-foreground/50",
         n.state === "locked" && "border-dashed bg-background opacity-70 hover:opacity-100",
       )}
@@ -411,6 +411,7 @@ function NodeDetail({
       onPointerDown={(e) => e.stopPropagation()}
       className={cn(
         "animate-unlock absolute z-10 overflow-y-auto border bg-surface p-4 shadow-lg outline-none",
+        n.state === "unlocked" && "border-success/50",
         "inset-x-0 bottom-0 max-h-[60%] rounded-t-2xl border-b-0",
         "sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-auto sm:max-h-[calc(100%-2rem)] sm:w-96 sm:rounded-2xl sm:border-b",
       )}
@@ -420,7 +421,7 @@ function NodeDetail({
         <div className="min-w-0 flex-1">
           <h3 className="leading-snug">{n.title_es}</h3>
           <p className="text-sm text-muted-foreground">
-            {branch?.title_es} · {label}
+            {branch?.title_es} · <span className={cn(n.state === "unlocked" && "font-medium text-success")}>{label}</span>
           </p>
         </div>
         <button
@@ -479,11 +480,11 @@ function NodeDetail({
           <div>
             {n.unlocked_at ? (
               <p className="num">
-                <span className="font-sans text-muted-foreground">Desbloqueado: </span>
+                <span className="font-sans text-success">Desbloqueado: </span>
                 {dateTime(n.unlocked_at)}
               </p>
             ) : (
-              <p className="text-muted-foreground">Desbloqueado</p>
+              <p className="text-success">Desbloqueado</p>
             )}
             {n.note && <p className="mt-1 text-foreground/85">“{n.note}”</p>}
           </div>
@@ -496,7 +497,7 @@ function NodeDetail({
 function StateMark({ state }: { state: AchievementNode["state"] }) {
   if (state === "unlocked")
     return (
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background" aria-hidden>
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-success text-background" aria-hidden>
         <Check className="size-4" strokeWidth={3} />
       </span>
     );

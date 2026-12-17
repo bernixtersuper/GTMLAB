@@ -98,10 +98,15 @@ export default function Login() {
   return (
     <>
       <LaunchScene launchKey={launchKey} idle={idle} />
-      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col justify-center px-4 py-10 sm:px-6 sm:py-16">
+      <main className="relative flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-10 lg:pl-[8vw]">
+        {/* Soft scrim so the copy stays AA over the scene without a card. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_30%_50%,rgb(13_13_13/0.88),rgb(13_13_13/0)_100%)] lg:bg-[radial-gradient(ellipse_45%_70%_at_20%_50%,rgb(13_13_13/0.9),rgb(13_13_13/0)_100%)]"
+        />
         <div
           inert={idle}
-          className={`rounded-3xl border border-border bg-background/85 p-6 shadow-2xl shadow-black/40 transition-all duration-1000 ease-out sm:p-8 ${
+          className={`relative w-full max-w-md transition-all duration-1000 ease-out ${
             idle ? "translate-y-3 opacity-0" : "translate-y-0 opacity-100"
           }`}
         >
@@ -136,7 +141,7 @@ export default function Login() {
           </form>
         </div>
         <p
-          className={`mt-6 text-center text-sm tracking-wide text-muted-foreground transition-opacity duration-1000 ${
+          className={`relative mt-10 text-sm tracking-[0.2em] uppercase text-muted-foreground transition-opacity duration-1000 ${
             idle ? "opacity-0" : "opacity-100"
           }`}
         >

@@ -9,6 +9,16 @@ type Star = { x: number; y: number; z: number; r: number; ph: number; sp: number
 type Puff = { x: number; y: number; life: number; r: number };
 
 const TAU = Math.PI * 2;
+/** Loose, hand-placed spots (fractions of the free area) for the station glows. */
+const SCATTER = [
+  [0.88, 0.12],
+  [0.55, 0.2],
+  [0.18, 0.42],
+  [0.72, 0.38],
+  [0.42, 0.62],
+  [0.9, 0.62],
+  [0.65, 0.84],
+];
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
@@ -122,14 +132,21 @@ export function LaunchScene({
       if (reduce.matches) frame(0);
     }
 
-    /** Station positions: a route that dips under the form column and rises at the sides. */
-    function stationPts(): { x: number; y: number }[] {
-      const pad = w * 0.07;
-      return STATIONS.map((_, i) => {
-        const u = i / (STATIONS.length - 1);
-        const edge = Math.abs(2 * u - 1) ** 1.6;
-        return { x: pad + u * (w - 2 * pad), y: h * (0.9 - 0.55 * edge) + Math.sin(u * 9) * h * 0.02 };
-      });
+    /** Flight path: a smooth S-curve through the right part of the screen, clear of the left text column. */
+    function flight(u: number) {
+      const wide = w >= 1024;
+      const L = wide ? w * 0.42 : 0;
+      const W = w - L;
+      const p = [
+        { x: L + W * 0.12, y: h * 1.1 },
+        { x: L + W * 0.95, y: h * 0.8 },
+        { x: L + W * 0.05, y: h * 0.35 },
+        { x: L + W * 0.85, y: h * -0.1 },
+      ];
+      const m = 1 - u;
+      const x = m * m * m * p[0].x + 3 * m * m * u * p[1].x + 3 * m * u * u * p[2].x + u * u * u * p[3].x;
+      const y = m * m * m * p[0].y + 3 * m * m * u * p[1].y + 3 * m * u * u * p[2].y + u * u * u * p[3].y;
+      return { x, y };
     }
 
     function frame(dt: number) {
@@ -176,47 +193,56 @@ export function LaunchScene({
       if (L.t >= 0) L.t += dt;
 
       {
-        const pts = stationPts();
-        c.lineWidth = 1;
-        for (let i = 0; i < pts.length - 1; i++) {
-          const g = c.createLinearGradient(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y);
-          g.addColorStop(0, colors.stations[i]);
-          g.addColorStop(1, colors.stations[i + 1]);
-          c.strokeStyle = g;
-          c.globalAlpha = 0.22;
-          c.setLineDash([3, 7]);
-          c.beginPath();
-          c.moveTo(pts[i].x + ox * -20, pts[i].y + oy * -20);
-          c.lineTo(pts[i + 1].x + ox * -20, pts[i + 1].y + oy * -20);
-          c.stroke();
-        }
-        c.setLineDash([]);
-        pts.forEach((p, i) => {
-          const x = p.x + ox * -20;
-          const y = p.y + oy * -20;
+        // a big, quiet planet rising at the bottom right, lit from the top-left
+        const L0 = w >= 1024 ? w * 0.42 : 0;
+        const pr = Math.max(w - L0, h) * 0.55;
+        const pcx = L0 + (w - L0) * 0.8 + ox * -12;
+        const pcy = h + pr * 0.62 + oy * -12;
+        const pg = c.createRadialGradient(pcx - pr * 0.3, pcy - pr * 0.45, pr * 0.2, pcx, pcy, pr);
+        pg.addColorStop(0, "rgba(40,42,52,0.55)");
+        pg.addColorStop(1, "rgba(13,13,13,0.9)");
+        c.fillStyle = pg;
+        c.beginPath();
+        c.arc(pcx, pcy, pr, 0, TAU);
+        c.fill();
+        c.strokeStyle = "rgba(238,196,22,0.28)";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.arc(pcx, pcy, pr, Math.PI * 1.15, Math.PI * 1.75);
+        c.stroke();
+        // soft glows (no lines) where the stations sit along the flight path
+        STATIONS.forEach((_, i) => {
+          const sp = SCATTER[i];
+          const L = w >= 1024 ? w * 0.42 : 0;
+          const x = L + (w - L) * sp[0] + ox * -26 + Math.sin(time * 0.15 + i) * 8;
+          const y = h * sp[1] + oy * -26 + Math.cos(time * 0.12 + i * 2) * 8;
           let k = 0;
-          if (ptr.on) k = Math.max(0, 1 - Math.hypot(x - ptr.px, y - ptr.py) / 140);
-          const pulse = 0.5 + 0.5 * Math.sin(time * 0.8 + i);
-          c.fillStyle = colors.stations[i];
-          c.globalAlpha = 0.12 + 0.1 * pulse + k * 0.3;
+          if (ptr.on) k = Math.max(0, 1 - Math.hypot(x - ptr.px, y - ptr.py) / 180);
+          const pulse = 0.5 + 0.5 * Math.sin(time * 0.5 + i * 1.3);
+          const R = 90 + k * 30;
+          const g = c.createRadialGradient(x, y, 0, x, y, R);
+          g.addColorStop(0, colors.stations[i]);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          c.fillStyle = g;
+          c.globalAlpha = 0.16 + 0.07 * pulse + k * 0.22;
           c.beginPath();
-          c.arc(x, y, 12 + k * 8, 0, TAU);
+          c.arc(x, y, R, 0, TAU);
           c.fill();
-          c.globalAlpha = 0.7 + k * 0.3;
+          c.fillStyle = colors.stations[i];
+          c.globalAlpha = 0.45 + 0.25 * pulse + k * 0.3;
           c.beginPath();
-          c.arc(x, y, 3.2 + k * 1.5, 0, TAU);
+          c.arc(x, y, 2 + k * 1.5, 0, TAU);
           c.fill();
           c.globalAlpha = 1;
         });
-        const loop = 40;
-        const u = (reduce.matches ? 0.5 : (time % loop) / loop) * (pts.length - 1);
-        const i = Math.min(pts.length - 2, Math.floor(u));
-        const f = u - i;
-        const ease = f * f * (3 - 2 * f) * 0.35 + f * 0.65;
-        rx = pts[i].x + (pts[i + 1].x - pts[i].x) * ease + ox * -20;
-        ry = pts[i].y + (pts[i + 1].y - pts[i].y) * ease + oy * -20;
-        ang = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x) + Math.PI / 2;
-        if (!reduce.matches) puffs.push({ x: rx, y: ry, life: 1, r: 2 });
+        const loop = 48;
+        const u = reduce.matches ? 0.5 : 0.04 + 0.92 * ((time % loop) / loop);
+        const here = flight(u);
+        const ahead = flight(Math.min(1, u + 0.004));
+        rx = here.x + ox * -18;
+        ry = here.y + oy * -18;
+        ang = Math.atan2(ahead.y - here.y, ahead.x - here.x) + Math.PI / 2;
+        if (!reduce.matches) puffs.push({ x: rx - Math.sin(ang) * 12 * scale, y: ry + Math.cos(ang) * 12 * scale, life: 1, r: 1 });
       }
 
       // takeoff micro-animation overrides the rocket position
@@ -236,17 +262,17 @@ export function LaunchScene({
       // trail
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i];
-        p.life -= dt * 0.35;
+        p.life -= dt * 0.3;
         if (p.life <= 0) {
           puffs.splice(i, 1);
           continue;
         }
-        c.fillStyle = `rgba(255,214,150,${(p.life * 0.18).toFixed(3)})`;
+        c.fillStyle = `rgba(255,214,150,${(p.life * 0.16).toFixed(3)})`;
         c.beginPath();
         c.arc(p.x, p.y, p.r * (1.5 - p.life * 0.6) + 1, 0, TAU);
         c.fill();
       }
-      if (puffs.length > 260) puffs.splice(0, puffs.length - 260);
+      if (puffs.length > 420) puffs.splice(0, puffs.length - 420);
 
       c.globalAlpha = 0.95;
       drawRocket(c, rx, ry, ang, scale, reduce.matches ? 0.3 : 0.5 + 0.5 * Math.sin(time * 14));

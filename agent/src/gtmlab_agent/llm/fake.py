@@ -78,6 +78,12 @@ def dev_fake(messages: list[Message], tools: list[dict[str, Any]] | None = None)
     """
     names = {t.get("name") for t in tools or []}
     last = messages[-1] if messages else {}
+    if isinstance(last.get("content"), list) and last["content"]:
+        first = str(last["content"][0].get("text", ""))
+        if first.startswith("<narrative>\n") and first.endswith("\n</narrative>"):
+            # case wording pass (spec 002 FR-07): echo the narrative, so dev and fake evals
+            # exercise the pipeline without changing a word
+            return text_reply(first.removeprefix("<narrative>\n").removesuffix("\n</narrative>"))
     blocks = last.get("content") if isinstance(last.get("content"), list) else []
     results = [b for b in blocks or [] if b.get("type") == "tool_result"]
     if "get_timeline" in names and not results:

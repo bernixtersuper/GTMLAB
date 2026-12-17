@@ -294,21 +294,21 @@ class _SafeDict(dict[str, Any]):
         return "{" + key + "}"
 
 
+def fmt_value(v: Any) -> str:
+    if isinstance(v, float):
+        return (
+            f"{v:,.2f}".rstrip("0")
+            .rstrip(".")
+            .replace(",", "X")
+            .replace(".", ",")
+            .replace("X", ".")
+        )
+    return str(v)
+
+
 def fill(text: str, values: dict[str, Any]) -> str:
     """Only data the trigger returned goes into the narrative (FR-07)."""
-
-    def fmt(v: Any) -> str:
-        if isinstance(v, float):
-            return (
-                f"{v:,.2f}".rstrip("0")
-                .rstrip(".")
-                .replace(",", "X")
-                .replace(".", ",")
-                .replace("X", ".")
-            )
-        return str(v)
-
-    return text.format_map(_SafeDict({k: fmt(v) for k, v in values.items()}))
+    return text.format_map(_SafeDict({k: fmt_value(v) for k, v in values.items()}))
 
 
 async def event_over(conn: Conn, game: Game, now: datetime) -> bool:

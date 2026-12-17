@@ -1,6 +1,7 @@
 "use client";
 
 import { LogOut } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Onboarding, seenKey } from "@/components/onboarding";
@@ -44,11 +45,17 @@ export default function Hub() {
         <h1 className="text-3xl sm:text-4xl">{session?.name ? `Hola, ${session.name}` : "Tu camino"}</h1>
         <div className="mt-3 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
           <p className="text-muted-foreground">Elegí un paso y entrá. Cada uno se abre cuando terminás el anterior.</p>
-          {journey && (
-            <span className="num shrink-0 whitespace-nowrap text-foreground">
-              {done} de {STEPS.length} listos
-            </span>
-          )}
+          <span className="num shrink-0 whitespace-nowrap text-foreground">
+            {journey && (
+              <>
+                {done} de {STEPS.length} listos
+                <span aria-hidden> · </span>
+              </>
+            )}
+            <Link href="/equipo/agenda" className="underline underline-offset-4">
+              Ver la noche
+            </Link>
+          </span>
         </div>
       </div>
 

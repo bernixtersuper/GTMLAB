@@ -3,11 +3,12 @@
 import { ArrowLeft, Bell, Lock, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
-import { Timeline } from "@/components/timeline";
+import { AgendaSummary } from "@/components/agenda";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { dateTime } from "@/lib/format";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
@@ -75,29 +76,47 @@ function useUnlockToasts(teamId: string | null | undefined, tree: AchievementTre
   }, [teamId, tree, router]);
 }
 
-function Countdown({ onOpen }: { onOpen: () => void }) {
+function Countdown() {
   const { schedule } = useTeam();
   const now = useNow();
   const due = nextDeadline(schedule, now);
   const soon = due != null && due.ms < URGENT_SOON_MS;
+  // The agenda opens under the whole header (row, tabs or back bar), never over them
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHeader(trigger.current?.closest("header") ?? null);
+  }, []);
   return (
-    <button
-      onClick={onOpen}
-      className={cn(
-        "flex min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-white/[0.04]",
-        soon && "bg-white/[0.04]",
-      )}
-      aria-label="Ver el cronograma de la noche"
-    >
-      <span className="flex min-w-0 flex-col leading-tight">
-        <span className="text-sm whitespace-nowrap text-muted-foreground sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
-        <span className="hidden text-sm text-muted-foreground sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
-        <span className="flex items-center gap-2">
-          {soon && <span className="size-1.5 rounded-full bg-brand" aria-label="Quedan menos de 15 minutos" />}
-          <span className={cn("num text-lg whitespace-nowrap", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "-"}</span>
-        </span>
-      </span>
-    </button>
+    <Popover>
+      {header && <PopoverAnchor virtualRef={{ current: header }} />}
+      <PopoverTrigger asChild>
+        <button
+          ref={trigger}
+          className={cn(
+            "flex min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-white/[0.04] data-[state=open]:bg-white/[0.06]",
+            soon && "bg-white/[0.04]",
+          )}
+          aria-label="Ver el cronograma de la noche"
+        >
+          <span className="flex min-w-0 flex-col leading-tight">
+            <span className="text-sm whitespace-nowrap text-muted-foreground sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
+            <span className="hidden text-sm text-muted-foreground sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
+            <span className="flex items-center gap-2">
+              {soon && <span className="size-1.5 rounded-full bg-brand" aria-label="Quedan menos de 15 minutos" />}
+              <span className={cn("num text-lg whitespace-nowrap", soon ? "font-semibold text-foreground" : "text-foreground")}>{due ? clock(due.ms) : "-"}</span>
+            </span>
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        sideOffset={0}
+        className="w-[calc(100vw-1rem)] p-0 shadow-xl shadow-black/50 sm:w-[26rem]"
+        aria-label="La noche"
+      >
+        {schedule ? <AgendaSummary schedule={schedule} /> : <div className="h-40" aria-busy="true" />}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -131,12 +150,12 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages, achievements, launchWindow, journey } = useTeam();
+  const { session, cash, messages, achievements, launchWindow, journey } = useTeam();
   const path = usePathname();
   // 005: Lanzar shows only while its step is open, so a locked path never offers a way around it
   const launchStep = journey?.find((j) => j.id === "launch");
   const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar" && launchStep?.status !== "locked";
-  const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
+  const [panel, setPanel] = useState<"none" | "messages">("none");
   const { seen, mark } = useSeen(session?.team_id);
   useUnlockToasts(session?.team_id, achievements);
   const unseen = (messages ?? []).filter((m) => !seen.includes(m.id));
@@ -151,7 +170,7 @@ function EventBar() {
             {session?.name ?? "\u00a0"}
           </Link>
           <div className="flex min-w-0 flex-1 sm:justify-center">
-            <Countdown onOpen={() => setPanel("schedule")} />
+            <Countdown />
           </div>
           <Link
             href="/equipo/caja"
@@ -203,21 +222,6 @@ function EventBar() {
 
       <Sheet open={panel === "messages"} onOpenChange={(o) => setPanel(o ? "messages" : "none")}>
         <MessagesPanel messages={messages ?? []} onClose={() => setPanel("none")} />
-      </Sheet>
-      <Sheet open={panel === "schedule"} onOpenChange={(o) => setPanel(o ? "schedule" : "none")}>
-        <SheetContent side="top" className="gap-0 border-b bg-background p-0">
-          <div className="mx-auto w-full max-w-6xl px-4 pt-5 pb-2 lg:px-6">
-            <SheetTitle className="text-lg font-semibold">La noche</SheetTitle>
-            <SheetDescription>Etapas, entregas y momentos del evento. La organización puede moverlos.</SheetDescription>
-            {schedule && (
-              <div className="overflow-x-auto pt-4">
-                <div className="min-w-[48rem] px-14">
-                  <Timeline schedule={schedule} />
-                </div>
-              </div>
-            )}
-          </div>
-        </SheetContent>
       </Sheet>
     </>
   );

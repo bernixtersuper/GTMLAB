@@ -625,3 +625,14 @@ html.hud-cursor-on a {
     animation: none;
   }
 }
+@keyframes hud-ghost {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.hud-ghost {
+  animation: hud-ghost 420ms ease-out forwards;
+}

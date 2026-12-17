@@ -15,17 +15,33 @@ const PINK = "#f472b6";
  */
 export function HudCursor() {
   const root = useRef<HTMLDivElement>(null);
+  const ghosts = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = root.current;
-    if (!el) return;
+    const layer = ghosts.current;
+    if (!el || !layer) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     document.documentElement.classList.add("hud-cursor-on");
     let frame = 0;
     let lastSwap = 0;
     let lastX = 0;
     let lastY = 0;
+    let drawnX = 0;
+    let drawnY = 0;
     let settle: ReturnType<typeof setTimeout>;
+
+    /** Leave the sprite that was just replaced where it was; it fades out quickly, so only a few remain. */
+    const leaveGhost = () => {
+      const g = document.createElement("div");
+      g.className = "hud-cursor hud-ghost pointer-events-none fixed top-0 left-0 z-40";
+      g.dataset.frame = String(frame);
+      g.style.transform = `translate3d(${drawnX}px, ${drawnY}px, 0)`;
+      g.appendChild(el.firstElementChild!.cloneNode(true));
+      g.addEventListener("animationend", () => g.remove(), { once: true });
+      layer.appendChild(g);
+      while (layer.childElementCount > 5) layer.firstElementChild?.remove();
+    };
 
     const show = (i: number) => {
       frame = i;
@@ -40,6 +56,7 @@ export function HudCursor() {
       if (!calm && Math.hypot(e.clientX - lastX, e.clientY - lastY) > 2) {
         if (now - lastSwap > 70) {
           lastSwap = now;
+          leaveGhost();
           show((frame + 1 + Math.floor(Math.random() * (FRAMES - 1))) % FRAMES);
         }
         if (frame === 3) {
@@ -55,7 +72,9 @@ export function HudCursor() {
       }
       lastX = e.clientX;
       lastY = e.clientY;
-      el.style.transform = `translate3d(${e.clientX - 16 + jx}px, ${e.clientY - 16 + jy}px, 0)`;
+      drawnX = e.clientX - 16 + jx;
+      drawnY = e.clientY - 16 + jy;
+      el.style.transform = `translate3d(${drawnX}px, ${drawnY}px, 0)`;
     };
     const onLeave = () => {
       el.style.opacity = "0";
@@ -64,6 +83,7 @@ export function HudCursor() {
     document.addEventListener("pointerleave", onLeave);
     return () => {
       clearTimeout(settle);
+      layer.replaceChildren();
       document.documentElement.classList.remove("hud-cursor-on");
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
@@ -75,6 +95,8 @@ export function HudCursor() {
   ));
 
   return (
+    <>
+      <div ref={ghosts} aria-hidden="true" />
     <div ref={root} data-frame="0" aria-hidden="true" className="hud-cursor pointer-events-none fixed top-0 left-0 z-50 opacity-0 transition-opacity duration-150">
       <svg width="32" height="32" viewBox="0 0 32 32" fill="none" strokeLinecap="round" strokeLinejoin="round">
         {/* 0: ring, ticks and a slow dashed outer ring */}
@@ -114,5 +136,6 @@ export function HudCursor() {
         </g>
       </svg>
     </div>
+    </>
   );
 }

@@ -722,10 +722,9 @@ html.hud-cursor-on a {
    */
   [data-slot="table-container"],
   .scroll-hint {
-    --hint-bg: var(--surface);
     background-image:
-      linear-gradient(to right, var(--hint-bg), var(--hint-bg)),
-      linear-gradient(to left, var(--hint-bg), var(--hint-bg)),
+      linear-gradient(to right, var(--hint-bg, var(--surface)), var(--hint-bg, var(--surface))),
+      linear-gradient(to left, var(--hint-bg, var(--surface)), var(--hint-bg, var(--surface))),
       linear-gradient(to right, rgb(255 255 255 / 0.14), transparent),
       linear-gradient(to left, rgb(255 255 255 / 0.14), transparent);
     background-position: left center, right center, left center, right center;

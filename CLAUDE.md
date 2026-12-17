@@ -8,7 +8,7 @@ Go-to-market simulator plus coaching agent for Tech Trek Picanthon (18–19 Dec 
 - Requirement IDs (BR, FR, NFR, C, A, OQ) are permanent. Code, tests, tickets and design sections cite them. Run `spec-trace` before closing a spec stage.
 - A decision that is hard to reverse, surprising, and a real trade-off goes in `docs/adr/` (format: `domain-modeling` skill). Domain terms go in `GLOSSARY.md`.
 - Specs, code and identifiers are in English. Product copy (agent replies, UI) is in Rioplatense Spanish with voseo.
-- Stack (ADR-0002, 0006, 0007, 0009): AWS sa-east-1. Next.js on Amplify, Python FastAPI + LangGraph on ECS Fargate, RDS Postgres, Claude through Bedrock global inference profiles (Haiku 5.5 default, Sonnet 5.5 for assessor and brief).
+- Stack (ADR-0002, 0006, 0007, 0009, 0010): AWS sa-east-1. Next.js on Vercel, Python FastAPI + LangGraph on ECS Fargate, RDS Postgres, Claude through Bedrock global inference profiles (Haiku 5.5 default, Sonnet 5.5 for assessor and brief).
 
 ## Repo rules (full text: `CONTRIBUTING.md`)
 
@@ -16,7 +16,7 @@ Go-to-market simulator plus coaching agent for Tech Trek Picanthon (18–19 Dec 
 - Never commit to `main`. Work on `<author>/<slug>` branches; PRs are squash-merged.
 - `make test` must never reach the network or Bedrock. Use the fake LLM.
 - Changing `prompts/`, tool descriptions or model/effort settings requires running the affected eval suites (`make eval SUITE=… BUDGET_USD=…`) and pasting results into the PR.
-- Cost cap is USD 100 total on AWS (ADR-0007). Don't run evals or create AWS resources without saying the expected cost first. All infrastructure goes through Terraform in `infra/` plus AWS CLI scripts (ADR-0008).
+- The USD 100 cap is lifted (ADR-0010); the in-app spend kill switch stays. Still say the expected cost before running evals or creating AWS resources. All infrastructure goes through Terraform in `infra/` plus AWS CLI scripts (ADR-0008).
 
 ## Non-negotiables
 

@@ -47,8 +47,8 @@ variable "spend_cap_usd" {
 
 variable "extra_cors_origins" {
   type        = list(string)
-  default     = ["http://localhost:3000"]
-  description = "Origins allowed besides the CloudFront domain (the Next.js app when it exists)."
+  default     = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
+  description = "Origins allowed besides the CloudFront domain: the Vercel production domain (project gtmlab, team bernardo-ortizs-projects, root directory web) and local dev. Only main deploys on Vercel (ADR-0010), so there are no preview origins."
 }
 
 variable "budget_email" {
@@ -57,23 +57,15 @@ variable "budget_email" {
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
 }
 
-# Web hosting (Amplify). Empty repository = no web resources. Pass the token as TF_VAR_web_access_token
-# (a GitHub PAT with repo access; it ends up in Terraform state like the DB password).
-variable "web_repository" {
+# GitHub Actions deploys (ADR-0010).
+variable "github_repository" {
   type        = string
-  default     = ""
-  description = "GitHub repo URL for the Amplify app, e.g. https://github.com/bernixtersuper/GTMLAB. Empty = no web app."
+  default     = "bernixtersuper/GTMLAB"
+  description = "owner/repo allowed to assume the deploy role, from main only."
 }
 
-variable "web_branch" {
-  type        = string
-  default     = "main"
-  description = "Branch Amplify builds and serves as the production site."
-}
-
-variable "web_access_token" {
-  type        = string
-  default     = ""
-  sensitive   = true
-  description = "GitHub personal access token Amplify uses to clone and set up the webhook."
+variable "create_github_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "false if the account already has a token.actions.githubusercontent.com provider (one per account); it is then looked up instead."
 }

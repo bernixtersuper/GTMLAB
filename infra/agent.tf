@@ -6,7 +6,6 @@ locals {
   account = data.aws_caller_identity.me.account_id
   cors = concat(
     ["https://${aws_cloudfront_distribution.api.domain_name}"],
-    local.web ? ["https://${local.web_host}"] : [],
     var.extra_cors_origins,
   )
 }
@@ -221,6 +220,11 @@ resource "aws_ecs_service" "agent" {
   deployment_circuit_breaker {
     enable   = true
     rollback = true
+  }
+  # The deploy workflow (github.tf) registers a new task definition revision per image and points the
+  # service at it, so Terraform must not move the service back to the revision in its state.
+  lifecycle {
+    ignore_changes = [task_definition]
   }
   depends_on = [aws_lb_listener.http]
 }

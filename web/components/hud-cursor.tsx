@@ -13,7 +13,7 @@ const PINK = "#f472b6";
 /**
  * The landing's cursor: a futuristic targeting reticle, the landing mark the rocket flies to.
  * While the pointer moves it swaps between four sprites (and jitters a pixel) for a glitch feel;
- * at rest it settles into a slowly rotating reticle. A DOM element follows the pointer with no lag.
+ * at rest it keeps the last sprite. A DOM element follows the pointer with no lag.
  * Over inputs and buttons it hides so the native cursor shows; touch input has no cursor.
  */
 export function HudCursor() {
@@ -71,7 +71,6 @@ export function HudCursor() {
         el.dataset.moving = "1";
         clearTimeout(settle);
         settle = setTimeout(() => {
-          show(0);
           acc = 0;
           delete el.dataset.moving;
         }, 140);

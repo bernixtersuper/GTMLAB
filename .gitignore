@@ -20,6 +20,9 @@ out/
 # cdk
 cdk.out/
 
+# dry run report (make dry-run)
+agent/dry-run-report.md
+
 # local scratch (Pocock to-tickets local mode, handoffs)
 .scratch/
 .DS_Store

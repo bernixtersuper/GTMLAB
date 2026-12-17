@@ -14,6 +14,7 @@ from gtmlab_agent import prompts
 from gtmlab_agent.app import create_app
 from gtmlab_agent.engine.attributes import Attribute
 from gtmlab_agent.engine.query import Query, run_query
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
 from gtmlab_agent.settings import Settings
 from tests.conftest import ADMIN_DSN
@@ -104,7 +105,7 @@ def test_003_fr11_chat_calls_query_market_and_streams_answer(make):
     assert next(e for e in events if e["event"] == "tool_end")["data"]["ok"] is True
     assert "".join(e["data"] for e in events if e["event"] == "token") == answer
     assert events[-1]["event"] == "done"
-    assert fake.calls[0]["model"] == "global.anthropic.claude-haiku-5-5"
+    assert fake.calls[0]["model"] == pricing.FAST
     assert [t["name"] for t in fake.calls[0]["tools"]] == ["query_market"]
 
 

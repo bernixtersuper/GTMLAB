@@ -32,7 +32,7 @@ function LaunchPicker({ launches, value, onChange }: { launches: Launch[]; value
           aria-pressed={value === l.launch_no}
           className={cn(
             "h-9 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors",
-            value === l.launch_no ? "border-section bg-section/10 text-section" : "bg-surface text-muted-foreground hover:bg-muted",
+            value === l.launch_no ? "border-section bg-surface-2 text-foreground" : "bg-surface text-muted-foreground hover:bg-muted",
           )}
         >
           Lanzamiento {l.launch_no}
@@ -99,7 +99,7 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
       <Warnings items={warnings} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Alcance" value={num(t.reach)} hint={<Delta now={t.reach} before={p?.reach} />} />
-        <Stat label="Compradores" value={num(t.buyers)} hint={<Delta now={t.buyers} before={p?.buyers} />} />
+        <Stat tone="accent" label="Compradores" value={num(t.buyers)} hint={<Delta now={t.buyers} before={p?.buyers} />} />
         <Stat label="Conversión" value={pct(t.conversion)} hint={<Delta now={t.conversion} before={p?.conversion} />} />
         <Stat label="Ingresos" value={usd(t.revenue_usd)} hint={<Delta now={t.revenue_usd} before={p?.revenue_usd} />} />
         {engine && (

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gtmlab_agent.app import create_app
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply
 
 CITE_KEYS = re.compile(r'"cite": "([dcls]:[A-Za-z0-9-]+)"')
@@ -60,7 +61,7 @@ def test_fr13_brief_claims_are_cited(make):
     assert body["cached"] is False
     assert re.search(r"\[d:[0-9a-f-]+\]", body["body_md"])
     assert body["citations"] and all(k.startswith("d:") for k in body["citations"])
-    assert fake.calls[0]["model"] == "global.anthropic.claude-sonnet-5-5"
+    assert fake.calls[0]["model"] == pricing.SMART
 
 
 def test_nfr08_second_juror_gets_the_same_cached_brief(make):

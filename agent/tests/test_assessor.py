@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from gtmlab_agent.app import create_app
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.jury_assessor import assess_submission
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply
 from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
@@ -76,9 +77,7 @@ async def test_fr07_assessment_stored_separately_and_labelled_advisory(env):
     out = await assess_submission(pool, g, sub["id"])
     assert out is not None and out["coverage"]["beachhead"]["status"] == "partial"
     [row] = await rows(pool, "assessment", sub["id"])
-    assert row["model"] == "global.anthropic.claude-sonnet-5-5" and row[
-        "prompt_version"
-    ].startswith("assessor-")
+    assert row["model"] == pricing.SMART and row["prompt_version"].startswith("assessor-")
     assert fake.calls[0]["output_format"]["type"] == "json_schema"
     enum = fake.calls[0]["output_format"]["schema"]["properties"]["coverage"]["properties"]["icp"][
         "properties"

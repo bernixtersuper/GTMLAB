@@ -217,7 +217,7 @@ function FromData({ form, launches }: { form: FormState | null; launches: Launch
       </Panel>
       {last && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label={`Compradores (lanz. ${last.launch_no})`} value={num(last.traction.buyers)} />
+          <Stat tone="accent" label={`Compradores (lanz. ${last.launch_no})`} value={num(last.traction.buyers)} />
           <Stat label="Conversión" value={pct(last.traction.conversion)} />
           <Stat label="CAC" value={usd(last.traction.cac)} />
           <Stat label="PMF" value={last.traction.pmf_pct != null ? pct(last.traction.pmf_pct) : "-"} hint="Muy decepcionados sin el producto" />
@@ -244,7 +244,7 @@ export default function Demo() {
             <h1>{w.fields.name || form.data?.fields.name || "Sin nombre"}</h1>
             {w.fields.tagline && <p className="mt-2 text-lg text-muted-foreground">{w.fields.tagline}</p>}
             {w.fields.landing_url && (
-              <a href={w.fields.landing_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-section underline-offset-4 hover:underline">
+              <a href={w.fields.landing_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-foreground underline underline-offset-4 hover:underline">
                 {w.fields.landing_url.replace(/^https?:\/\//, "")} <ExternalLink className="size-4" />
               </a>
             )}

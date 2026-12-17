@@ -38,6 +38,7 @@ Good to know:
 - `make up` runs the API inside Docker instead of `make dev`. Both use port 8000, so run one or the other.
 - To review the night before 18 Dec, start the API with a fake event clock: `make dev CLOCK=2026-12-18T22:05:00-03:00`. The clock runs forward from there, and each auto-reload resets it to that time. The night's schedule is in `config/schedule.yaml` until an organizer saves one.
 - Stop `make web` before re-running `make setup`. Reinstalling `node_modules` under a running dev server leaves it serving 500s until you restart it.
+- `make dry-run` plays one compressed event night offline (10 teams, jurors, staff, three launch windows, Galería, tie-break) against its own database and API port 8199, then prints the final table, p95 per endpoint and every failed check. It leaves the dev stack on :8000 alone. See the dry run section of [`infra/RUNBOOK-003.md`](infra/RUNBOOK-003.md).
 - `make test` and `make lint` check the API. For the web app: `cd web && npx tsc --noEmit && npm run lint`.
 
 ## What's here

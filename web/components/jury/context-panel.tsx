@@ -3,11 +3,12 @@
 import { ExternalLink, FileText, LoaderCircle, PauseCircle, RefreshCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DecisionTree } from "@/components/decision-tree";
 import { Failed } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dateTime, time } from "@/lib/format";
-import type { Case } from "@/lib/types";
+import type { Case, Decision, Launch } from "@/lib/types";
 import {
   describeRow,
   openDeck,
@@ -110,6 +111,7 @@ function TeamTab({
 }) {
   const company = useResource<TeamCompany>(path(team.id, "company"));
   const timeline = useResource<TimelineRow[]>(path(team.id, "timeline"));
+  const decisions = useResource<Decision[]>(path(team.id, "decisions"));
   const [opening, setOpening] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const fields = (company.data?.workspace?.fields ?? {}) as Record<string, unknown>;
@@ -190,6 +192,21 @@ function TeamTab({
         loading={!company.data && !company.error}
         onRuled={company.reload}
       />
+
+      <section>
+        <p className="mb-2 text-sm font-medium text-muted-foreground">Árbol de decisiones</p>
+        {decisions.error ? (
+          <Failed message={decisions.error.message} retry={decisions.reload} />
+        ) : !decisions.data || (!company.data && !company.error) ? (
+          <Skeleton rows={4} />
+        ) : (
+          <DecisionTree
+            decisions={decisions.data}
+            cases={(company.data?.cases as Case[] | undefined) ?? []}
+            launches={(company.data?.launches as Launch[] | undefined) ?? []}
+          />
+        )}
+      </section>
 
       <TeamPosts teamId={team.id} vertical={vertical} />
 

@@ -18,6 +18,7 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
+from gtmlab_agent.decisions import list_decisions
 from gtmlab_agent.engine import channels
 from gtmlab_agent.engine import config as market_config
 
@@ -399,6 +400,12 @@ async def team_case_rulings(
     """Rulings per resolution id, oldest first (FR-10)."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         return await cases.rulings_for(conn, team_id, staff=True)
+
+
+@router.get("/jury/teams/{team_id}/decisions")
+async def team_decisions(team_id: str, ctx: Staff, request: Request) -> list[dict[str, Any]]:
+    """The team's decision log, oldest first, for the decision tree (FR-16, FR-20). Read-only."""
+    return await list_decisions(request.app.state.pool, ctx, team_id)
 
 
 @router.get("/jury/teams/{team_id}/deck")

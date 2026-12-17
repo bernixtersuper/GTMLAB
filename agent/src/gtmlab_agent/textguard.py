@@ -61,7 +61,9 @@ class TextGuardMiddleware:
             await _refusal()(scope, receive, send)
             return
         headers = dict(scope["headers"])
-        is_json = b"json" in headers.get(b"content-type", b"").lower()
+        # FastAPI parses the body as JSON when the content type is missing or says json
+        content_type = headers.get(b"content-type", b"").lower()
+        is_json = not content_type or b"json" in content_type
         if scope["method"] not in _BODY_METHODS or not is_json:
             await self.app(scope, receive, send)
             return

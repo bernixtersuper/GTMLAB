@@ -53,7 +53,15 @@ export type JuryTeam = {
 export type ThreadMessage = { role: "user" | "assistant"; text: string; tools: string[] };
 export type Thread = { messages: ThreadMessage[] };
 
-export type Brief = { body_md: string; citations: string[]; generated_at: string; cached: boolean };
+export type Brief = {
+  body_md: string;
+  citations: string[];
+  generated_at: string;
+  cached: boolean;
+  /** false while the AI is paused and this brief was never generated (#162). */
+  available?: boolean;
+  note?: string;
+};
 
 export type TimelineRow = { team_id: string; at: string; kind: string; ref: string; detail: Record<string, unknown> };
 

@@ -45,24 +45,7 @@ function Skeleton({ rows = 4 }: { rows?: number }) {
 
 function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) => void }) {
   const r = useResource<Brief>(path(teamId, "brief"));
-  if (r.error) {
-    if (r.error.status === 503)
-      return (
-        <div className="rounded-xl border border-dashed px-4 py-4">
-          <p className="flex items-center gap-2 font-medium">
-            <PauseCircle className="size-4 text-warning" />
-            Resumen no disponible
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {r.error.message} Los logros y la línea de tiempo siguen disponibles en las otras pestañas.
-          </p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={r.reload}>
-            <RefreshCw /> Reintentar
-          </Button>
-        </div>
-      );
-    return <Failed message={r.error.message} retry={r.reload} />;
-  }
+  if (r.error) return <Failed message={r.error.message} retry={r.reload} />;
   if (!r.data)
     return (
       <div className="space-y-4">
@@ -71,6 +54,21 @@ function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) =>
           Preparando el resumen del equipo…
         </p>
         <Skeleton rows={7} />
+      </div>
+    );
+  if (r.data.available === false)
+    return (
+      <div className="rounded-xl border border-dashed px-4 py-4">
+        <p className="flex items-center gap-2 font-medium">
+          <PauseCircle className="size-4 text-warning" />
+          Resumen no disponible
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {r.data.note} Los logros y la línea de tiempo siguen disponibles en las otras pestañas.
+        </p>
+        <Button variant="outline" size="sm" className="mt-3" onClick={r.reload}>
+          <RefreshCw /> Reintentar
+        </Button>
       </div>
     );
   return (

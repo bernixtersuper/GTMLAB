@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Button } from "@/components/ui/button";
 import { SUGGESTIONS, toolLabel, type JuryTeam, type Vertical } from "@/lib/jury";
 import { cn } from "@/lib/utils";
+import { AiNote } from "./ai-note";
 import { Markdown } from "./markdown";
 import { VerticalChip } from "./sidebar";
 import { textOf, type ChatMsg, type ChatState, type Part } from "./use-chat";
@@ -58,6 +59,7 @@ function AssistantMessage({ m, onCite }: { m: ChatMsg; onCite: (ref: string) => 
   const lastIsTool = Array.isArray(groups[groups.length - 1]);
   return (
     <div className="group/msg animate-unlock">
+      <AiNote className="mb-2" />
       <div className="space-y-3">
         {groups.map((g, i) =>
           Array.isArray(g) ? (
@@ -245,7 +247,7 @@ export function Conversation({
             </div>
             <p className="mt-4 max-w-prose text-muted-foreground">
               Preguntá sobre sus decisiones, entregas, casos y logros. El agente solo lee lo que el equipo registró y cita de
-              dónde sale cada dato.
+              dónde sale cada dato. Sus respuestas son una sugerencia: el puntaje lo ponés vos.
             </p>
             <div className="mt-8 grid gap-2 sm:grid-cols-2">
               {SUGGESTIONS.map((s) => (

@@ -178,6 +178,7 @@ export function EvidenceDrawer({
             <SheetHeader className="border-b pr-12">
               <SheetTitle className="text-lg font-semibold">{criterion.title_es}</SheetTitle>
               <SheetDescription>{teamName}: {criterion.question_es}</SheetDescription>
+              <p className="text-sm text-faint">Evidencia del lab para que juzgues vos, no es el puntaje.</p>
             </SheetHeader>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               {criterion.evidence.length ? (

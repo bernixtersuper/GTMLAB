@@ -253,7 +253,7 @@ export function JuryApp() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col xl:pr-4">
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
+        <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b px-3 pt-[env(safe-area-inset-top)]">
           {(!isMd || !sidebarOpen) && (
             <Button
               variant="ghost"
@@ -299,7 +299,7 @@ export function JuryApp() {
               )}
             </Button>
           )}
-          <Button variant="ghost" size="sm" asChild>
+          <Button variant="ghost" size="sm" className="min-w-11" asChild>
             <Link href="/galeria" aria-label="Abrir la galería">
               <Images />
               <span className="hidden sm:inline">Galería</span>

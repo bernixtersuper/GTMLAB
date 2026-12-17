@@ -82,7 +82,7 @@ function AssistantMessage({ m, onCite }: { m: ChatMsg; onCite: (ref: string) => 
                 setTimeout(() => setCopied(false), 1500);
               });
             }}
-            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 opacity-0 transition-opacity group-hover/msg:opacity-100 hover:bg-white/[0.04] hover:text-foreground focus-visible:opacity-100"
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 opacity-0 transition-opacity group-hover/msg:opacity-100 hover:bg-white/[0.04] hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
             aria-label="Copiar respuesta"
           >
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
@@ -273,7 +273,7 @@ export function Conversation({
         )}
       </div>
 
-      <div className="relative shrink-0 px-4 pb-4">
+      <div className="relative shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {!atBottom && !empty && (
           <button
             onClick={() => {

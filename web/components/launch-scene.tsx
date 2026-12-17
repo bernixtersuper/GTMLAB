@@ -146,9 +146,9 @@ export function LaunchScene({
         let r = s.r;
         if (ptr.on) {
           const d = Math.hypot(sx - ptr.px, sy - ptr.py);
-          const k = Math.max(0, 1 - d / 160);
-          a = Math.min(1, a + k * 0.6);
-          r += k * 1.1;
+          const k = Math.max(0, 1 - d / 130) ** 2;
+          a = Math.min(1, a + k * 0.7);
+          r += k * 0.4;
         }
         c.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`;
         c.beginPath();

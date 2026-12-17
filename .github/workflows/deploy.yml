@@ -31,9 +31,12 @@ env:
 
 jobs:
   deploy:
+    # Skips (not fails) until the owner sets the AWS_DEPLOY_ROLE_ARN repo variable after `terraform apply`
+    # (RUNBOOK-003, step 6).
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-24.04-arm # the task is ARM64 (Graviton); native build, no QEMU
     timeout-minutes: 30
     env:

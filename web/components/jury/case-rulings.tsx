@@ -9,6 +9,7 @@ import { ApiError, getSession, post } from "@/lib/api";
 import { dateTime } from "@/lib/format";
 import type { Case, CaseRuling } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CaseAssessmentNote } from "./case-assessment";
 
 const VERDICTS: { id: CaseRuling["verdict"]; label: string; tone: string }[] = [
   { id: "approved", label: "Aprobada", tone: "text-success" },
@@ -133,6 +134,7 @@ export function CaseRulings({
                     ))}
                   </ul>
                 )}
+                {canRule && <CaseAssessmentNote resolutionId={r.id} />}
                 {canRule && <RulingForm resolutionId={r.id} onRuled={onRuled} />}
               </li>
             );

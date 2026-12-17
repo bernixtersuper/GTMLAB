@@ -105,7 +105,7 @@ function Panel({ messages, newIds, onClose }: { messages: StaffMessage[]; newIds
               className={cn(
                 "rounded-xl border p-4",
                 urgent ? "border-l-4 border-danger/40 border-l-danger bg-danger-soft" : "bg-surface",
-                !urgent && unread && "border-section/50 bg-section/[0.08]",
+                !urgent && unread && "border-section/50 bg-surface-2",
                 !unread && "opacity-80",
               )}
             >

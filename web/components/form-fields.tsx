@@ -49,14 +49,14 @@ function ChannelEditor({ value, onChange }: { value: string[]; onChange: (v: str
         {value.map((c) => (
           <span
             key={c}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-section bg-section/10 pr-1.5 pl-3.5 text-sm font-medium text-primary"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-section bg-surface-2 pr-1.5 pl-3.5 text-sm font-medium text-primary"
           >
             {c}
             <button
               type="button"
               aria-label={`Quitar ${c}`}
               onClick={() => onChange(value.filter((x) => x !== c))}
-              className="rounded-full p-1 hover:bg-section/15"
+              className="rounded-full p-1 hover:bg-muted"
             >
               <X className="size-3.5" />
             </button>

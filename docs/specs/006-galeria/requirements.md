@@ -1,8 +1,8 @@
 # 006: Galería
 
-Status: **draft, built in PR for #121** · Part of #102 · Owner request, 17 Dec: a place where every participant can inspect the videos and pitches teams published and react with predefined SVG reactions.
+Status: **built on `main` (#121, PR #126)** · Part of #102 · Owner request, 17 Dec: a place where every participant can inspect the videos and pitches teams published and react with predefined SVG reactions.
 
-Spec 005 (guided journey, PR #112) is not on `main` yet, so this lives in its own short spec. Once 005 lands, the entry point in FR-08 joins its hub's side quests. IDs here are permanent; earlier IDs are cited as `003/BR-10`.
+Spec 005 (guided journey, PR #112) is on `main` now; this stayed a separate short spec, and the entry point in FR-08 is a hub side quest. IDs here are permanent; earlier IDs are cited as `003/BR-10`.
 
 ## 1. Business rules (BR)
 

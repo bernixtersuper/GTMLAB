@@ -172,6 +172,7 @@ Same as 001 §2. In addition:
 
 ## 10. Changelog
 
+- 2026-12-17: synced with `main`. The items left open on 15 Dec are built: FR-07 (#94, PR #113), FR-09 (#90, PR #118), FR-10 (#87, PR #98), FR-14 (#91, PR #115), FR-16 (#88, PR #114), FR-17 what-if, price only (#92, PR #108), FR-19 (#89, PR #97), FR-25 (#93, PR #99).
 - 2026-12-17: FR-09 built (issue #90): strengths, gaps and rationale for jurors only, labelled "Sugerencia de IA". Not shown to teams, before or after the event.
 - 2026-12-05: headcount corrected to 10 teams of 3 (30–40 participants), not the 6 teams 001 assumed — see [003](../003-event-dynamic-v2/requirements.md) BR-01. No numeric assumption in this spec depended on the team count.
 - 2026-12-02 (rev 3): after reviewing the rev 2 prototype. NFR-01: neutral palette, yellow as brand mark only. FR-29 becomes an open canvas with inline values and no unlocks (OQ-12 closed). FR-22 rewritten in plain terms ("main bet" instead of "la más riesgosa"). Added FR-34 (open decision log) and OQ-14 (LLM extraction from free text, default: suggestions the team confirms). The agent stays a drawer but is no longer a highlighted action.

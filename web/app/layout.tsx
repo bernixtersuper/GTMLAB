@@ -19,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es-AR" className={`${grotesk.variable} ${mono.variable} dark h-full`}>
       <body className="min-h-full antialiased">
         {children}
-        <Toaster position="bottom-right" theme="dark" />
+        <Toaster position="bottom-right" theme="dark" expand visibleToasts={4} />
       </body>
     </html>
   );

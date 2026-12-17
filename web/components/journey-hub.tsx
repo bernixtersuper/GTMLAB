@@ -265,19 +265,18 @@ export function CurrentHero({ journey, cash, window, unlocking = [] }: { journey
   const meta = STEPS.find((m) => m.id === cur?.id);
   // 005 FR-08: a new launch window sends the team back to the Lab (pivot or persevere) before it relaunches.
   const round = revisitRound(window ?? null);
-  const lab = journey?.find((j) => j.id === "lab");
-  if (round && lab?.status === "done") {
-    const here = meta && meta.id !== "lab" ? meta : null;
+  const revisit = round && journey?.find((j) => j.id === "lab")?.status === "done" ? round : null;
+  // Nothing pending: the revisit is the next thing to do, so it takes the hero.
+  if (revisit && !meta) {
     return (
       <Hero
         meta={STEP_BY_ID.lab}
         step={undefined}
-        eyebrow={`Lanzamiento ${round.n} de ${round.of}`}
+        eyebrow={`Lanzamiento ${revisit.n} de ${revisit.of}`}
         extra={
           <span className="mt-4 block leading-snug">
-            <span className="font-semibold">Lanzamiento {round.n}: revisá tu Lab y relanzá.</span> Mirá qué aprendiste, decidí si pivotás o
+            <span className="font-semibold">Lanzamiento {revisit.n}: revisá tu Lab y relanzá.</span> Mirá qué aprendiste, decidí si pivotás o
             seguís, y volvé a Validar o Lanzar si lo necesitás.
-            {here && <span className="hero-muted mt-2 block text-sm">Tu paso pendiente en el camino: {here.title}.</span>}
           </span>
         }
       />
@@ -285,12 +284,19 @@ export function CurrentHero({ journey, cash, window, unlocking = [] }: { journey
   }
   if (!meta) return null;
   // On Caja the team's own balance is the one figure worth showing up front.
-  const extra =
-    meta.id === "cash" && cash ? (
-      <span className="num mt-4 block text-2xl">
-        USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}
-      </span>
-    ) : undefined;
+  const extra = (
+    <>
+      {meta.id === "cash" && cash && (
+        <span className="num mt-4 block text-2xl">USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}</span>
+      )}
+      {revisit && (
+        <span className="hero-rule mt-4 block border-t pt-3 text-sm leading-snug">
+          <span className="font-semibold">Lanzamiento {revisit.n}: revisá tu Lab y relanzá.</span> Después volvé a Validar o Lanzar si lo
+          necesitás.
+        </span>
+      )}
+    </>
+  );
   return <Hero meta={meta} step={cur} extra={extra} unlocking={unlocking.includes(meta.id)} />;
 }
 

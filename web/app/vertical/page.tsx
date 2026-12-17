@@ -122,7 +122,7 @@ export default function VerticalPicker() {
               Antes de arrancar, charlalo con tu equipo: la vertical que elijas es para toda la noche.
             </p>
           </div>
-          <B2CNote className="border-l-2 border-l-brand lg:w-96 lg:shrink-0" />
+          <B2CNote className="rounded-l-none border-l-2 border-l-brand lg:w-96 lg:shrink-0" />
         </div>
 
         {error && !pick && <p className="mt-6 text-danger" role="alert">{error}</p>}

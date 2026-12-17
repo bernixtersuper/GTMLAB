@@ -26,9 +26,34 @@ variable "desired_count" {
 }
 
 variable "models" {
-  type        = list(string)
-  default     = ["anthropic.claude-haiku-5-5", "anthropic.claude-sonnet-5-5"]
-  description = "Foundation models the task role may invoke through their global. inference profiles."
+  type = list(string)
+  default = [
+    "anthropic.claude-haiku-4-5-20251001-v1:0",
+    "anthropic.claude-sonnet-4-6",
+    "anthropic.claude-haiku-5-5",
+    "anthropic.claude-sonnet-5-5",
+  ]
+  description = "Foundation models the task role may invoke through their global. inference profiles (ADR-0011: 4.x in use, 5.5 kept so switching back needs no IAM change)."
+}
+
+variable "model_fast" {
+  type        = string
+  default     = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
+  description = "Inference profile ID for the fast roles (classifier, voseo, wording, survey options, influencer, market chat, jury Q&A). Becomes GTMLAB_MODEL_FAST; must have a price in agent/src/gtmlab_agent/llm/pricing.py."
+  validation {
+    condition     = startswith(var.model_fast, "global.")
+    error_message = "Use a global. inference profile ID."
+  }
+}
+
+variable "model_smart" {
+  type        = string
+  default     = "global.anthropic.claude-sonnet-4-6"
+  description = "Inference profile ID for the smart roles (assessor, brief, case assessor). Becomes GTMLAB_MODEL_SMART."
+  validation {
+    condition     = startswith(var.model_smart, "global.")
+    error_message = "Use a global. inference profile ID."
+  }
 }
 
 variable "llm_backend" {

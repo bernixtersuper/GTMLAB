@@ -41,7 +41,7 @@ Two things to know before approving:
 | Config yaml | `agent/Dockerfile` copies all of `config/` to `/config` (commit 4db0433). Default paths `../config/*.yaml` resolve there from `/app`. | None. A cloud-like container with no volume booted and loaded the market. |
 | Env vars | No new variable. `GTMLAB_CHECKPOINTS_PATH` is the only path set in the task definition. | None. |
 | Secrets | No new secret. | None. |
-| Bedrock permissions | `classifier` and `market_chat` use Haiku 5.5 and `jury_qa` Haiku. `assessor` and `brief` use Sonnet 5.5. The task role already grants exactly those two global profiles. | None. |
+| Bedrock permissions | `classifier`, `market_chat` and `jury_qa` use the fast model (Haiku 4.5, `GTMLAB_MODEL_FAST`). `assessor` and `brief` use the smart model (Sonnet 4.6, `GTMLAB_MODEL_SMART`). The task role grants the 4.x and 5.5 global profiles (ADR-0011). | None. |
 | Web | Vercel (ADR-0010). `NEXT_PUBLIC_API_URL` is set there; the Vercel domain goes in `extra_cors_origins`. | See step 6. |
 | Dry-run team | `make cloud-seed` now also creates `team-ensayo` ("Equipo Ensayo"). | See step 4. |
 

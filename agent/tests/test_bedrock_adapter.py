@@ -2,7 +2,10 @@
 
 from types import SimpleNamespace as NS
 
-from gtmlab_agent.llm.bedrock import BedrockRuntime
+import pytest
+
+from gtmlab_agent.llm import pricing
+from gtmlab_agent.llm.bedrock import BedrockRuntime, build_request
 
 
 class StubStream:
@@ -57,3 +60,38 @@ async def test_nfr07_effort_and_format_go_in_output_config():
     }
     assert "tools" not in client.kw and "temperature" not in client.kw
     assert seen == ["hola"] and r.text == "hola"
+
+
+FMT = {"type": "json_schema", "schema": {"type": "object"}}
+
+
+def _req(model, fmt=None):
+    return build_request(
+        model=model,
+        effort="low",
+        system=[{"type": "text", "text": "s"}],
+        messages=[{"role": "user", "content": "x"}],
+        tools=None,
+        output_format=fmt,
+        max_tokens=10,
+    )
+
+
+@pytest.mark.parametrize("model", [pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.SONNET_4_6])
+def test_request_keeps_effort_on_models_that_support_it(model):
+    assert _req(model)["output_config"] == {"effort": "low"}
+    assert _req(model, FMT)["output_config"] == {"effort": "low", "format": FMT}
+
+
+def test_request_drops_effort_for_haiku_4_5():
+    assert "output_config" not in _req(pricing.HAIKU_4_5)
+    assert _req(pricing.HAIKU_4_5, FMT)["output_config"] == {"format": FMT}
+
+
+def test_defaults_are_haiku_4_5_and_sonnet_4_6_and_all_priced():
+    assert pricing.HAIKU == pricing.HAIKU_4_5 and pricing.SONNET == pricing.SONNET_4_6
+    for m in (pricing.HAIKU_5_5, pricing.SONNET_5_5, pricing.HAIKU_4_5, pricing.SONNET_4_6):
+        assert pricing.usd(m, {"input_tokens": 1_000_000}) > 0
+    both = {"input_tokens": 1_000_000, "output_tokens": 1_000_000}
+    assert str(pricing.usd(pricing.HAIKU_4_5, both)) == "6.000000"
+    assert str(pricing.usd(pricing.SONNET_4_6, both)) == "18.000000"

@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from gtmlab_agent.context import Ctx
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply
 from gtmlab_agent.llm.gateway import AgentDisabled, Gateway, PromptTooLarge
 
@@ -34,8 +35,8 @@ async def total_usd(pool):
 async def test_nfr07_every_call_logged_with_usd(fresh):
     fake = FakeLLM([text_reply("¡Hola!", input_tokens=1000, output_tokens=200, cache_read=10_000)])
     await gw(fresh, fake).complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
-    # Haiku 5.5 global profile: 0.10 in, 0.50 out, 0.01 cache read per MTok (ADR-0009)
-    assert await total_usd(fresh) == Decimal("0.000300")
+    # Haiku 4.5 global profile: 1 in, 5 out, 0.10 cache read per MTok (ADR-0011)
+    assert await total_usd(fresh) == Decimal("0.003000")
 
 
 async def test_nfr07_role_picks_model_and_effort(fresh):
@@ -44,15 +45,15 @@ async def test_nfr07_role_picks_model_and_effort(fresh):
     await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)
     await g.complete(role="assessor", ctx=None, system="s", messages=USER)
     assert [(c["model"], c["effort"]) for c in fake.calls] == [
-        ("global.anthropic.claude-haiku-5-5", "low"),
-        ("global.anthropic.claude-sonnet-5-5", "medium"),
+        (pricing.HAIKU, "low"),
+        (pricing.SONNET, "medium"),
     ]
 
 
 async def test_nfr07_kill_switch_trips_at_cap(fresh):
     g = gw(
         fresh,
-        FakeLLM([text_reply("x", input_tokens=1_000_000, output_tokens=0)] * 3),
+        FakeLLM([text_reply("x", input_tokens=100_000, output_tokens=0)] * 3),
         cap=Decimal("0.20"),
     )
     await g.complete(role="jury_qa", ctx=TEAM, system="s", messages=USER)  # 0.10

@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from gtmlab_agent.app import create_app
+from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.fake import FakeLLM, text_reply, tool_reply
 
 DECISION = {
@@ -62,7 +63,7 @@ def test_fr14_answer_uses_tools_and_streams(make):
     text = "".join(e["data"] for e in events if e["event"] == "token")
     assert text == "Pivotearon por el CAC [d:x]."
     assert events[-1]["event"] == "done"
-    assert fake.calls[0]["model"] == "global.anthropic.claude-haiku-5-5"
+    assert fake.calls[0]["model"] == pricing.HAIKU
 
 
 def test_fr14_tools_cannot_read_another_teams_rows(make):

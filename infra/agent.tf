@@ -70,10 +70,22 @@ resource "aws_iam_role_policy" "execution_secrets" {
   })
 }
 
-# Task role: only InvokeModel on the global inference profiles of the two models (ADR-0009). Global
+# Task role: only InvokeModel on the global inference profiles of var.models (ADR-0009, ADR-0011). Global
 # profiles need three grants: the profile, the in-region model and the region-less global model.
 locals {
   profiles = { for m in var.models : m => "arn:aws:bedrock:${var.region}:${local.account}:inference-profile/global.${m}" }
+}
+
+resource "terraform_data" "models_allowed" {
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        contains(var.models, trimprefix(var.model_fast, "global.")),
+        contains(var.models, trimprefix(var.model_smart, "global.")),
+      ])
+      error_message = "model_fast and model_smart must be in var.models, or the task role cannot invoke them."
+    }
+  }
 }
 
 resource "aws_iam_role" "task" {
@@ -146,6 +158,8 @@ resource "aws_ecs_task_definition" "agent" {
     environment = [
       { name = "GTMLAB_LLM_BACKEND", value = var.llm_backend },
       { name = "GTMLAB_AWS_REGION", value = var.region },
+      { name = "GTMLAB_MODEL_FAST", value = var.model_fast },
+      { name = "GTMLAB_MODEL_SMART", value = var.model_smart },
       { name = "GTMLAB_SPEND_CAP_USD", value = tostring(var.spend_cap_usd) },
       { name = "GTMLAB_CORS_ORIGINS", value = jsonencode(local.cors) },
       { name = "GTMLAB_CHECKPOINTS_PATH", value = "/config/checkpoints.yaml" },

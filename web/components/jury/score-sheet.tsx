@@ -324,7 +324,7 @@ export function ScoreSheet({
       {canScore && (
         <section className="rounded-xl border bg-surface px-3.5 py-3" aria-label="Tu total">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-muted-foreground">Tu total</p>
+            <p className="text-sm font-medium text-muted-foreground">Tu puntaje, el que cuenta</p>
             <p className="text-sm text-muted-foreground">
               {count} de {rubric.criteria.length} criterios
             </p>
@@ -389,7 +389,7 @@ export function ScoreSheet({
       </ol>
 
       <p className="px-1 text-sm text-faint">
-        Los logros y los posteos del equipo son color, no puntaje: no entran en la rúbrica.
+        El puntaje final lo ponés vos. La tracción del lab y la IA son evidencia y sugerencia. Los logros y los posteos del equipo son color, no puntaje: no entran en la rúbrica.
       </p>
     </div>
   );

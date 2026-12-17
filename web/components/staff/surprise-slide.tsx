@@ -224,6 +224,9 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
       </section>
 
       <p className="border-t pt-3">{s.reason_es}</p>
+      <p className="text-sm text-muted-foreground">
+        Conversión y compradores son referencia, no resultado: el puntaje final sale de las notas del jurado.
+      </p>
     </div>
   );
 }

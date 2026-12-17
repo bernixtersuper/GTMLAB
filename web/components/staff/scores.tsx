@@ -130,7 +130,7 @@ export function ScoresPanel({ canWrite }: { canWrite: boolean }) {
             {data.closed ? <Pill tone="warning">Puntaje cerrado</Pill> : <Pill tone="success">Puntaje abierto</Pill>}
           </div>
           <p className="mt-1 text-muted-foreground">
-            Promedio de las planillas completas de cada jurado. Empates: {score(rubric.data?.tie_margin ?? 2)} puntos o menos de
+            El ranking sale solo de las notas del jurado: es el resultado. Promedio de las planillas completas de cada jurado. Empates: {score(rubric.data?.tie_margin ?? 2)} puntos o menos de
             diferencia. Se actualiza solo cada 10 s.
           </p>
         </div>

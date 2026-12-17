@@ -164,6 +164,11 @@ function FromData({ form, launches }: { form: FormState | null; launches: Launch
           <Stat label="PMF" value={last.traction.pmf_pct != null ? pct(last.traction.pmf_pct) : "-"} hint="Muy decepcionados sin el producto" />
         </div>
       )}
+      {last && (
+        <p className="text-sm text-muted-foreground">
+          Estos números son evidencia para el jurado, no son tu puntaje. El jurado decide quién lo hizo mejor.
+        </p>
+      )}
     </div>
   );
 }

@@ -87,6 +87,7 @@ export function LaunchScene({
     let h = 0;
     let stars: Star[] = [];
     const ptr = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, on: false, px: -999, py: -999, t: 0 };
+    let small = false;
     let raf = 0;
     let last = 0;
     let time = 0;
@@ -94,8 +95,10 @@ export function LaunchScene({
     const rk = { x: -100, y: -100, vx: 0, vy: 0, a: 0, ang: 0, tx: 0, ty: 0, thrust: 0.15, follow: false, shown: 0 };
 
     function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = canvas!.clientWidth;
+      // Phones and small tablets: fewer pixels to fill and 30 fps, so the scene stays light on mid-range hardware
+      small = w < 768;
+      const dpr = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
       h = canvas!.clientHeight;
       canvas!.width = Math.round(w * dpr);
       canvas!.height = Math.round(h * dpr);
@@ -250,6 +253,7 @@ export function LaunchScene({
 
     function loop(now: number) {
       raf = requestAnimationFrame(loop);
+      if (small && now - last < 30) return; // ~30 fps; `last` stays put so dt accumulates
       const dt = Math.min(0.05, (now - last) / 1000 || 0);
       last = now;
       if (pausedRef.current) return;

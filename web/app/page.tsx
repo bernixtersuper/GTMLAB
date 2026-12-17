@@ -98,7 +98,7 @@ export default function Login() {
   return (
     <>
       <LaunchScene launchKey={launchKey} idle={idle} />
-      <main className="relative flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-10 lg:pl-[8vw]">
+      <main className="cursor-star relative flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-10 lg:pl-[8vw]">
         {/* Soft scrim so the copy stays AA over the scene without a card. */}
         <div
           aria-hidden="true"

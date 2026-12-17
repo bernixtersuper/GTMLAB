@@ -588,3 +588,11 @@ a:focus-visible .route-title {
     animation: none;
   }
 }
+
+/* Landing cursor: a small four-point star in the brand yellow (inputs and buttons keep their own cursor). */
+.cursor-star {
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 1l3.1 9.9L27 14l-9.9 3.1L14 27l-3.1-9.9L1 14l9.9-3.1z' fill='%23eec416' stroke='%230d0d0d' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='14' r='2.2' fill='%23fff'/%3E%3C/svg%3E")
+      14 14,
+    auto;
+}

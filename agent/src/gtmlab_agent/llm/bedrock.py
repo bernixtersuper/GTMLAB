@@ -12,6 +12,43 @@ from anthropic import AsyncAnthropicBedrock
 
 from gtmlab_agent.llm.types import Effort, LLMResult, Message, OnDelta
 
+# Models whose API rejects `output_config.effort`: Haiku 4.5 (effort starts at Opus 4.5 and Sonnet 4.6
+# and is on every 5.5 model). Structured outputs (`output_config.format`) work on all of them.
+NO_EFFORT = ("anthropic.claude-haiku-4-5",)
+
+
+def supports_effort(model: str) -> bool:
+    return not any(m in model for m in NO_EFFORT)
+
+
+def build_request(
+    *,
+    model: str,
+    effort: Effort,
+    system: list[dict[str, Any]],
+    messages: list[Message],
+    tools: list[dict[str, Any]] | None,
+    output_format: dict[str, Any] | None,
+    max_tokens: int,
+) -> dict[str, Any]:
+    """Keyword arguments for `messages.stream`, adapted to what `model` accepts."""
+    output_config: dict[str, Any] = {}
+    if supports_effort(model):
+        output_config["effort"] = effort
+    if output_format:
+        output_config["format"] = output_format
+    kw: dict[str, Any] = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "system": system,
+        "messages": messages,
+    }
+    if output_config:
+        kw["output_config"] = output_config
+    if tools:
+        kw["tools"] = tools
+    return kw
+
 
 class BedrockRuntime:
     def __init__(self, region: str = "sa-east-1", client: Any = None):
@@ -29,18 +66,15 @@ class BedrockRuntime:
         max_tokens: int,
         on_delta: OnDelta | None,
     ) -> LLMResult:
-        output_config: dict[str, Any] = {"effort": effort}
-        if output_format:
-            output_config["format"] = output_format
-        kw: dict[str, Any] = {
-            "model": model,
-            "max_tokens": max_tokens,
-            "system": system,
-            "messages": messages,
-            "output_config": output_config,
-        }
-        if tools:
-            kw["tools"] = tools
+        kw = build_request(
+            model=model,
+            effort=effort,
+            system=system,
+            messages=messages,
+            tools=tools,
+            output_format=output_format,
+            max_tokens=max_tokens,
+        )
         async with self._client.messages.stream(**kw) as stream:
             async for event in stream:
                 # the SDK's high-level "text" event carries each text delta

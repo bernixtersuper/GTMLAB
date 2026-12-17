@@ -13,7 +13,7 @@ import { useTeam } from "@/lib/team";
 /** Spec 005 FR-01..FR-04, FR-06: the home screen of the team app. */
 export default function Hub() {
   const router = useRouter();
-  const { session, journey } = useTeam();
+  const { session, journey, cash } = useTeam();
   const [intro, setIntro] = useState(false);
   const teamId = session?.team_id;
 
@@ -52,7 +52,7 @@ export default function Hub() {
         </p>
       </div>
 
-      <CurrentHero journey={journey} />
+      <CurrentHero journey={journey} cash={cash} />
 
       <section aria-label="Camino">
         <Route journey={journey} />

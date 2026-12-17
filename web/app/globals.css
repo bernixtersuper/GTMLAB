@@ -347,3 +347,98 @@ a:focus-visible .route-now {
     transform: none !important;
   }
 }
+
+/*
+ * 005 hub, owner feedback #2: one treatment per surface instead of the .vcard tilt everywhere.
+ * Hero: a slow light travels along the border (conic gradient on a 1px masked ring).
+ * Side quests: list rows that lift on hover. Ring: fills once on enter.
+ */
+@property --hero-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes hero-orbit {
+  to { --hero-angle: 360deg; }
+}
+.hero-card {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--vc) 14%, transparent), transparent 60%),
+    var(--surface);
+  box-shadow: 0 30px 60px -40px color-mix(in srgb, var(--vc) 70%, transparent);
+  transition: box-shadow 250ms ease-out;
+}
+.hero-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: conic-gradient(from var(--hero-angle), var(--border) 0deg, color-mix(in srgb, var(--vc) 80%, transparent) 60deg, var(--border) 120deg, var(--border) 360deg);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: hero-orbit 8s linear infinite;
+  pointer-events: none;
+}
+.hero-card:hover,
+.hero-card:focus-visible {
+  box-shadow: 0 30px 70px -30px color-mix(in srgb, var(--vc) 80%, transparent);
+}
+@keyframes ring-fill {
+  from { stroke-dashoffset: var(--ring-c); }
+}
+.ring-fill {
+  animation: ring-fill 700ms ease-out both;
+}
+.quest-row {
+  transition: background-color 200ms ease-out, transform 200ms ease-out, box-shadow 200ms ease-out;
+}
+.quest-row .quest-bar {
+  opacity: 0.55;
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+  transform-origin: left;
+}
+.quest-row:hover,
+.quest-row:focus-visible {
+  background: color-mix(in srgb, var(--vc) 7%, var(--surface-2));
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -18px color-mix(in srgb, var(--vc) 70%, transparent);
+}
+.quest-row:hover .quest-bar,
+.quest-row:focus-visible .quest-bar {
+  opacity: 1;
+  transform: scaleX(1.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-card::before {
+    animation: none;
+    background: color-mix(in srgb, var(--vc) 45%, var(--border));
+  }
+  .ring-fill {
+    animation: none;
+  }
+  .quest-row:hover,
+  .quest-row:focus-visible {
+    transform: none;
+  }
+}
+
+/* Onboarding: screens slide in from the side you're heading to. */
+@keyframes slide-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes slide-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+.slide-next { animation: slide-from-right 260ms ease-out both; }
+.slide-prev { animation: slide-from-left 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-next,
+  .slide-prev { animation: none; }
+}

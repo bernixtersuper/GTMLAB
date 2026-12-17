@@ -5,21 +5,19 @@ import {
   BookOpenText,
   Check,
   FlaskConical,
-  Handshake,
   Lock,
   type LucideIcon,
-  MessagesSquare,
-  NotebookPen,
   Presentation,
   Rocket,
   Scale,
   Search,
-  Trophy,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef } from "react";
+import { useApi } from "@/lib/api";
 import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
+import { useTeam } from "@/lib/team";
+import type { Cash, Decision, FeedPost } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
@@ -33,88 +31,75 @@ export const STEP_LOOK: Record<StepId, { Icon: LucideIcon; accent: string }> = {
   pitch: { Icon: Presentation, accent: "#facc15" },
 };
 
-const SIDE_LOOK: Record<string, { Icon: LucideIcon; accent: string }> = {
-  social: { Icon: MessagesSquare, accent: "#38bdf8" },
-  alliances: { Icon: Handshake, accent: "#fb923c" },
-  achievements: { Icon: Trophy, accent: "#facc15" },
-  decisions: { Icon: NotebookPen, accent: "#a78bfa" },
+/** Side quests carry no icon (owner feedback #2): colour and, where it exists, a live figure. */
+const SIDE_ACCENT: Record<string, string> = {
+  social: "#38bdf8",
+  alliances: "#fb923c",
+  achievements: "#facc15",
+  decisions: "#a78bfa",
 };
 
 const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;
-const MAX_TILT_DEG = 6;
 
-/** A link with the .vcard pointer glow: CSS vars written straight to the element (no re-render). */
-function GlowLink({ className, style, children, ...props }: React.ComponentProps<typeof Link>) {
-  const ref = useRef<HTMLAnchorElement>(null);
-  function track(e: React.PointerEvent<HTMLAnchorElement>) {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width;
-    const py = (e.clientY - r.top) / r.height;
-    el.style.setProperty("--x", `${(px * 100).toFixed(1)}%`);
-    el.style.setProperty("--y", `${(py * 100).toFixed(1)}%`);
-    if (e.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      el.style.setProperty("--ry", `${((px - 0.5) * 2 * MAX_TILT_DEG).toFixed(2)}deg`);
-      el.style.setProperty("--rx", `${(-(py - 0.5) * 2 * MAX_TILT_DEG).toFixed(2)}deg`);
-    }
-  }
-  function reset() {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--rx", "0deg");
-    el.style.setProperty("--ry", "0deg");
-    el.style.setProperty("--x", "50%");
-    el.style.setProperty("--y", "0%");
-  }
+/** Steps done out of the whole route, as a ring. Says where the team is, so it earns its place. */
+function ProgressRing({ done, total, accent }: { done: number; total: number; accent: string }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
   return (
-    <Link ref={ref} onPointerMove={track} onPointerDown={track} onPointerLeave={reset} onBlur={reset} style={style} className={className} {...props}>
-      {children}
-    </Link>
+    <span className="relative flex size-24 shrink-0 items-center justify-center" role="img" aria-label={`${done} de ${total} pasos listos`}>
+      <svg viewBox="0 0 80 80" className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx="40" cy="40" r={r} fill="none" stroke="var(--border)" strokeWidth="5" />
+        <circle
+          className="ring-fill"
+          cx="40"
+          cy="40"
+          r={r}
+          fill="none"
+          stroke={accent}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - done / total)}
+          style={{ "--ring-c": c } as React.CSSProperties}
+        />
+      </svg>
+      <span className="num text-xl" aria-hidden>
+        {done}
+        <span className="text-faint">/{total}</span>
+      </span>
+    </span>
   );
 }
 
-function Layers() {
+/** "Lo que sigue ahora": the current step as one big card. A slow light runs along its border; no tilt. */
+function Hero({ meta, step, done, extra }: { meta: StepMeta; step: JourneyStep | undefined; done: number; extra?: React.ReactNode }) {
+  const { accent } = STEP_LOOK[meta.id];
   return (
-    <>
-      <span className="vcard-rest" aria-hidden />
-      <span className="vcard-shine" aria-hidden />
-      <span className="vcard-edge" aria-hidden />
-    </>
-  );
-}
-
-/** "Lo que sigue ahora": the current step as one big card. */
-function Hero({ meta, step }: { meta: StepMeta; step: JourneyStep | undefined }) {
-  const { Icon, accent } = STEP_LOOK[meta.id];
-  return (
-    <GlowLink
+    <Link
       href={meta.href}
       style={{ "--vc": accent } as React.CSSProperties}
-      className="vcard group animate-unlock flex flex-col gap-6 rounded-3xl border bg-surface p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-9"
+      className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 sm:flex-row sm:items-center sm:gap-8 sm:p-9"
     >
-      <Layers />
-      <span
-        className="flex size-20 shrink-0 items-center justify-center rounded-2xl border sm:size-28"
-        style={{ borderColor: `color-mix(in srgb, ${accent} 45%, transparent)`, background: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accent }}
-        aria-hidden
-      >
-        <Icon className="size-9 sm:size-12" strokeWidth={1.5} />
-      </span>
       <span className="block flex-1">
         <span className="inline-flex items-center gap-2 text-sm" style={{ color: accent }}>
           <span className="size-2 rounded-full" style={{ background: accent }} aria-hidden />
           {STATUS_ES.current}
         </span>
-        <span className="mt-2 block font-heading text-3xl font-semibold tracking-tight sm:text-4xl">{meta.title}</span>
-        <span className="mt-2 block max-w-xl text-lg leading-snug text-foreground/85">{meta.goal}</span>
+        <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
+        <span className="mt-3 block max-w-xl text-lg leading-snug text-foreground/85">{meta.goal}</span>
+        {extra}
         {step?.override && <span className="mt-3 block text-sm text-warning">Te lo abrió la organización.</span>}
       </span>
-      <span className="vcard-cta flex size-12 shrink-0 items-center justify-center self-end rounded-full border transition-transform duration-200 group-hover:translate-x-1 group-focus-visible:translate-x-1 sm:self-center">
-        <ArrowRight className="size-5" />
-        <span className="sr-only">Entrar a {meta.title}</span>
+      <span className="flex items-center justify-between gap-6 sm:flex-col sm:justify-center">
+        <ProgressRing done={done} total={STEPS.length} accent={accent} />
+        <span
+          className="flex size-12 shrink-0 items-center justify-center rounded-full border transition-[transform,border-color,color] duration-200 group-hover:translate-x-1 group-hover:border-[var(--vc)] group-hover:text-[var(--vc)] group-focus-visible:translate-x-1"
+          aria-hidden
+        >
+          <ArrowRight className="size-5" />
+        </span>
       </span>
-    </GlowLink>
+    </Link>
   );
 }
 
@@ -219,48 +204,70 @@ export function Route({ journey }: { journey: JourneyStep[] | null }) {
   );
 }
 
-export function CurrentHero({ journey }: { journey: JourneyStep[] | null }) {
+export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; cash: Cash | null }) {
   const cur = journey?.find((j) => j.status === "current");
   const meta = STEPS.find((m) => m.id === cur?.id);
-  return meta ? <Hero meta={meta} step={cur} /> : null;
+  if (!meta) return null;
+  const done = journey?.filter((j) => j.status === "done").length ?? 0;
+  // On Caja the team's own balance is the one figure worth showing up front.
+  const extra =
+    meta.id === "cash" && cash ? (
+      <span className="num mt-4 block text-2xl" style={{ color: STEP_LOOK.cash.accent }}>
+        USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}
+      </span>
+    ) : undefined;
+  return <Hero meta={meta} step={cur} done={done} extra={extra} />;
 }
 
-function SideCard({ quest, i }: { quest: (typeof SIDE_QUESTS)[number]; i: number }) {
-  const { Icon, accent } = SIDE_LOOK[quest.id] ?? SIDE_LOOK.social;
-  return (
-    <GlowLink
-      href={quest.href}
-      style={{ "--vc": accent, animationDelay: `${i * 70}ms` } as React.CSSProperties}
-      className="vcard group animate-unlock flex w-64 shrink-0 snap-start flex-col gap-4 rounded-2xl border bg-surface p-5 sm:w-auto sm:shrink"
-    >
-      <Layers />
-      <span className="flex items-center justify-between">
-        <span
-          className="flex size-11 items-center justify-center rounded-xl border"
-          style={{ borderColor: `color-mix(in srgb, ${accent} 45%, transparent)`, background: `color-mix(in srgb, ${accent} 14%, transparent)`, color: accent }}
-          aria-hidden
-        >
-          <Icon className="size-5" strokeWidth={1.75} />
-        </span>
-        <span className="vcard-cta flex size-8 items-center justify-center rounded-full border transition-transform duration-200 group-hover:translate-x-1 group-focus-visible:translate-x-1" aria-hidden>
-          <ArrowRight className="size-4" />
-        </span>
-      </span>
-      <span className="block">
-        <span className="block font-heading text-xl font-semibold tracking-tight">{quest.title}</span>
-        <span className="mt-1 block leading-snug text-muted-foreground">{quest.goal}</span>
-      </span>
-    </GlowLink>
-  );
+/** One live figure per side quest, from data the team already has. Null when there is nothing honest to show. */
+function useSideStats(): Record<string, string | null> {
+  const { session, achievements } = useTeam();
+  const feed = useApi<FeedPost[]>("/feed");
+  const decisions = useApi<Decision[]>("/decisions");
+  const mine = feed.data?.filter((p) => p.team.id === session?.team_id).length;
+  return {
+    social: mine == null ? null : mine === 1 ? "1 posteo tuyo" : `${mine} posteos tuyos`,
+    alliances: null,
+    achievements: achievements ? `${achievements.unlocked_count} de ${achievements.nodes.length}` : null,
+    decisions: decisions.data ? (decisions.data.length === 1 ? "1 anotada" : `${decisions.data.length} anotadas`) : null,
+  };
 }
 
-/** Side quests: a swipeable row on phones, a four-up row from sm. */
+/** Side quests: a stacked list, each row lifts on hover. No icons, no tilt. */
 export function SideQuests() {
+  const stats = useSideStats();
   return (
-    <div className="vgrid -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
-      {SIDE_QUESTS.map((q, i) => (
-        <SideCard key={q.id} quest={q} i={i} />
-      ))}
-    </div>
+    <ul className="overflow-hidden rounded-2xl border bg-surface">
+      {SIDE_QUESTS.map((q, i) => {
+        const accent = SIDE_ACCENT[q.id] ?? "var(--foreground)";
+        const stat = stats[q.id];
+        return (
+          <li key={q.id} className="animate-unlock border-t first:border-t-0" style={{ animationDelay: `${i * 70}ms` }}>
+            <Link
+              href={q.href}
+              style={{ "--vc": accent } as React.CSSProperties}
+              className="quest-row group relative flex items-center gap-4 px-5 py-4 outline-none focus-visible:bg-surface-2 sm:gap-6 sm:px-6 sm:py-5"
+            >
+              <span className="quest-bar absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ background: accent }} aria-hidden />
+              <span className="block min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-6">
+                <span className="block font-heading text-xl font-semibold tracking-tight sm:w-40 sm:shrink-0">{q.title}</span>
+                <span className="mt-1 block leading-snug text-muted-foreground sm:mt-0">{q.goal}</span>
+                {stat && (
+                  <span className="num mt-2 block text-sm sm:hidden" style={{ color: accent }}>
+                    {stat}
+                  </span>
+                )}
+              </span>
+              {stat && (
+                <span className="num hidden shrink-0 text-sm sm:block" style={{ color: accent }}>
+                  {stat}
+                </span>
+              )}
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-[transform,color] duration-200 group-hover:translate-x-1 group-hover:text-[var(--vc)] group-focus-visible:translate-x-1" aria-hidden />
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

@@ -74,9 +74,11 @@ aws ecs wait services-stable --cluster "$CLUSTER" --services "$SERVICE"
 URL=$(terraform output -raw api_url)
 curl -fsS "$URL/health" && echo
 
-# 4. new codes (printed once), then the post-deploy checks
+# 4. new team and staff codes and a new organizer code (printed once), then the post-deploy checks
 echo "== seed"
 ./scripts/seed.sh
+echo "== organizer code (the reset removed the organizer; Secrets Manager stays in sync)"
+./scripts/rotate-organizer-code.sh
 echo "== verify"
 ./scripts/verify.sh
 echo "reset done. Rollback point: snapshot $SNAP"

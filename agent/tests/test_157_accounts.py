@@ -323,3 +323,33 @@ def test_admin_cli_sets_the_organizer_code_hashed_and_revokes_sessions(settings,
             asyncio.run(admin_cli._run("organizer-code"))
     row = rows(settings, "select code, code_hash from staff where id = 'org-1'")[0]
     assert row["code"] is None and code.replace("-", "") not in row["code_hash"]
+
+
+def test_event_reset_wipes_accounts_and_the_reseed_logs_in(settings):
+    """#156 reset truncates team, staff and the failed-login audit rows; a reseed with plain codes
+    (what seed.sh inserts) is hashed by the first login."""
+    from gtmlab_agent.reset import reset_event_data
+
+    name = f"test_{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
+        conn.execute(f'CREATE DATABASE "{name}"')
+    s = settings.model_copy(update={"database_url": f"{ADMIN_DSN.rsplit('/', 1)[0]}/{name}"})
+    try:
+        with TestClient(create_app(s, backend=FakeLLM([]))) as c2:
+            with psycopg.connect(s.database_url, autocommit=True) as conn:
+                conn.execute("insert into team (id, code, name) values ('t-1','TEAM01','Uno')")
+                conn.execute("insert into staff (id, role, code, name) values"
+                             " ('org-1','organizer','ORG001','Org')")  # fmt: skip
+            assert login(c2, "NOPE9999").status_code == 401
+            assert login(c2, "TEAM01").status_code == 200
+            with psycopg.connect(s.database_url) as conn:
+                reset_event_data(conn)
+                for table in ("team", "staff", "audit_event"):
+                    assert conn.execute(f"select count(*) from {table}").fetchone()[0] == 0
+            assert login(c2, "TEAM01").status_code == 401
+            with psycopg.connect(s.database_url, autocommit=True) as conn:
+                conn.execute("insert into team (id, code, name) values ('t-1','NEWC0DE2','Uno')")
+            assert login(c2, "NEWC0DE2").status_code == 200
+    finally:
+        with psycopg.connect(ADMIN_DSN, autocommit=True) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')

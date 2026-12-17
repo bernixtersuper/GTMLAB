@@ -43,6 +43,9 @@ from gtmlab_agent.routers import (
     strategy,
     surveys,
 )
+from gtmlab_agent.routers import (
+    gallery as gallery_routes,
+)
 from gtmlab_agent.routers import social as social_routes
 from gtmlab_agent.settings import Settings
 
@@ -131,6 +134,7 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
     app.include_router(event.router)
     app.include_router(rubric.router)
     app.include_router(social_routes.router)
+    app.include_router(gallery_routes.router)
     app.include_router(market.router)
     app.include_router(market_events.router)
     app.include_router(surveys.router)

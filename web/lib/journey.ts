@@ -52,7 +52,7 @@ export const STEPS: StepMeta[] = [
   { id: "pitch", title: "Pitch", goal: "Preparate para contarle tu historia al jurado. Ellos deciden.", href: "/equipo/demo", pages: ["demo", "resumen", "entregas"] },
 ];
 
-export type SideQuest = { id: string; title: string; goal: string; href: string };
+export type SideQuest = { id: string; title: string; goal: string; href: string; gated?: "gallery" };
 
 /** Always open (005 FR-03). Roster §2: the social tab, alliances and achievements have a team page. */
 export const SIDE_QUESTS: SideQuest[] = [
@@ -60,6 +60,8 @@ export const SIDE_QUESTS: SideQuest[] = [
   { id: "alliances", title: "Alianzas", goal: "Aliate con otro equipo y compartan lo que cuesta llegar a la gente.", href: "/equipo/alianzas" },
   { id: "achievements", title: "Logros", goal: "Un mapa de lo que fuiste desbloqueando. Es color, no puntaje.", href: "/equipo/logros" },
   { id: "decisions", title: "Decisiones", goal: "Tu bitácora: qué decidieron y por qué.", href: "/equipo/decisiones" },
+  // Shown only while staff have the gallery open (006)
+  { id: "gallery", title: "Galería", goal: "Publicá tu pitch y mirá los de los demás equipos.", href: "/equipo/galeria", gated: "gallery" },
 ];
 
 export const STEP_BY_ID = Object.fromEntries(STEPS.map((s) => [s.id, s])) as Record<StepId, StepMeta>;

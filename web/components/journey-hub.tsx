@@ -16,7 +16,8 @@ import {
 import Link from "next/link";
 import { useRef } from "react";
 import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
-import type { Cash } from "@/lib/types";
+import { useApi } from "@/lib/api";
+import type { Cash, GalleryStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
@@ -36,6 +37,7 @@ const SIDE_ACCENT: Record<string, string> = {
   alliances: "#fb923c",
   achievements: "#facc15",
   decisions: "#a78bfa",
+  gallery: "#f472b6",
 };
 
 const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;
@@ -268,11 +270,13 @@ function QuestCard({ quest }: { quest: (typeof SIDE_QUESTS)[number] }) {
 
 /** Side quests: cards that swipe on phones, four up from lg. */
 export function SideQuests() {
+  const gallery = useApi<GalleryStatus>("/gallery/status");
+  const quests = SIDE_QUESTS.filter((q) => q.gated !== "gallery" || gallery.data?.open);
   // Not .vgrid: its "step back" dims the other cards whenever the pointer rests on one, which on load
   // (cursor already there) or after a tap (sticky hover) read as some cards rendering darker.
   return (
-    <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-      {SIDE_QUESTS.map((q) => (
+    <div className={"-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 "+(quests.length > 4 ? "lg:grid-cols-5" : "lg:grid-cols-4")}>
+      {quests.map((q) => (
         <QuestCard key={q.id} quest={q} />
       ))}
     </div>

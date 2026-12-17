@@ -115,6 +115,35 @@ make deploy ARGS='-var desired_count=2 -var spend_cap_usd=25 -var llm_backend=be
 
 Use `make deploy ARGS=...`, not a bare `terraform apply -var`: the bare form resets `image_tag` to `latest`, which isn't in ECR. Keep the same `ARGS` on every later deploy or rollback, or put the values in `infra/terraform.tfvars`.
 
+## Dry run
+
+### Local, scripted (`make dry-run`)
+
+Run it before the dry run on the deployed stack (15–16 Dec) and again after any change to the API or the config. It plays one compressed night through the HTTP API and costs nothing: fake LLM, no Bedrock, and a guard in the API process refuses any connection to a non-loopback address.
+
+```sh
+make dry-run                         # about 30 s; exit code 1 when any check fails
+make dry-run ARGS="--keep --seed 7"  # another cast of teams; keep the database for a look
+```
+
+What it does (`agent/scripts/dry_run.py`):
+
+- Creates a fresh `gtmlab_dryrun` database on the shared Postgres at :5433 (it drops an older one of that name), starts the API on **:8199** (not 8000 or 3000) and lets the app run its migrations. It seeds 10 teams, 2 jurors, a mentor and an organizer.
+- Restarts the API at each phase with `GTMLAB_CLOCK_START` inside that phase: P1 window 1 (18 Dec 20:35), P2 window 2 (19 Dec 00:10), P3 window 3 (03:35), P4 pitches and jury (06:05), P5 event over (08:05).
+- Teams come from `agent/scripts/calibration_ideas.yaml` with a seeded draw: 3 good, 3 mid and 3 bad ideas, plus one team that never gets going. All ten act at once.
+- P1: rules, vertical, Lab canvas, hypotheses, encuestas with team-written options, interviews, a Social post and reactions, an influencer approach, checkpoint 1, launch 1, cases, retro. P2 and P3: pivots, an organizer-registered alliance with a shared event buy, a diario (market event), launches 2 and 3, cases, retros. P4: decks and pitches, the Galería closed then open with reactions, staff messages over SSE, an unlock for the idle team, jurors scoring all six criteria, closing the scoring, a tie-break and the slide sorpresa. P5: teams see the case rulings.
+- Prints and writes `agent/dry-run-report.md`: final table (team, vertical, launches, buyers, CAC, LTV/CAC, jury total, rank), p50/p95/max per endpoint, every check with its pass and fail counts, and each failure with the request that reproduces it.
+
+Checks that can fail the run: no 5xx anywhere (including about 80 hostile requests: NUL bytes, bad ids, oversize and malformed bodies); team isolation (every private read of every team holds only its own data, a team is refused every staff route and every foreign id, forged tokens are refused, and a team connected as the app role reads no foreign rows in private tables); append-only logs (rows hashed at each phase must be unchanged at the end, UPDATE and DELETE are refused as the app role); the jury total equals the total recomputed from the scores the script submitted; the engine puts good ideas above bad ones on average (launch 1 buyers, total buyers, jury total, rank); a double-fired launch and survey create one row; p95 per endpoint stays under `--p95-limit-ms` (default 2000); the API log has no traceback.
+
+Options: `--seed`, `--port` (default 8199), `--db` (default `gtmlab_dryrun`), `--keep` (keep the database and uploads), `--report PATH`, `--p95-limit-ms`. Use `COMPOSE_PROJECT_NAME=gtmlab make dry-run` if `make db` has to start the compose Postgres; it reuses the container already on :5433.
+
+It does not replace the dry run on the deployed stack: no real people, no browser, no Bedrock, no ALB or CloudFront, and the uploads go to a temp folder. Findings go to GitHub issues (label `bug`, `Part of #102`), each with the request that reproduces it.
+
+### On the deployed stack
+
+The deployed-stack steps are step 5 above (`make cloud-verify`) and the checklist in issue #68.
+
 ## Rollback
 
 | Problem | Action |

@@ -142,15 +142,13 @@ resource "aws_ecs_task_definition" "agent" {
     image        = "${aws_ecr_repository.agent.repository_url}:${var.image_tag}"
     essential    = true
     portMappings = [{ containerPort = 8000, protocol = "tcp" }]
-    environment = concat([
+    environment = [
       { name = "GTMLAB_LLM_BACKEND", value = var.llm_backend },
       { name = "GTMLAB_AWS_REGION", value = var.region },
       { name = "GTMLAB_SPEND_CAP_USD", value = tostring(var.spend_cap_usd) },
       { name = "GTMLAB_CORS_ORIGINS", value = jsonencode(local.cors) },
       { name = "GTMLAB_CHECKPOINTS_PATH", value = "/config/checkpoints.yaml" },
-      ], var.cors_origin_regex == "" ? [] : [
-      { name = "GTMLAB_CORS_ORIGIN_REGEX", value = var.cors_origin_regex },
-    ])
+    ]
     secrets = [
       { name = "GTMLAB_DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
       { name = "GTMLAB_JWT_SECRET", valueFrom = aws_secretsmanager_secret.jwt.arn },

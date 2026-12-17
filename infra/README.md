@@ -40,7 +40,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 
 ## Web and CD (ADR-0010)
 
-- **Web:** Vercel, not AWS. Root directory `web`, `NEXT_PUBLIC_API_URL` = `terraform output -raw api_url` for Production and Preview. Its domain goes in `extra_cors_origins`; preview URLs are matched by `cors_origin_regex`. Previews call the production API.
+- **Web:** Vercel, not AWS. Root directory `web`, `NEXT_PUBLIC_API_URL` = `terraform output -raw api_url` for Production. Its domain (`https://gtmlab-bice.vercel.app`) is the default in `extra_cors_origins`. Only `main` deploys on Vercel (`web/vercel.json`), so there are no preview origins.
 - **CD:** GitHub OIDC provider and role `gtmlab-github-deploy` (`github.tf`), trusted only from `main` of `bernixtersuper/GTMLAB`. Permissions: push to ECR `gtmlab-agent`, register a task definition, update the `gtmlab-agent` service. After `terraform apply`, copy `terraform output deploy_role_arn` to the GitHub Actions variable `AWS_DEPLOY_ROLE_ARN`, and `api_url` to `AGENT_API_URL`.
 - **Who owns what:** Terraform owns the task definition shape; CD owns the revision the service runs (`ignore_changes = [task_definition]`). After a Terraform change to the task definition, run `make deploy` or wait for the next CD run.
 - **Rollback:** Actions → deploy → Run workflow with `image_tag` set to an earlier tag, or `make rollback TAG=...`.

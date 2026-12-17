@@ -81,22 +81,21 @@ Step 5 passes when it prints `market loaded: 10000 personas`, then `launch ran t
 Amplify is gone (`amplify.tf` removed; nothing was ever created from it). Owner checklist, in order. Nothing has been run.
 
 1. **Bedrock use case form, sa-east-1.** Console → Amazon Bedrock → Model access (region sa-east-1) → submit Anthropic's use case form, then make sure Haiku 5.5 and Sonnet 5.5 are available. Check: `aws bedrock get-use-case-for-model-access --region sa-east-1` (no "not filled out" error). Tracks #66.
-2. **Vercel project** (already connected to the repo): Root Directory `web`, production branch `main`, framework Next.js. Note the production domain, for example `https://gtmlab.vercel.app`, and the team slug in preview URLs (`https://<project>-<hash>-<team>.vercel.app`).
+2. **Vercel project** (already connected to the repo): Root Directory `web`, production branch `main`, framework Next.js. Values: team `bernardo-ortizs-projects`, project `gtmlab`, root directory `web`, production domain `https://gtmlab-bice.vercel.app` (no custom domain for now). Preview deployments are off: `web/vercel.json` sets `git.deploymentEnabled` to `{"**": false, "main": true}` (PR #116), so only `main` deploys.
 3. **`infra/terraform.tfvars`** (gitignored), then plan and read it:
    ```hcl
    budget_email       = "<the existing alert address>"
-   extra_cors_origins = ["https://gtmlab.vercel.app", "http://localhost:3000"]   # the real production domain
-   cors_origin_regex  = "https://gtmlab-[a-z0-9-]+-<team-slug>\\.vercel\\.app"      # previews; empty blocks them
+   extra_cors_origins = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]   # already the default
    # create_github_oidc_provider = false   # only if the account already has token.actions.githubusercontent.com
    ```
-   `terraform -chdir=infra plan -var image_tag=<tag now running>`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (new env var only if `cors_origin_regex` is set; CORS list changes); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
+   `terraform -chdir=infra plan -var image_tag=<tag now running>`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (the CORS list in `GTMLAB_CORS_ORIGINS` changes only if the tfvars differ from the default); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
 4. **`terraform apply`** (owner, after reviewing the plan): `make deploy ARGS='-var ...'` as in step 3 so the new task definition runs.
 5. **GitHub → Settings → Secrets and variables → Actions → Variables:** `AWS_DEPLOY_ROLE_ARN` = `terraform -chdir=infra output -raw deploy_role_arn`, `AGENT_API_URL` = `terraform -chdir=infra output -raw api_url`. No secrets and no AWS keys are needed.
-6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production and Preview. Redeploy (the value is baked in at build time).
+6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production only (previews are off). Redeploy (the value is baked in at build time).
 7. **GitHub branch protection on `main`:** require the `agent` and `web` checks. The deploy role runs whatever is on `main`.
-8. **Smoke test:** open the Vercel production URL, log in with a team code, open Lab → launch. Open a PR preview and check the browser console for CORS errors. Then merge any change under `agent/` and watch Actions → deploy.
+8. **Smoke test:** open the Vercel production URL, log in with a team code, open Lab → launch. Check the browser console for CORS errors. Then merge any change under `agent/` and watch Actions → deploy.
 
-Preview deployments call the production API and its database (ADR-0010).
+Review of web changes stays local (`make dev`); there are no preview deployments (ADR-0010).
 
 ### 7. Bedrock on (after the use case form is approved)
 

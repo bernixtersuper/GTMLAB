@@ -47,20 +47,14 @@ variable "spend_cap_usd" {
 
 variable "extra_cors_origins" {
   type        = list(string)
-  default     = ["http://localhost:3000"]
-  description = "Origins allowed besides the CloudFront domain (the Next.js app when it exists)."
+  default     = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
+  description = "Origins allowed besides the CloudFront domain: the Vercel production domain (project gtmlab, team bernardo-ortizs-projects, root directory web) and local dev. Only main deploys on Vercel (ADR-0010), so there are no preview origins."
 }
 
 variable "budget_email" {
   type        = string
   default     = ""
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
-}
-
-variable "cors_origin_regex" {
-  type        = string
-  default     = ""
-  description = "Full-match regex for Vercel preview origins, e.g. https://gtmlab-[a-z0-9-]+-<team>\\.vercel\\.app. Empty = previews are blocked."
 }
 
 # GitHub Actions deploys (ADR-0010).

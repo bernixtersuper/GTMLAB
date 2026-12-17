@@ -1,0 +1,7 @@
+# Copy to terraform.tfvars (gitignored) and fill in. See RUNBOOK-003.md step 6.
+budget_email = "<the existing alert address>"
+
+# Vercel: team bernardo-ortizs-projects, project gtmlab, root directory web. Only main deploys.
+extra_cors_origins = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
+
+# create_github_oidc_provider = false # only if the account already has token.actions.githubusercontent.com

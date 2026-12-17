@@ -53,5 +53,3 @@ class Settings(BaseSettings):
     clock_start: datetime | None = None
     upload_dir: str = "../var/uploads"  # decks (FR-18); S3 in the cloud later
     cors_origins: list[str] = ["http://localhost:3000"]
-    # Vercel preview URLs change per deployment, so they can't be listed. Full-match regex (ADR-0010).
-    cors_origin_regex: str | None = None

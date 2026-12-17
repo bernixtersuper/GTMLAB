@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+import psycopg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -48,6 +49,7 @@ from gtmlab_agent.routers import (
 )
 from gtmlab_agent.routers import social as social_routes
 from gtmlab_agent.settings import Settings
+from gtmlab_agent.textguard import TextGuardMiddleware, data_error_handler
 
 
 def _backend(settings: Settings) -> Backend:
@@ -121,6 +123,8 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             await pool.close()
 
     app = FastAPI(title="GTM Lab agent", lifespan=lifespan)
+    app.add_exception_handler(psycopg.DataError, data_error_handler)
+    app.add_middleware(TextGuardMiddleware)  # inside CORS, so its 422 still carries CORS headers
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

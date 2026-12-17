@@ -58,6 +58,7 @@ def public(row: dict[str, Any]) -> dict[str, Any]:
         "price_factor": None if row["price_factor"] is None else float(row["price_factor"]),
         "price_usd": None if row["price_usd"] is None else float(row["price_usd"]),
         "wording": row["wording"],
+        "wording_by": row["wording_by"],
         "counter_of": row["counter_of"],
         "created_at": row["created_at"].isoformat(),
     }

@@ -380,9 +380,12 @@ def test_002_fr14_llm_wording_is_used_only_when_it_keeps_the_facts(settings):
         h = ready(cl, "LAJ101")
         r = go(cl, h, INGLES, "paid_post")
         assert r.json()["wording"] == good
+        assert r.json()["wording_by"] == "llm"  # #164
+        assert go(cl, h, INGLES, "paid_post").json()["wording_by"] == "llm"  # the repeat
         h2 = ready(cl, "LAM104")
         r2 = go(cl, h2, INGLES, "collab")  # the model lies about the price
         assert r2.json()["decision"] == "accept"
+        assert r2.json()["wording_by"] == "template"
         assert "USD 61,50" in r2.json()["wording"] and bad_price not in r2.json()["wording"]
     assert sql(
         settings,

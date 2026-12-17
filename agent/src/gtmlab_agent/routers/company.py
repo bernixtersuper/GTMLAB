@@ -10,12 +10,13 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from gtmlab_agent import company
 from gtmlab_agent.auth import require
+from gtmlab_agent.bodylimit import MAX_DECK_BYTES
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.cases import wording
 from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
@@ -32,8 +33,6 @@ TeamCtx = Annotated[Ctx, require("team")]
 Staff = Annotated[Ctx, require("juror", "mentor", "organizer")]
 Publisher = Annotated[Ctx, require("juror", "organizer")]
 Organizer = Annotated[Ctx, require("organizer")]
-
-MAX_DECK_BYTES = 20 * 1024 * 1024
 
 # Product copy for decision summaries (NFR-08); keys match company.FORM_FIELDS
 FIELD_ES = {
@@ -123,7 +122,9 @@ class FormIn(BaseModel):
 
 
 @router.post("/form", status_code=201)
-async def save_form(body: FormIn, ctx: TeamCtx, request: Request) -> dict[str, Any]:
+async def save_form(
+    body: FormIn, ctx: TeamCtx, request: Request, response: Response
+) -> dict[str, Any]:
     app = request.app
     assert ctx.team_id
     changes = company.clean_fields(body.fields)
@@ -134,6 +135,10 @@ async def save_form(body: FormIn, ctx: TeamCtx, request: Request) -> dict[str, A
             await company.ensure_started(conn, ctx.team_id, app.state.game)
             decision_id = None
             cur = await company.current_form(conn, ctx.team_id)
+            if cur["version"] > 0 and {**cur["fields"], **changes} == cur["fields"]:
+                # nothing changes: no new version, no decision (the log records real changes)
+                response.status_code = 200
+                return {"version": cur["version"], "decision_id": None, "unchanged": True}
             if body.rationale and cur["version"] > 0:  # a change with a reason is a decision
                 row = await (
                     await conn.execute(

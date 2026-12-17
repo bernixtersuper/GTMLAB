@@ -143,7 +143,7 @@ def test_003_nfr04_config_funnel_scale(cfg):
     f = cfg.funnel
     assert f.people_per_persona == 40
     assert f.ad_frequency == 2.5
-    assert (f.influencer_click_rate, f.event_engage_rate) == (0.06, 0.15)
+    assert (f.influencer_click_rate, f.event_engage_rate) == (0.06, 0.10)
     assert f.interest_click_weight == 3
 
 
@@ -245,7 +245,7 @@ def test_003_nfr04_event_engagement_share(personas, cfg):
         run(personas, form(), ch.Budget(events=[ch.EventBuy("evt-feria-caba")]), cfg),
         "evt-feria-caba",
     )
-    assert c.clicks == round(60 * cfg.funnel.event_engage_rate) == 9
+    assert c.clicks == round(60 * cfg.funnel.event_engage_rate) == 6
     assert set(c.clicked) <= set(c.reached)
 
 

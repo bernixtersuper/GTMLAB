@@ -3,6 +3,7 @@
 import { Star } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { DecisionTree } from "@/components/decision-tree";
 import { Button } from "@/components/ui/button";
 import { post, useApi } from "@/lib/api";
 import { dateTime, num, pct, time, usd } from "@/lib/format";
@@ -338,6 +339,7 @@ function Hypotheses({ hyps, launches, onChanged }: { hyps: Hypothesis[]; launche
 }
 
 export default function Decisiones() {
+  const [view, setView] = useState<"bitacora" | "arbol">("bitacora");
   const decisions = useApi<Decision[]>("/decisions");
   const hyps = useApi<Hypothesis[]>("/hypotheses");
   const launches = useApi<Launch[]>("/launches");
@@ -351,8 +353,33 @@ export default function Decisiones() {
         <div className="mt-4">
           <Composer launches={ls} onSaved={decisions.reload} />
         </div>
-        <div className="mt-8">
-          {decisions.data ? <Journal decisions={decisions.data} cases={cases ?? []} launches={ls} /> : <div className="h-40" aria-busy="true" />}
+        <div role="tablist" aria-label="Cómo ver las decisiones" className="mt-8 flex w-fit rounded-md border p-0.5">
+          {(
+            [
+              ["bitacora", "Bitácora"],
+              ["arbol", "Árbol"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={view === k}
+              onClick={() => setView(k)}
+              className={cn("h-8 rounded px-3 text-sm transition-colors", view === k ? "bg-surface-2 text-foreground" : "text-faint hover:text-foreground")}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4">
+          {!decisions.data ? (
+            <div className="h-40" aria-busy="true" />
+          ) : view === "arbol" ? (
+            <DecisionTree decisions={decisions.data} cases={cases ?? []} launches={ls} />
+          ) : (
+            <Journal decisions={decisions.data} cases={cases ?? []} launches={ls} />
+          )}
         </div>
       </section>
       <aside>

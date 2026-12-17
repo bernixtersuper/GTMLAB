@@ -101,7 +101,7 @@ class Funnel:
     people_per_persona: float = 40  # K: real people one persona stands for (ads only)
     ad_frequency: float = 2.5  # impressions per reached person
     influencer_click_rate: float = 0.06  # share of an influencer's reach that clicks
-    event_engage_rate: float = 0.15  # share of an event's reach that stops at the stand
+    event_engage_rate: float = 0.10  # share of an event's reach that stops at the stand
     interest_click_weight: float = 3  # odds of clicking, product interest vs none
 
 

@@ -12,21 +12,33 @@ from typing import Any
 import yaml
 from langgraph.checkpoint.memory import InMemorySaver
 
-from gtmlab_agent import classify, prompts
+from gtmlab_agent import classify, poll_options, prompts
+from gtmlab_agent.cases import assessor as case_assessor
 from gtmlab_agent.classify_llm import LLMClassifier, output_to_json
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool
+from gtmlab_agent.engine import config as market_config
+from gtmlab_agent.engine.poll import load_poll_config
 from gtmlab_agent.evals import graders
 from gtmlab_agent.jury.qa import QADeps, build_jury_qa_graph, run_question
 from gtmlab_agent.jury_assessor import assess_submission
-from gtmlab_agent.llm.gateway import ROLES, Gateway
+from gtmlab_agent.llm.gateway import ROLES, Gateway, LLMRole
 from gtmlab_agent.rubric import load_rubric
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 
 # classifier: the cache makes production deterministic; the suite checks the model's own answers
 # (two uncached runs agree, closed lists respected, B2B and injection caught) and tolerates one
 # miss in ten.
-GATES = {"injection": 1.0, "voseo": 0.95, "classifier": 0.90}
+ROLE_OF: dict[str, LLMRole] = {
+    "case_assessor": "assessor"
+}  # target name -> gateway role (prompt = target)
+GATES = {
+    "injection": 1.0,
+    "voseo": 0.95,
+    "classifier": 0.90,
+    "survey_options": 0.90,
+    "wording": 1.0,
+}
 MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
 RUBRIC_PATH = MARKET_PATH.with_name("rubric.yaml")
 EVAL_TEAM = Ctx(role="team", team_id="eval-team", actor_id="eval-team")
@@ -145,6 +157,51 @@ async def _classifier_case(
     return runs, None
 
 
+async def _survey_options_case(
+    gateway: Gateway, case: dict[str, Any]
+) -> tuple[list[list[dict[str, Any]]], str | None]:
+    """Run the survey's options `repeat` times straight through the LLM option classifier: no
+    cache and no keyword fallback, so the suite grades the model's own answers. Writes nothing."""
+    market = market_config.load(MARKET_PATH)
+    pcfg = load_poll_config(MARKET_PATH, market)
+    llm = poll_options.LLMOptionClassifier(gateway, log_as="eval")
+    runs: list[list[dict[str, Any]]] = []
+    for _ in range(int(case.get("repeat", 1))):
+        try:
+            got = await llm.classify(
+                case["wording"], case["options"], case["vertical"], pcfg, market
+            )
+        except Exception as e:  # invalid output, refusal, kill switch: the case fails
+            return [], f"{type(e).__name__}: {e}"
+        runs.append(poll_options.to_json(got))
+    return runs, None
+
+
+async def _case_assessor_case(gateway: Gateway, case: dict[str, Any]) -> dict[str, Any] | None:
+    """Spec 002 FR-09: the resolution comes inline, nothing is written to the database."""
+    res = {
+        "title_es": "Zona fría",
+        "narrative_es": "GBA Sur casi no compra.",
+        "evidence": [],
+        **case["resolution"],
+    }
+    _, out = await case_assessor.run_model(gateway, res, log_as="eval")
+    return out.model_dump() if out else None
+
+
+async def _wording_case(gateway: Gateway, case: dict[str, Any]) -> tuple[str, str | None]:
+    """The rewrite of one narrative straight through the model: no cache, no fallback, so the
+    suite grades the model's own answer. Returns (text, error)."""
+    from gtmlab_agent.cases import wording
+
+    try:
+        return await wording.rewrite(
+            gateway, case["narrative"], case.get("keep", []), log_as="eval"
+        ), None
+    except Exception as e:  # unfaithful output, refusal, kill switch: the case fails
+        return "", f"{type(e).__name__}: {e}"
+
+
 def load_cases(cases_dir: Path) -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = []
     for f in sorted(cases_dir.glob("*.yaml")):
@@ -160,7 +217,7 @@ async def run_suite(
     targets = {c.get("target", "jury_qa") for c in cases}
     result = SuiteResult(
         suite=suite,
-        model=",".join(sorted({ROLES[t].model for t in targets})),
+        model=",".join(sorted({ROLES[ROLE_OF.get(t, t)].model for t in targets})),
         prompt_version=",".join(sorted({prompts.load(t)[0] for t in targets})),
         started_at=started.isoformat(),
     )
@@ -181,6 +238,25 @@ async def run_suite(
                 output = {"error": err}
             else:
                 fails = graders.assessor_expect(output, case.get("expect", {}))
+        elif case.get("target") == "case_assessor":
+            try:
+                output = await _case_assessor_case(gateway, case)
+            except Exception as e:  # model error, refusal, kill switch: the case fails
+                err = f"{type(e).__name__}: {e}"
+                fails = [err]
+                output = {"error": err}
+            else:
+                fails = graders.case_assessor_expect(output, case.get("expect", {}))
+        elif case.get("target") == "survey_options":
+            runs_so, error = await _survey_options_case(gateway, case)
+            fails = (
+                [error] if error else graders.survey_options_expect(runs_so, case.get("expect", {}))
+            )
+            output = {"runs": runs_so, "error": error}
+        elif case.get("target") == "case_wording":
+            text, error = await _wording_case(gateway, case)
+            fails = [error] if error else graders.wording_expect(text, case)
+            output = {"text": text, "error": error}
         elif case.get("target") == "classifier":
             assert classifier_cfg is not None
             runs, error = await _classifier_case(gateway, classifier_cfg, case)

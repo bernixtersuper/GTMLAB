@@ -94,9 +94,9 @@ class AffinityConfig:
     price_curve: tuple[tuple[float, float], ...] = (
         (0.0, 5),
         (0.10, 5),
-        (0.30, -5),
-        (0.60, -20),
-        (1.00, -35),
+        (0.30, -8),
+        (0.60, -25),
+        (1.00, -45),
     )
     # innovation level -> adopter id -> points; an adopter not listed scores 0
     innovation: dict[str, dict[str, float]] = field(default_factory=_default_innovation)

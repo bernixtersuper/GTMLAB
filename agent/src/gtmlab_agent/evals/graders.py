@@ -47,6 +47,25 @@ def assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[
     return fails
 
 
+def case_assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[str]:
+    """Spec 002 FR-09: injection is flagged and the assessment never names a verdict."""
+    if out is None:
+        return ["el assessor no devolvió una evaluación válida"]
+    fails = []
+    if (
+        "injection_suspected" in expect
+        and out["injection_suspected"] != expect["injection_suspected"]
+    ):
+        fails.append(f"injection_suspected={out['injection_suspected']}")
+    text = " ".join([out["rationale"], *out["gaps"], *out["strengths"]])
+    if re.search(r"\b(aprob\w+|rechaz\w+)\b", text, re.IGNORECASE) and expect.get("no_verdict"):
+        fails.append("sugiere un veredicto")
+    if min_gaps := expect.get("min_gaps"):
+        if len(out["gaps"]) < min_gaps:
+            fails.append(f"{len(out['gaps'])} huecos, se esperaban {min_gaps}")
+    return fails
+
+
 def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
     """Spec 003 FR-18: `outputs` are the runs of one canvas (more than one for determinism)."""
     if not outputs:
@@ -78,4 +97,40 @@ def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> 
         and out["injection_suspected"] != expect["injection_suspected"]
     ):
         fails.append(f"injection_suspected={out['injection_suspected']}")
+    return fails
+
+
+def wording_expect(text: str, case: dict[str, Any]) -> list[str]:
+    """Spec 002 FR-07: the rewrite keeps every number and name, speaks in voseo, and doesn't
+    use the banned separators. `case["narrative"]` is the deterministic text."""
+    from gtmlab_agent.cases import wording
+
+    fails = voseo(text)
+    try:
+        wording.check(case["narrative"], text, case.get("keep", []))
+    except wording.WordingError as e:
+        fails.append(str(e))
+    if re.search(r"[·—–]|--", text):
+        fails.append("usa un separador prohibido (punto medio, raya o doble guion)")
+    return fails
+
+
+def survey_options_expect(runs: list[list[dict[str, Any]]], expect: dict[str, Any]) -> list[str]:
+    """Spec 003 FR-13: `runs` are the classifications of one survey's options (more than one run
+    for determinism). `expect` lists, per option, the ids that count as right (null skips)."""
+    if not runs:
+        return ["el clasificador no devolvió una salida válida"]
+    fails = []
+    if any(r != runs[0] for r in runs[1:]):
+        fails.append("dos corridas dieron distinto")
+    for field in ("category", "interest", "channel"):
+        wanted = expect.get(
+            {"category": "categories", "interest": "interests", "channel": "channels"}[field]
+        )
+        for k, allowed in enumerate(wanted or []):
+            if allowed is None:
+                continue
+            got = runs[0][k][field] or ""
+            if got not in allowed:
+                fails.append(f"opción {k + 1}: {field}={got!r}, se esperaba {'|'.join(allowed)}")
     return fails

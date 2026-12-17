@@ -52,10 +52,15 @@ def test_nfr06_assessor_grader_checks_coverage_and_flag():
 
 
 # Cases without a target are conversation turns (voseo, spec 004: jury Q&A only).
-REQUIRED_BY_TARGET = {None: "turns", "assessor": "deliverables", "classifier": "canvas"}
+REQUIRED_BY_TARGET = {
+    None: "turns",
+    "assessor": "deliverables",
+    "classifier": "canvas",
+    "survey_options": "options",
+}
 
 
-@pytest.mark.parametrize("suite", ["voseo", "injection", "classifier"])
+@pytest.mark.parametrize("suite", ["voseo", "injection", "classifier", "survey_options"])
 def test_committed_case_files_parse_and_have_ids(suite):
     cases = load_cases(EVALS / suite / "cases")
     assert cases
@@ -185,3 +190,52 @@ async def test_assessor_model_error_fails_cases_and_still_writes_result(enabled,
     saved = json.loads(write_result(result, tmp_path).read_text(encoding="utf-8"))
     assert saved["pass_rate"] == 0.0 and "usd" in saved and saved["passed_gate"] is False
     assert saved["cases"][0]["output"]["error"].startswith("RuntimeError")
+
+
+def test_003_fr13_survey_options_grader_checks_each_option_and_determinism():
+    run = [
+        {"category": "past_behaviour", "interest": "idiomas", "channel": None},
+        {"category": "no_need", "interest": None, "channel": None},
+    ]
+    expect = {"categories": [["past_behaviour"], None], "interests": [["idiomas"], [""]]}
+    assert graders.survey_options_expect([run, run], expect) == []
+    assert graders.survey_options_expect([], expect)
+    other = [{**run[0], "category": "current_interest"}, run[1]]
+    fails = graders.survey_options_expect([run, other], expect)
+    assert any("distinto" in f for f in fails)
+    fails = graders.survey_options_expect([other], expect)
+    assert fails == ["opción 1: category='current_interest', se esperaba past_behaviour"]
+
+
+async def test_003_fr13_runner_grades_survey_options_cases_straight_from_the_model(
+    enabled, tmp_path
+):
+    cases = [
+        {
+            "id": "so",
+            "target": "survey_options",
+            "vertical": "a",
+            "wording": "¿Cómo?",
+            "options": ["Ya pago clases", "No lo necesito"],
+            "repeat": 2,
+            "expect": {"categories": [["past_behaviour"], ["no_need"]]},
+        }
+    ]
+    reply = text_reply(
+        json.dumps(
+            {
+                "options": [
+                    {"category": "past_behaviour", "interest": "idiomas", "channel": ""},
+                    {"category": "no_need", "interest": "", "channel": ""},
+                ]
+            }
+        )
+    )
+    fake = FakeLLM([reply, reply])
+    gw = Gateway(enabled, fake, spend_cap_usd=Decimal(1000))
+    result = await run_suite(
+        enabled, gw, "survey_options", write_cases(tmp_path, cases), Decimal(1)
+    )
+    assert [c["pass"] for c in result.cases] == [True]
+    assert result.prompt_version == "survey-options-v1"
+    assert result.to_json()["gate"] == 0.90

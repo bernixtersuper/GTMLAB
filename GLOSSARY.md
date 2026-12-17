@@ -28,6 +28,9 @@ The fixed synthetic population of about 10,000 **Personas** generated before the
 One synthetic consumer in the **Market**, with demographics, interests and an adopter type.
 _Avoid_: Agent (reserved for the coaching **Agent**), user, customer
 
+**Archetype**:
+One of the 4 to 6 fixed, named groups of personas of a vertical, assigned by rules over zone, age, NSE, interests and budget. Every persona belongs to exactly one, so survey percentages by archetype are comparable across teams. _Avoid_: segment, cluster.
+
 **Form**:
 The team's structured description of its idea: problem, ICP, price, channels, beachhead.
 _Avoid_: Ficha (in English docs), pitch sheet, submission

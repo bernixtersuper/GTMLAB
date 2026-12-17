@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { getSession, post, setSession, type Session } from "@/lib/api";
 import { homeFor } from "@/lib/session";
 import { LaunchScene } from "@/components/launch-scene";
+import { PlanetCursor } from "@/components/planet-cursor";
 
 function Organizers({ size }: { size: "sm" | "lg" }) {
   const k = size === "lg" ? 1.6 : 1;
@@ -98,6 +99,7 @@ export default function Login() {
   return (
     <>
       <LaunchScene launchKey={launchKey} idle={idle} />
+      <PlanetCursor />
       <main className="cursor-star relative flex min-h-dvh flex-col justify-center px-6 py-12 sm:px-10 lg:pl-[8vw]">
         {/* Soft scrim so the copy stays AA over the scene without a card. */}
         <div

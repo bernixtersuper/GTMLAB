@@ -589,10 +589,33 @@ a:focus-visible .route-title {
   }
 }
 
-/* Landing cursor: a small four-point star in the brand yellow (inputs and buttons keep their own cursor). */
+/* Landing cursor: hide the native one (the planet follows the pointer); form controls keep theirs. */
 .cursor-star {
-  cursor:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 1l3.1 9.9L27 14l-9.9 3.1L14 27l-3.1-9.9L1 14l9.9-3.1z' fill='%23eec416' stroke='%230d0d0d' stroke-width='1.5' stroke-linejoin='round'/%3E%3Ccircle cx='14' cy='14' r='2.2' fill='%23fff'/%3E%3C/svg%3E")
-      14 14,
-    auto;
+  cursor: none;
+}
+.cursor-star input {
+  cursor: text;
+}
+.cursor-star button:not(:disabled) {
+  cursor: pointer;
+}
+.cursor-star button:disabled {
+  cursor: default;
+}
+@keyframes planet-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-1.5px) rotate(6deg);
+  }
+}
+.planet-float {
+  animation: planet-float 3.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .planet-float {
+    animation: none;
+  }
 }

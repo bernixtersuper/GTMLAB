@@ -146,8 +146,8 @@ export function LaunchScene({
         const r = s.r;
         if (ptr.on) {
           const d = Math.hypot(sx - ptr.px, sy - ptr.py);
-          const k = Math.max(0, 1 - d / 90) ** 2;
-          a = Math.min(1, a + k * 0.55);
+          const k = Math.max(0, 1 - d / 80) ** 2;
+          a = Math.min(1, a + k * 0.35);
         }
         c.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`;
         c.beginPath();
@@ -186,8 +186,9 @@ export function LaunchScene({
             }
           }
           // low-pass the pointer so jerky mouse input becomes a smooth target
-          rk.tx += (ptr.px - 38 * scale - rk.tx) * Math.min(1, dt * 9);
-          rk.ty += (ptr.py + 34 * scale - rk.ty) * Math.min(1, dt * 9);
+          const off = rest ? 0 : 1;
+          rk.tx += (ptr.px - 38 * scale * off - rk.tx) * Math.min(1, dt * 9);
+          rk.ty += (ptr.py + 34 * scale * off - rk.ty) * Math.min(1, dt * 9);
           // thrust toward the target, slightly underdamped so it carries momentum and overshoots a little
           let ax = (rk.tx - rk.x) * 9 - rk.vx * 4.4;
           let ay = (rk.ty - rk.y) * 9 - rk.vy * 4.4;
@@ -217,6 +218,7 @@ export function LaunchScene({
           rx = rk.x;
           ry = rk.y;
           ang = rk.ang;
+          scale *= 0.55 + 0.45 * rk.shown;
         } else {
           rk.follow = false;
           rk.shown += (1 - rk.shown) * Math.min(1, dt * 1.2);

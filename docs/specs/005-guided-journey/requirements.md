@@ -25,10 +25,12 @@ optional side quests inside the sequence, "que se la rebusquen" to learn what an
 | ID | Pri | Requirement |
 | --- | --- | --- |
 | FR-01 | M | **Hub.** `/equipo` is a home screen with one large tile per section. Each tile shows its status (`locked`, `current`, `done`) and a one-line "qué tenés que resolver acá". Entering a tile opens the section with minimal chrome and a "Volver al inicio" link. The 10-tab nav is removed; the header keeps time to next deadline, cash and messages. |
-| FR-02 | M | **Guided path.** Main-quest steps in order: Reglas, Lab (idea, ICP, producto), Validar (encuestas, entrevistas), Lanzar y mercado, Casos, Caja, Pitch. A step unlocks when the previous one is done. Completion is derived server-side from data the team already saved. A locked tile says what unlocks it. |
+| FR-02 | M | **Guided path.** Main-quest steps in order: Reglas, Lab (idea, ICP, producto), Validar (encuestas, entrevistas), Lanzar y mercado, Casos, Caja, Pitch. A step unlocks when the previous one is done. **Reglas gates: Lab stays locked until the team presses "Ya leí las reglas" (a server-side `rules_read` event, idempotent); a team with later data counts as having read them.** Completion is derived server-side from data the team already saved. A locked tile says what unlocks it. |
 | FR-03 | M | **Side quests.** Social, Alianzas, Logros and Decisiones are always open, in a separate row "Misiones opcionales". The other side quests of roster §2 (consultor, slide sorpresa, diario de la noche, fuck-up night) are run by staff or by the cases engine and have no team page. |
 | FR-04 | M | **Onboarding.** On the first visit only, 3 to 4 short screens: the path, the side quests, that the jury decides and the AI and lab only guide, and what to figure out (ICP, beachhead) without definitions. Dismissable; re-openable from the hub. |
 | FR-05 | M | **Staff override.** An organizer can unlock one step, or all steps, for a team from the staff panel. Server-side, append-only, with a reason, and written to the audit log. |
+| FR-07 | M | **Unlock animation.** When a step changes from `locked` to `current` (detected client-side against the last journey state in localStorage; the first load stores state without animating), the hub plays a slow animation (about 1.2 to 1.8 s) on that station and tile: the lock opens, the station fills with its section colour, the line draws in from the previous station, and an aria-live "Se desbloqueó: <paso>" announcement shows. Once per unlock. Off the hub, a toast "Se desbloqueó <paso> →" links to the hub. With `prefers-reduced-motion` the state changes instantly and the announcement still shows. |
+| FR-08 | M | **Revisiting is expected.** Unlocking in order does not mean earlier steps are finished. The Reglas copy has a section "Vas a volver a pasos anteriores" (up to 3 launches; between them teams go back to Validar, Lab and Lanzar to pivot or persevere). In the hub, Lab, Validar, Lanzar y mercado and Casos are marked recurring; once the next launch window opens (`next_launch_no` 2 or more) their done stations show "Ronda n/3 · Volvés acá" and the hero card points to the Lab ("Lanzamiento 2: revisá tu Lab y relanzá"). Done stations show a hover affordance. Onboarding screen 1 says the path loops for each launch. |
 | FR-06 | S | **Human decides on screen.** The hub and the staff override panel state that the jury decides and the AI only guides. |
 
 ## Non-functional and constraints
@@ -42,7 +44,8 @@ optional side quests inside the sequence, "que se la rebusquen" to learn what an
 
 ## Acceptance criteria
 
-- A new team (`EQ1A2B`) sees onboarding, then a hub where only Reglas and Lab are open. Saving the
+- A new team (`EQ1A2B`) sees onboarding, then a hub where only Reglas is open. "Ya leí las reglas"
+  unlocks Lab, with the unlock animation (FR-07). Saving the
   Lab form (problem, ICP, value proposition) unlocks Validar; a survey or interview unlocks Lanzar,
   and so on down the path.
 - `DEMO01` (has data) sees the steps its data satisfies as done.

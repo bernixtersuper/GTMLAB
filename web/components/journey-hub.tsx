@@ -65,8 +65,8 @@ const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
 /**
  * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
  * text (AA on every accent). On hover a fine dot texture in a darker shade of the same colour shows only
- * in a soft circle around the pointer (owner feedback #8 pick D, #10), and the arrow nudges; on press the
- * card dips and a ripple spreads from the press point (< 300 ms). Reduced motion: arrow nudge only.
+ * in a soft circle around the pointer (owner feedback #8 pick D, #10); on press the
+ * card dips and a ripple spreads from the press point (< 300 ms). Reduced motion: no texture.
  */
 function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
@@ -111,7 +111,7 @@ function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undef
         {step?.override && <span className="mt-3 block text-sm font-medium">Te lo abrió la organización.</span>}
       </span>
       <span
-        className="hero-arrow relative ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border transition-transform duration-200 group-hover:translate-x-1 group-focus-visible:translate-x-1 sm:ml-0"
+        className="hero-arrow relative ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border sm:ml-0"
         aria-hidden
       >
         <ArrowRight className="size-5" />

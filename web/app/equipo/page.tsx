@@ -42,14 +42,14 @@ export default function Hub() {
       <Onboarding open={intro} onClose={closeIntro} />
       <div>
         <h1 className="text-3xl sm:text-4xl">{session?.name ? `Hola, ${session.name}` : "Tu camino"}</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Elegí un paso y entrá. Cada uno se abre cuando terminás el anterior.
+        <div className="mt-3 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between md:gap-6">
+          <p className="text-muted-foreground">Elegí un paso y entrá. Cada uno se abre cuando terminás el anterior.</p>
           {journey && (
-            <span className="num ml-2 text-foreground">
+            <span className="num shrink-0 whitespace-nowrap text-foreground">
               {done} de {STEPS.length} listos
             </span>
           )}
-        </p>
+        </div>
       </div>
 
       <CurrentHero journey={journey} cash={cash} />

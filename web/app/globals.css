@@ -372,7 +372,6 @@ a:focus-visible .route-now {
 }
 .hero-card .hero-arrow {
   border-color: color-mix(in srgb, #0a0a0a 30%, transparent);
-  transition: transform 200ms ease-out;
 }
 .hero-texture,
 .hero-ripple {

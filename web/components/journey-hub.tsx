@@ -118,7 +118,22 @@ function Hero({ meta, step }: { meta: StepMeta; step: JourneyStep | undefined })
   );
 }
 
-function Station({ meta, step, journey, n, last }: { meta: StepMeta; step: JourneyStep | undefined; journey: JourneyStep[]; n: number; last: boolean }) {
+function Station({
+  meta,
+  step,
+  journey,
+  n,
+  last,
+  firstLocked,
+}: {
+  meta: StepMeta;
+  step: JourneyStep | undefined;
+  journey: JourneyStep[];
+  n: number;
+  last: boolean;
+  /** Only the next locked station spells out the hint; later ones carry it as a tooltip. */
+  firstLocked: boolean;
+}) {
   const status = step?.status ?? "locked";
   const { Icon, accent } = STEP_LOOK[meta.id];
   const done = status === "done";
@@ -144,6 +159,7 @@ function Station({ meta, step, journey, n, last }: { meta: StepMeta; step: Journ
       {done ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-4" /> : <Icon className="size-6" />}
     </span>
   );
+  const hint = locked && step ? unlockHint(step, journey) : undefined;
   const body = (
     <span className="block min-w-0">
       <span className="num block text-sm text-faint" aria-hidden>
@@ -151,7 +167,7 @@ function Station({ meta, step, journey, n, last }: { meta: StepMeta; step: Journ
       </span>
       <span className={cn("block font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground")}>{meta.title}</span>
       <span className={cn("mt-0.5 block text-sm", done ? "text-success" : current ? "text-foreground" : "text-muted-foreground")}>{STATUS_ES[status]}</span>
-      {locked && step && <span className="mt-1 block text-sm leading-snug text-muted-foreground">{unlockHint(step, journey)}</span>}
+      {hint && <span className={firstLocked ? "mt-1 block text-sm leading-snug text-muted-foreground" : "sr-only"}>{hint}</span>}
       {step?.override && <span className="mt-1 block text-sm text-warning">Te lo abrió la organización.</span>}
     </span>
   );
@@ -170,7 +186,7 @@ function Station({ meta, step, journey, n, last }: { meta: StepMeta; step: Journ
   const delay = { animationDelay: `${n * 60}ms` } as React.CSSProperties;
   if (locked)
     return (
-      <li className={cls} style={delay}>
+      <li className={cls} style={delay} title={hint}>
         <div className="contents" aria-disabled="true">
           {rail}
           <div className="pt-2 pb-4 opacity-80 lg:pt-0 lg:pb-0 lg:pr-3">{body}</div>
@@ -193,10 +209,11 @@ function Station({ meta, step, journey, n, last }: { meta: StepMeta; step: Journ
 
 /** The main quest as a route: stations joined by a line, vertical below lg. */
 export function Route({ journey }: { journey: JourneyStep[] | null }) {
+  const firstLocked = STEPS.find((m) => (journey?.find((j) => j.id === m.id)?.status ?? "locked") === "locked")?.id;
   return (
     <ol aria-label="Camino principal" className="route flex flex-col lg:grid lg:grid-cols-7">
       {STEPS.map((m, i) => (
-        <Station key={m.id} meta={m} step={journey?.find((j) => j.id === m.id)} journey={journey ?? []} n={i + 1} last={i === STEPS.length - 1} />
+        <Station key={m.id} meta={m} step={journey?.find((j) => j.id === m.id)} journey={journey ?? []} n={i + 1} last={i === STEPS.length - 1} firstLocked={m.id === firstLocked} />
       ))}
     </ol>
   );

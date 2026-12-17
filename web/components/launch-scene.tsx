@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 
 type Star = { x: number; y: number; z: number; r: number; ph: number; sp: number };
-type Puff = { x: number; y: number; life: number; r: number };
 
 const TAU = Math.PI * 2;
 
@@ -87,7 +86,6 @@ export function LaunchScene({
     let w = 0;
     let h = 0;
     let stars: Star[] = [];
-    const puffs: Puff[] = [];
     const ptr = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, on: false, px: -999, py: -999, t: 0 };
     let raf = 0;
     let last = 0;
@@ -139,13 +137,6 @@ export function LaunchScene({
       const ox = ptr.x - 0.5;
       const oy = ptr.y - 0.5;
 
-      // soft glows
-      const horizon = c.createRadialGradient(w * 0.5, h * 1.08, 0, w * 0.5, h * 1.08, h * 0.8);
-      horizon.addColorStop(0, "rgba(238,196,22,0.10)");
-      horizon.addColorStop(1, "rgba(238,196,22,0)");
-      c.fillStyle = horizon;
-      c.fillRect(0, 0, w, h);
-
       // stars with 3 parallax layers; brighten near the pointer
       for (const s of stars) {
         const sx = (((s.x * w + ox * -40 * s.z + time * 2 * s.z) % w) + w) % w;
@@ -176,23 +167,6 @@ export function LaunchScene({
       if (L.t >= 0) L.t += dt;
 
       {
-        // a big, quiet planet rising at the bottom right, lit from the top-left
-        const L0 = w >= 1024 ? w * 0.42 : 0;
-        const pr = Math.max(w - L0, h) * 0.55;
-        const pcx = L0 + (w - L0) * 0.8 + ox * -12;
-        const pcy = h + pr * 0.62 + oy * -12;
-        const pg = c.createRadialGradient(pcx - pr * 0.3, pcy - pr * 0.45, pr * 0.2, pcx, pcy, pr);
-        pg.addColorStop(0, "rgba(40,42,52,0.55)");
-        pg.addColorStop(1, "rgba(13,13,13,0.9)");
-        c.fillStyle = pg;
-        c.beginPath();
-        c.arc(pcx, pcy, pr, 0, TAU);
-        c.fill();
-        c.strokeStyle = "rgba(238,196,22,0.28)";
-        c.lineWidth = 1.5;
-        c.beginPath();
-        c.arc(pcx, pcy, pr, Math.PI * 1.15, Math.PI * 1.75);
-        c.stroke();
         const loop = 48;
         const u = reduce.matches ? 0.5 : 0.04 + 0.92 * ((time % loop) / loop);
         const here = flight(u);
@@ -241,17 +215,9 @@ export function LaunchScene({
           rk.ang += d * Math.min(1, dt * (sp > 35 ? 7 : 2.5));
           rk.thrust += (Math.min(1.4, am / 900 + sp / 1100) - rk.thrust) * Math.min(1, dt * 8);
           rk.shown += ((rest ? 0 : 1) - rk.shown) * Math.min(1, dt * (rest ? 1.6 : 4));
-          if (rest && rk.shown > 0.3 && sp < 8) {
-            // arrived: a small burst of sparks
-            for (let k = 0; k < 2; k++) puffs.push({ x: rk.x + (Math.random() - 0.5) * 16, y: rk.y + (Math.random() - 0.5) * 16, life: 1, r: 1.5 });
-          }
           rx = rk.x;
           ry = rk.y;
           ang = rk.ang;
-          if (sp > 40) {
-            const n = rk.thrust > 0.8 ? 2 : 1;
-            for (let k = 0; k < n; k++) puffs.push({ x: rx - Math.sin(ang) * (14 + rk.thrust * 14) * scale, y: ry + Math.cos(ang) * (14 + rk.thrust * 14) * scale, life: 1, r: 1 + rk.thrust * 1.6 });
-          }
         } else {
           rk.follow = false;
           rk.shown += (1 - rk.shown) * Math.min(1, dt * 1.2);
@@ -263,7 +229,6 @@ export function LaunchScene({
           rk.vx = rk.vy = 0;
           rk.ang = ang;
           rk.thrust = 0.3;
-          if (!reduce.matches) puffs.push({ x: rx - Math.sin(ang) * 12 * scale, y: ry + Math.cos(ang) * 12 * scale, life: 1, r: 1 });
         }
         rocketAlpha = rk.shown;
         flameLevel = rk.follow ? rk.thrust : 0.3;
@@ -279,24 +244,8 @@ export function LaunchScene({
           ry = ry - k * (h + 200);
           ang = 0;
           scale *= 1 + k * 0.6;
-          puffs.push({ x: rx, y: ry + 12 * scale, life: 1, r: 3 + k * 6 });
         }
       }
-
-      // trail
-      for (let i = puffs.length - 1; i >= 0; i--) {
-        const p = puffs[i];
-        p.life -= dt * 0.3;
-        if (p.life <= 0) {
-          puffs.splice(i, 1);
-          continue;
-        }
-        c.fillStyle = `rgba(255,214,150,${(p.life * 0.16).toFixed(3)})`;
-        c.beginPath();
-        c.arc(p.x, p.y, p.r * (1.5 - p.life * 0.6) + 1, 0, TAU);
-        c.fill();
-      }
-      if (puffs.length > 420) puffs.splice(0, puffs.length - 420);
 
       c.globalAlpha = 0.95 * (L.t >= 0 ? 1 : rocketAlpha);
       drawRocket(c, rx, ry, ang, scale, reduce.matches ? 0.3 : Math.max(0.1, flameLevel + 0.12 * Math.sin(time * 40)));

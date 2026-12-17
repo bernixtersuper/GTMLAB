@@ -86,6 +86,7 @@ alternativas), each 1–5, equal weight (OQ-01), tie-break on "Adaptabilidad" (O
 7. **Hay misiones secundarias**, opcionales: publicar contenido en la pestaña social y reaccionar a lo de otros equipos, pagarle a un consultor por información, armar una alianza con otro equipo para compartir un canal. No suman puntos del jurado; suman logros y reconocimiento.
 8. **Cierra con un pitch** de 4 min + 3 min de preguntas ante el jurado, que ya vio tu recorrido completo en la plataforma antes de escucharte.
 9. **Builders off the record** va a estar grabando tu proyecto durante la noche para sus redes — y van a premiar aparte al mejor video, sin que eso toque tu puntaje del jurado.
+10. **Vas a volver a pasos anteriores.** Los pasos se abren en orden, pero no se cierran para siempre. Hay hasta 3 lanzamientos, y entre uno y otro volvés a Validar, al Lab y a Lanzar para mejorar tu idea: pivotear o perseverar. Cada lanzamiento nuevo reutiliza esos mismos lugares, así que no te olvides de lo que ya armaste: es tu punto de partida.
 
 ## 7. Constraints (C)
 

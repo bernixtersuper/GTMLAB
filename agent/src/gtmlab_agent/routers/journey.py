@@ -39,6 +39,15 @@ async def my_journey(ctx: TeamCtx, request: Request) -> dict[str, Any]:
         return {"steps": await journey.view(conn, ctx.team_id)}
 
 
+@router.post("/journey/rules-read")
+async def rules_read(ctx: TeamCtx, request: Request) -> dict[str, Any]:
+    """The team marked the rules as read (005 FR-02). Idempotent; returns the fresh path."""
+    assert ctx.team_id
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        await journey.mark_rules_read(conn, ctx.team_id, ctx.actor_id)
+        return {"steps": await journey.view(conn, ctx.team_id)}
+
+
 @router.get("/organizer/teams/{team_id}/journey")
 async def team_journey(team_id: str, ctx: StaffReader, request: Request) -> dict[str, Any]:
     async with scoped_tx(request.app.state.pool, ctx) as conn:

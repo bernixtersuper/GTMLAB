@@ -11,7 +11,7 @@ const SCREENS: { title: string; body: string; accent: string }[] = [
   {
     accent: "#a78bfa",
     title: "Un camino, paso a paso",
-    body: "Arrancás por Reglas y Lab. Cada paso se abre cuando guardás o enviás el anterior: Validar, Lanzar, Casos, Caja y Pitch. Si algo se traba, la organización te lo puede abrir.",
+    body: "Arrancás por Reglas: marcalas como leídas y se abre el Lab. Después se abren Validar, Lanzar, Casos, Caja y Pitch. El camino da la vuelta en cada lanzamiento: volvés a Lab, Validar y Lanzar. Si algo se traba, la organización te lo puede abrir.",
   },
   {
     accent: "#38bdf8",

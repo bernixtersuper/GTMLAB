@@ -3,12 +3,12 @@
 import { ArrowLeft, Bell, Lock, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
 import { Agenda } from "@/components/agenda";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { dateTime } from "@/lib/format";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
@@ -81,10 +81,18 @@ function Countdown() {
   const now = useNow();
   const due = nextDeadline(schedule, now);
   const soon = due != null && due.ms < URGENT_SOON_MS;
+  // The agenda opens under the whole header (row, tabs or back bar), never over them
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setHeader(trigger.current?.closest("header") ?? null);
+  }, []);
   return (
     <Popover>
+      {header && <PopoverAnchor virtualRef={{ current: header }} />}
       <PopoverTrigger asChild>
         <button
+          ref={trigger}
           className={cn(
             "flex min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left transition-colors hover:bg-white/[0.04] data-[state=open]:bg-white/[0.06]",
             soon && "bg-white/[0.04]",
@@ -102,8 +110,8 @@ function Countdown() {
         </button>
       </PopoverTrigger>
       <PopoverContent
-        sideOffset={8}
-        className="w-[calc(100vw-1rem)] p-0 sm:w-[26rem]"
+        sideOffset={0}
+        className="w-[calc(100vw-1rem)] p-0 shadow-xl shadow-black/50 sm:w-[26rem]"
         aria-label="La noche"
         onOpenAutoFocus={(e) => {
           // focus the list's scroller, not its first button, so the scroll position set on open holds

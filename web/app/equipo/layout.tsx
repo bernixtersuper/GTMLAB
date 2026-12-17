@@ -279,10 +279,18 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** 004 FR-02: nothing of the shell mounts (header, hub, onboarding) until the team has a vertical. */
+function Gate({ children }: { children: React.ReactNode }) {
+  const { ready } = useTeam();
+  return ready ? children : null;
+}
+
 export default function TeamLayout({ children }: { children: React.ReactNode }) {
   return (
     <TeamProvider>
-      <Shell>{children}</Shell>
+      <Gate>
+        <Shell>{children}</Shell>
+      </Gate>
     </TeamProvider>
   );
 }

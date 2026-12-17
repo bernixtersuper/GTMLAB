@@ -29,6 +29,8 @@ type TeamShell = {
   messages: StaffMessage[] | null;
   /** The team's vertical (004 FR-03). Null until loaded; teams without one are sent to /vertical. */
   vertical: Vertical | null;
+  /** False until the vertical is known to be set (or unreachable). Teams without one are redirected and never become ready. */
+  ready: boolean;
   /** The team's achievements tree (004 FR-08), polled with the rest. */
   achievements: AchievementTree | null;
   /** Set when the achievements request failed and there is nothing to show yet. */
@@ -67,6 +69,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [launchWindow, setLaunchWindow] = useState<LaunchWindow | null>(null);
   const [journey, setJourney] = useState<JourneyStep[] | null>(null);
   const [skewMs, setSkew] = useState(0);
+  const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
     const sent = Date.now();
@@ -97,9 +100,11 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
     if (j.status === "fulfilled") setJourney(j.value.steps);
     // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
     if (v.status === "fulfilled") {
-      if (v.value.vertical) setVertical(v.value.vertical);
-      else router.replace("/vertical");
-    }
+      if (v.value.vertical) {
+        setVertical(v.value.vertical);
+        setReady(true);
+      } else router.replace("/vertical");
+    } else setReady(true);
   }, [router]);
 
   useEffect(() => {
@@ -118,7 +123,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, achievementsError, launchWindow, journey, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, ready, achievements, achievementsError, launchWindow, journey, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

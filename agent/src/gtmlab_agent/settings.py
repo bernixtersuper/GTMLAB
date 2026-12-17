@@ -13,6 +13,17 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql://gtmlab:gtmlab@localhost:5433/gtmlab"
     jwt_secret: str = Field(min_length=32)  # HS256 needs >= 32 bytes (RFC 7518 §3.2)
+    # GTMLAB_ENV=production refuses the public dev codes of seed_dev.sql (#157).
+    env: Literal["local", "dev", "production"] = "local"
+    # Pepper for access-code hashes; defaults to the JWT secret. Changing it invalidates every code.
+    code_pepper: str | None = None
+    # Failed logins per client IP per minute before 429, and across all IPs (#157). Only failures
+    # count, so a venue full of people behind one wifi can still log in.
+    login_fail_per_min_ip: int = 10
+    login_fail_per_min_global: int = 120
+    # Organizer-shaped codes: failures per 15 minutes per IP (#157), then lockout with backoff.
+    organizer_fail_per_window: int = 5
+    organizer_token_ttl_s: int = 12 * 3600
     # fake: scripted model, no network (default for dev and tests). bedrock: real calls (T-05).
     llm_backend: Literal["fake", "bedrock"] = "fake"
     # spec 003 FR-18: classify canvases with the LLM even on the fake backend (dev, tests). With

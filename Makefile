@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify cloud-reset reset-local rollback
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-organizer-code cloud-snapshot cloud-verify cloud-reset reset-local rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -79,6 +79,9 @@ deploy:        ## build + push the agent image and roll the service (ARGS='-var 
 
 cloud-seed:    ## demo teams/staff with random codes (printed once)
 	infra/scripts/seed.sh
+
+cloud-organizer-code: ## create or rotate the organizer code (printed once, kept in Secrets Manager)
+	infra/scripts/rotate-organizer-code.sh
 
 cloud-snapshot: ## manual RDS snapshot before a deploy with new migrations (rollback point)
 	infra/scripts/snapshot.sh $(NAME)

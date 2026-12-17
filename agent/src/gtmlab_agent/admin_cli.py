@@ -1,0 +1,62 @@
+"""One-off admin commands for the Fargate tasks that `infra/scripts/*.sh` start (#157).
+
+  seed-sql          run $SEED_SQL, then hash every plain code it inserted (no plain code stays)
+  organizer-code    set the organizer's code from $ORGANIZER_CODE (stored hashed) and revoke its
+                    sessions
+
+The organizer is never managed through the HTTP API; this is the only way to create or rotate it.
+"""
+
+import asyncio
+import json
+import os
+import sys
+
+import psycopg
+from psycopg.rows import dict_row
+
+from gtmlab_agent import codes
+from gtmlab_agent.settings import Settings
+
+ORGANIZER_ID = "org-1"
+
+
+async def _run(cmd: str) -> str:
+    s = Settings()
+    pepper = s.code_pepper or s.jwt_secret
+    async with await psycopg.AsyncConnection.connect(
+        s.database_url, autocommit=True, row_factory=dict_row
+    ) as conn:
+        if cmd == "seed-sql":
+            await conn.execute(os.environ["SEED_SQL"])  # type: ignore[arg-type]
+            n = await codes.hash_plain_codes(conn, pepper)
+            return f"seeded, {n} codes hashed"
+        if cmd == "organizer-code":
+            code = os.environ["ORGANIZER_CODE"]
+            if len(codes.normalize(code)) < codes.ORGANIZER_CODE_LEN:
+                raise SystemExit("organizer code is too short")
+            await conn.execute(
+                "insert into staff (id, role, name, code_hash, code_hint)"
+                " values (%s, 'organizer', 'Organización', %s, %s)"
+                " on conflict (id) do update set code_hash = excluded.code_hash,"
+                " code_hint = excluded.code_hint, code = null, disabled_at = null,"
+                " session_version = staff.session_version + 1",
+                (ORGANIZER_ID, codes.hash_code(pepper, code), codes.hint(code)),
+            )
+            await conn.execute(
+                "insert into audit_event (actor_role, actor_id, kind, input)"
+                " values ('system', 'cli', 'organizer_rotate_code', %s::jsonb)",
+                (json.dumps({"staff_id": ORGANIZER_ID}),),
+            )
+            return "organizer code set"
+    raise SystemExit(__doc__)
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    print(asyncio.run(_run(sys.argv[1])))
+
+
+if __name__ == "__main__":
+    main()

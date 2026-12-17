@@ -5,7 +5,9 @@ so a burst of concurrent requests cannot slip past the check. Past `per_ip` atte
 the IP is blocked for `block_s` seconds and answers 429 with Retry-After. While blocked, attempts
 are not recorded and do not extend the block, so people on a shared address (venue wifi, carrier
 NAT) who keep retrying get in as soon as it expires. The backoff grows only when the same IP trips
-the limit again (block_s, 2x, 4x ... capped at five times). A right code is not counted and
+the limit again (block_s, 2x, 4x ... capped at five times, or at `max_block_s`). With
+`keep_window` (venue networks) a trip keeps its attempts, so the real rate stays `per_ip` per
+window however short the blocks are. A right code is not counted and
 resets the backoff of its IP. There is deliberately no global cap that blocks: a few IPs must not be able to
 lock everyone out. A global flood is shown as an alert in the organizer panel instead.
 
@@ -31,10 +33,17 @@ def limiter_key(ip: str) -> str:
 
 class LoginLimiter:
     def __init__(
-        self, per_ip: int, window_s: float = 300.0, block_s: float = 60.0, growth: bool = True
+        self,
+        per_ip: int,
+        window_s: float = 300.0,
+        block_s: float = 60.0,
+        growth: bool = True,
+        max_block_s: float | None = None,
+        keep_window: bool = False,
     ) -> None:
         self.per_ip, self.window_s, self.block_s = per_ip, window_s, block_s
-        self.max_block_s = 5 * block_s if growth else block_s
+        self.max_block_s = max_block_s or (5 * block_s if growth else block_s)
+        self.keep_window = keep_window  # a trip does not forget the attempts that caused it
         self._ip: dict[str, deque[float]] = {}
         self._blocked_until: dict[str, float] = {}
         self._strikes: dict[str, int] = {}
@@ -58,7 +67,8 @@ class LoginLimiter:
         q.append(now)
         if len(q) <= self.per_ip:
             return 0
-        q.clear()  # the next window starts when the block ends
+        if not self.keep_window:
+            q.clear()  # the next window starts when the block ends
         self._strikes[key] = self._strikes.get(key, 0) + 1
         block = min(self.block_s * 2 ** (self._strikes[key] - 1), self.max_block_s)
         self._blocked_until[key] = now + block

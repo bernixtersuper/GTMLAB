@@ -113,10 +113,18 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
         app.state.login_limiter = LoginLimiter(settings.login_fail_per_ip)
         # venue networks: a high per-IP limit, and a normal limit per (IP, device); short blocks
         app.state.trusted_ip_limiter = LoginLimiter(
-            settings.trusted_fail_per_ip, 300.0, settings.trusted_block_s, growth=False
+            settings.trusted_fail_per_ip,
+            300.0,
+            settings.trusted_block_s,
+            max_block_s=4 * settings.trusted_block_s,
+            keep_window=True,
         )
         app.state.trusted_device_limiter = LoginLimiter(
-            settings.login_fail_per_ip, 300.0, settings.trusted_block_s, growth=False
+            settings.login_fail_per_ip,
+            300.0,
+            settings.trusted_block_s,
+            max_block_s=4 * settings.trusted_block_s,
+            keep_window=True,
         )
         app.state.organizer_limiter = LoginLimiter(settings.organizer_fail_per_window, 900.0, 900.0)
         app.state.shutdown = asyncio.Event()  # set on SIGTERM/SIGINT; long streams end on it

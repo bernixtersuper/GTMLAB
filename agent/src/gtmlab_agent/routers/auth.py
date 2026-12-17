@@ -85,8 +85,13 @@ async def login(body: LoginIn, request: Request) -> LoginOut:
     # cannot pass the check together; a right code is not counted (below). Organizer-shaped codes
     # are verified first and a right one always gets in; only wrong guesses are counted. While an
     # IP is blocked nothing is recorded, audited or hashed for it, except the lookup itself.
-    if not strict and (wait := max(lim.record(key) for lim, key in guards)):
-        raise blocked(wait)
+    if not strict:
+        # check every limiter first and count nothing when one of them blocks: a blocked device
+        # must not eat the venue's shared budget
+        if wait := max(lim.blocked_for(key) for lim, key in guards):
+            raise blocked(wait)
+        if wait := max(lim.record(key) for lim, key in guards):
+            raise blocked(wait)
     was_blocked = bool(strict and guards[0][0].blocked_for(ip))
     pepper = settings.code_pepper or settings.jwt_secret
     code = codes.normalize(body.code)

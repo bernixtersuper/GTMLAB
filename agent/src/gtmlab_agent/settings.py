@@ -26,7 +26,9 @@ class Settings(BaseSettings):
     # Blocked attempts are not counted and do not extend the block.
     login_fail_per_ip: int = 30
     # Venue networks (CIDRs, comma-separated; the organizer can also mark one in the Cuentas tab).
-    # There the per-IP limit is much higher and blocks are short and do not grow (see trusted.py).
+    # There the per-IP limit is much higher (300 failures per 5 minutes, a real rate: a block keeps
+    # the attempts that caused it) and blocks are short (30 s, doubling to 120 s). See trusted.py.
+    # Only ranges of /24 (IPv4) or /48 (IPv6) and narrower are accepted.
     trusted_networks: str = ""
     trusted_fail_per_ip: int = 300
     trusted_block_s: float = 30.0

@@ -729,3 +729,67 @@ def test_only_organizers_manage_trusted_networks(c, settings):
     _venue_team(settings)
     h = auth(c, "VENUE234")  # a team
     assert c.get("/organizer/trusted-networks", headers=h).status_code == 403
+
+
+# ---- third review ----
+
+
+def test_trusted_limiter_keeps_its_rate_a_flood_cannot_guess_300_per_30_seconds():
+    lim = LoginLimiter(300, 300, 30, max_block_s=120, keep_window=True)
+    guesses = 0
+    t = 0.0
+    while t < 3600:  # a flooder that retries every 0.1 s for an hour
+        if lim.record("venue", t) == 0:
+            guesses += 1
+        t += 0.1
+    assert guesses <= 300 * 12 + 300  # 300 per 5 minutes, not 300 per 30 seconds
+
+
+def test_trusted_blocks_grow_to_a_small_cap():
+    lim = LoginLimiter(1, 300, 30, max_block_s=120, keep_window=True)
+    lens = []
+    t = 0.0
+    for _ in range(6):
+        lim.record("ip", t)
+        wait = lim.record("ip", t + 0.5)
+        lens.append(wait)
+        t += wait + 1
+    assert lens[0] <= 31 and lens[1] <= 61 and max(lens) <= 121
+
+
+def test_trusted_networks_must_be_narrow():
+    from gtmlab_agent import trusted
+
+    for bad in ("0.0.0.0/0", "::/0", "10.0.0.0/8", "198.51.0.0/16", "2001:db8::/32"):
+        with pytest.raises(ValueError, match="too broad"):
+            trusted.parse_cidr(bad)
+    for ok in ("198.51.100.0/24", "198.51.100.7", "2001:db8:1::/48", "2001:db8:1:2::/64"):
+        trusted.parse_cidr(ok)
+    nets = trusted.parse_env("0.0.0.0/0, 198.51.100.0/24, ::/0, 10.0.0.0/8")
+    assert [str(n) for n in nets] == ["198.51.100.0/24"]
+
+
+async def test_a_blocked_device_does_not_eat_the_venues_shared_budget(settings):
+    good = _venue_team(settings)
+    s = settings.model_copy(
+        update={
+            "trusted_networks": "198.51.100.0/24",
+            "login_fail_per_ip": 3,
+            "trusted_fail_per_ip": 20,
+        }
+    )
+    async with aclient(s, "198.51.100.30") as (ac, app):
+        noisy = {"x-device-id": "noisy-device-0009"}
+        for i in range(3):
+            r = await ac.post("/auth/login", json={"code": f"BAD{i}QRST"}, headers=noisy)
+            assert r.status_code == 401
+        before = len(app.state.trusted_ip_limiter._ip["198.51.100.30"])
+        for i in range(30):  # the blocked device keeps hammering
+            r = await ac.post("/auth/login", json={"code": f"BAD{i}ZZZZ"}, headers=noisy)
+            assert r.status_code == 429  # (the 4th attempt of the device trips its limit)
+        after = len(app.state.trusted_ip_limiter._ip["198.51.100.30"])
+        assert after - before <= 1  # at most the attempt that tripped the device limit
+        r = await ac.post(
+            "/auth/login", json={"code": good}, headers={"x-device-id": "fine-device-00001"}
+        )
+        assert r.status_code == 200

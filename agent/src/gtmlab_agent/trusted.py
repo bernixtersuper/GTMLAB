@@ -1,7 +1,7 @@
 """Trusted event networks (#157): the venue wifi puts almost everyone behind one public IP.
 
-Requests from a trusted network get a much higher per-IP login limit and short, non-growing
-blocks, plus a per-device key (`X-Device-Id`, client-controlled, so only honoured inside a trusted
+Requests from a trusted network get a much higher per-IP login limit and short blocks
+(30 s doubling to 2 minutes), plus a per-device key (`X-Device-Id`, client-controlled, so only honoured inside a trusted
 network). Sources: `GTMLAB_TRUSTED_NETWORKS` (comma-separated CIDRs) and the `trusted_network`
 table, which the organizer edits in the Cuentas tab.
 """
@@ -18,8 +18,17 @@ type Net = ipaddress.IPv4Network | ipaddress.IPv6Network
 _DEVICE = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
 
+MIN_PREFIX = {4: 24, 6: 48}  # broader ranges would let almost anyone into the loose limits
+
+
 def parse_cidr(text: str) -> Net:
-    return ipaddress.ip_network(text.strip(), strict=False)
+    net = ipaddress.ip_network(text.strip(), strict=False)
+    if net.prefixlen < MIN_PREFIX[net.version]:
+        raise ValueError(
+            f"{net} is too broad for a trusted network: IPv4 must be /24 or narrower,"
+            " IPv6 /48 or narrower"
+        )
+    return net
 
 
 def parse_env(value: str) -> list[Net]:
@@ -28,8 +37,8 @@ def parse_env(value: str) -> list[Net]:
         if part.strip():
             try:
                 out.append(parse_cidr(part))
-            except ValueError:
-                log.warning("ignoring invalid GTMLAB_TRUSTED_NETWORKS entry %r", part)
+            except ValueError as e:
+                log.error("ignoring GTMLAB_TRUSTED_NETWORKS entry %r: %s", part, e)
     return out
 
 
@@ -59,6 +68,6 @@ async def load(app: Any) -> None:
     for r in rows:
         try:
             nets.append(parse_cidr(r["cidr"]))
-        except ValueError:
-            continue
+        except ValueError as e:
+            log.error("ignoring trusted_network %r: %s", r["cidr"], e)
     app.state.trusted_nets = nets

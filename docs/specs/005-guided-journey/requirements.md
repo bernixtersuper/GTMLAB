@@ -1,0 +1,54 @@
+# 005 Guided journey: hub, main-quest path, side quests, onboarding, staff override
+
+Status: draft, owner decisions of 17 Dec recorded from epic #102. Ticket: #103.
+
+## Context
+
+Testers of the team app (`/equipo`) got lost: ten top-level tabs and a header full of controls,
+with no signal about where to start or what comes next. Feedback (epic #102): sequential sections,
+optional side quests inside the sequence, "que se la rebusquen" to learn what an ICP is, and a clear
+80/20 human/AI message.
+
+## Owner decisions (epic #102, 17 Dec)
+
+- **D-01 Human decides.** The jury decides who performed best. The lab and the AI help and guide,
+  never final (consistent with ADR-0004). It must be clear on every screen.
+- **D-02 Sequential path.** A section is done when the team saves or submits it. Staff can override.
+  Side quests stay optional and always open. Order follows the main quest in
+  `../003-event-dynamic-v2/side-quest-roster.md` §1.
+- **D-03 Que se la rebusquen.** Onboarding and steps point at what to figure out (ICP, beachhead)
+  and never give a definition.
+- **D-04 Home screen.** A hub with every section, like a TV home screen, plus a short onboarding.
+
+## Requirements
+
+| ID | Pri | Requirement |
+| --- | --- | --- |
+| FR-01 | M | **Hub.** `/equipo` is a home screen with one large tile per section. Each tile shows its status (`locked`, `current`, `done`) and a one-line "qué tenés que resolver acá". Entering a tile opens the section with minimal chrome and a "Volver al inicio" link. The 10-tab nav is removed; the header keeps time to next deadline, cash and messages. |
+| FR-02 | M | **Guided path.** Main-quest steps in order: Reglas, Lab (idea, ICP, producto), Validar (encuestas, entrevistas), Lanzar y mercado, Casos, Caja, Pitch. A step unlocks when the previous one is done. Completion is derived server-side from data the team already saved. A locked tile says what unlocks it. |
+| FR-03 | M | **Side quests.** Social, Alianzas, Logros and Decisiones are always open, in a separate row "Misiones opcionales". The other side quests of roster §2 (consultor, slide sorpresa, diario de la noche, fuck-up night) are run by staff or by the cases engine and have no team page. |
+| FR-04 | M | **Onboarding.** On the first visit only, 3 to 4 short screens: the path, the side quests, that the jury decides and the AI and lab only guide, and what to figure out (ICP, beachhead) without definitions. Dismissable; re-openable from the hub. |
+| FR-05 | M | **Staff override.** An organizer can unlock one step, or all steps, for a team from the staff panel. Server-side, append-only, with a reason, and written to the audit log. |
+| FR-06 | S | **Human decides on screen.** The hub and the staff override panel state that the jury decides and the AI only guides. |
+
+## Non-functional and constraints
+
+- C-01: product copy in Rioplatense Spanish with voseo; specs and code in English.
+- C-02: no change to engine behaviour. Team isolation stays server-side (RLS, `scoped_tx`).
+- C-03: layouts work at 375 px and 1440 px.
+- C-04: locks guide navigation, they do not guard the write endpoints. A team can still save to a
+  locked section through the API; that is deliberate (a lock must never block a deadline-driven
+  submission) and it keeps engine and checkpoint behaviour untouched.
+
+## Acceptance criteria
+
+- A new team (`EQ1A2B`) sees onboarding, then a hub where only Reglas and Lab are open. Saving the
+  Lab form (problem, ICP, value proposition) unlocks Validar; a survey or interview unlocks Lanzar,
+  and so on down the path.
+- `DEMO01` (has data) sees the steps its data satisfies as done.
+- An organizer unlocks a step or all steps for a team; the response and the audit log record who,
+  when, which step and why. Teams and non-organizer staff get 403.
+
+## Out of scope
+
+Rubric criteria (separate ticket), engine tuning, deploy, jury and staff panels beyond the override.

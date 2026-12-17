@@ -1,0 +1,280 @@
+"use client";
+
+import {
+  ArrowRight,
+  BookOpenText,
+  Check,
+  FlaskConical,
+  Lock,
+  type LucideIcon,
+  Presentation,
+  Rocket,
+  Scale,
+  Search,
+  Wallet,
+} from "lucide-react";
+import Link from "next/link";
+import { useRef } from "react";
+import { SIDE_QUESTS, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
+import type { Cash } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** One colour and one icon per section, like the vertical cards (spec 005 NFR: same visual language as 004). */
+export const STEP_LOOK: Record<StepId, { Icon: LucideIcon; accent: string }> = {
+  rules: { Icon: BookOpenText, accent: "#94a3b8" },
+  lab: { Icon: FlaskConical, accent: "#a78bfa" },
+  validate: { Icon: Search, accent: "#38bdf8" },
+  launch: { Icon: Rocket, accent: "#fb923c" },
+  cases: { Icon: Scale, accent: "#f472b6" },
+  cash: { Icon: Wallet, accent: "#34d399" },
+  pitch: { Icon: Presentation, accent: "#facc15" },
+};
+
+/** Side quests carry no icon (owner feedback #2); the colour only tints the hover glow. */
+const SIDE_ACCENT: Record<string, string> = {
+  social: "#38bdf8",
+  alliances: "#fb923c",
+  achievements: "#facc15",
+  decisions: "#a78bfa",
+};
+
+const STATUS_ES = { done: "Listo", current: "Para resolver", locked: "Cerrado" } as const;
+
+/** Pointer position inside an element as CSS vars (--x, --y), written straight to it so moving never re-renders. */
+function trackPointer(el: HTMLElement, e: React.PointerEvent, tiltDeg = 0) {
+  const r = el.getBoundingClientRect();
+  const px = (e.clientX - r.left) / r.width;
+  const py = (e.clientY - r.top) / r.height;
+  el.style.setProperty("--x", `${(px * 100).toFixed(1)}%`);
+  el.style.setProperty("--y", `${(py * 100).toFixed(1)}%`);
+  if (tiltDeg && e.pointerType === "mouse" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    el.style.setProperty("--ry", `${((px - 0.5) * 2 * tiltDeg).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${(-(py - 0.5) * 2 * tiltDeg).toFixed(2)}deg`);
+  }
+}
+
+function resetPointer(el: HTMLElement) {
+  el.style.setProperty("--rx", "0deg");
+  el.style.setProperty("--ry", "0deg");
+  el.style.setProperty("--x", "50%");
+  el.style.setProperty("--y", "0%");
+}
+
+const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
+
+/**
+ * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
+ * text (AA on every accent). On hover a fine dot texture in a darker shade of the same colour shows only
+ * in a soft circle around the pointer (owner feedback #8 pick D, #10); on press the
+ * card dips and a ripple spreads from the press point (< 300 ms). Reduced motion: no texture.
+ */
+function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
+  const { accent } = STEP_LOOK[meta.id];
+  const ref = useRef<HTMLAnchorElement>(null);
+  function press(e: React.PointerEvent<HTMLAnchorElement>) {
+    const el = ref.current;
+    if (!el) return;
+    trackPointer(el, e);
+    // Restart the ripple: drop the attribute, force a reflow, set it again.
+    el.removeAttribute("data-pressed");
+    void el.offsetWidth;
+    el.setAttribute("data-pressed", "");
+  }
+  return (
+    <Link
+      ref={ref}
+      href={meta.href}
+      onPointerMove={(e) => ref.current && trackPointer(ref.current, e)}
+      onPointerDown={press}
+      onAnimationEnd={(e) => e.animationName === "hero-ripple" && ref.current?.removeAttribute("data-pressed")}
+      style={{ "--vc": accent } as React.CSSProperties}
+      className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground sm:flex-row sm:items-center sm:gap-10 sm:p-9"
+    >
+      <span className="hero-texture" aria-hidden />
+      <span className="hero-ripple" aria-hidden />
+      <span className="relative block flex-1">
+        <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{STATUS_ES.current}</span>
+        <span className="mt-2 block font-heading text-4xl font-semibold tracking-tight sm:text-5xl">{meta.title}</span>
+        <span className="hero-rule mt-5 grid gap-3 border-t pt-5 sm:grid-cols-2 sm:gap-8">
+          <span className="block">
+            <span className="hero-muted block text-sm font-medium">Qué resolvés</span>
+            <span className="mt-1 block leading-snug">{meta.goal}</span>
+          </span>
+          {step?.needs_es && (
+            <span className="block">
+              <span className="hero-muted block text-sm font-medium">Para avanzar</span>
+              <span className="mt-1 block leading-snug">{step.needs_es}</span>
+            </span>
+          )}
+        </span>
+        {extra}
+        {step?.override && <span className="mt-3 block text-sm font-medium">Te lo abrió la organización.</span>}
+      </span>
+      <span
+        className="hero-arrow relative ml-auto flex size-12 shrink-0 items-center justify-center rounded-full border sm:ml-0"
+        aria-hidden
+      >
+        <ArrowRight className="size-5" />
+      </span>
+    </Link>
+  );
+}
+
+function Station({
+  meta,
+  step,
+  journey,
+  n,
+  last,
+  firstLocked,
+}: {
+  meta: StepMeta;
+  step: JourneyStep | undefined;
+  journey: JourneyStep[];
+  n: number;
+  last: boolean;
+  /** Only the next locked station spells out the hint; later ones carry it as a tooltip. */
+  firstLocked: boolean;
+}) {
+  const status = step?.status ?? "locked";
+  const { Icon, accent } = STEP_LOOK[meta.id];
+  const done = status === "done";
+  const current = status === "current";
+  const locked = status === "locked";
+  const node = (
+    <span
+      className={cn(
+        "route-node relative flex shrink-0 items-center justify-center rounded-full border-2 transition-transform duration-200",
+        current ? "route-now size-14" : "size-11",
+        locked && "border-dashed",
+      )}
+      style={
+        {
+          "--vc": accent,
+          borderColor: locked ? undefined : accent,
+          background: done ? accent : current ? `color-mix(in srgb, ${accent} 18%, var(--background))` : "var(--background)",
+          color: done ? "var(--background)" : locked ? "var(--faint)" : accent,
+        } as React.CSSProperties
+      }
+      aria-hidden
+    >
+      {done ? <Check className="size-5" strokeWidth={3} /> : locked ? <Lock className="size-4" /> : <Icon className="size-6" />}
+    </span>
+  );
+  const hint = locked && step ? unlockHint(step, journey) : undefined;
+  const body = (
+    <span className="block min-w-0">
+      <span className="num block text-sm text-faint" aria-hidden>
+        {String(n).padStart(2, "0")}
+      </span>
+      <span className={cn("block font-heading leading-tight", current ? "text-xl font-semibold" : "text-lg", locked && "text-muted-foreground")}>{meta.title}</span>
+      <span className={cn("mt-0.5 block text-sm", done ? "text-success" : current ? "text-foreground" : "text-muted-foreground")}>{STATUS_ES[status]}</span>
+      {hint && <span className={firstLocked ? "mt-1 block text-sm leading-snug text-muted-foreground" : "sr-only"}>{hint}</span>}
+      {step?.override && <span className="mt-1 block text-sm text-warning">Te lo abrió la organización.</span>}
+    </span>
+  );
+  const rail = (
+    <span className="flex w-14 shrink-0 flex-col items-center lg:w-full lg:flex-row" aria-hidden>
+      <span className="flex size-14 shrink-0 items-center justify-center">{node}</span>
+      {!last && (
+        <span
+          className="min-h-4 w-0.5 flex-1 rounded-full transition-colors lg:mx-1 lg:h-0.5 lg:min-h-0 lg:w-auto"
+          style={{ background: done ? accent : "var(--border)" }}
+        />
+      )}
+    </span>
+  );
+  const cls = "group flex gap-3 pb-2 lg:flex-col lg:gap-3 lg:pb-0 animate-unlock";
+  const delay = { animationDelay: `${n * 60}ms` } as React.CSSProperties;
+  if (locked)
+    return (
+      <li className={cls} style={delay} title={hint}>
+        <div className="contents" aria-disabled="true">
+          {rail}
+          <div className="pt-2 pb-4 opacity-80 lg:pt-0 lg:pb-0 lg:pr-3">{body}</div>
+        </div>
+      </li>
+    );
+  return (
+    <li className={cls} style={delay}>
+      <Link
+        href={meta.href}
+        aria-current={current ? "step" : undefined}
+        className="contents"
+      >
+        {rail}
+        <span className="self-start rounded-lg pt-2 pb-4 outline-offset-4 group-focus-within:outline-2 lg:pt-0 lg:pb-0 lg:pr-3">{body}</span>
+      </Link>
+    </li>
+  );
+}
+
+/** The main quest as a route: stations joined by a line, vertical below lg. */
+export function Route({ journey }: { journey: JourneyStep[] | null }) {
+  const firstLocked = STEPS.find((m) => (journey?.find((j) => j.id === m.id)?.status ?? "locked") === "locked")?.id;
+  return (
+    <ol aria-label="Camino principal" className="route flex flex-col lg:grid lg:grid-cols-7">
+      {STEPS.map((m, i) => (
+        <Station key={m.id} meta={m} step={journey?.find((j) => j.id === m.id)} journey={journey ?? []} n={i + 1} last={i === STEPS.length - 1} firstLocked={m.id === firstLocked} />
+      ))}
+    </ol>
+  );
+}
+
+export function CurrentHero({ journey, cash }: { journey: JourneyStep[] | null; cash: Cash | null }) {
+  const cur = journey?.find((j) => j.status === "current");
+  const meta = STEPS.find((m) => m.id === cur?.id);
+  if (!meta) return null;
+  // On Caja the team's own balance is the one figure worth showing up front.
+  const extra =
+    meta.id === "cash" && cash ? (
+      <span className="num mt-4 block text-2xl">
+        USD {Math.round(cash.balance_usd).toLocaleString("es-AR")}
+      </span>
+    ) : undefined;
+  return <Hero meta={meta} step={cur} extra={extra} />;
+}
+
+/*
+ * One side quest: the vertical-card treatment (tilt and pointer glow), no icon, no arrow (owner feedback #5).
+ *
+ * Reload darkening (owner follow-up to #8): no staggered entry animation and no 3D transform at rest.
+ * Each card used to be its own composited layer (perspective transform + rounded overflow clip +
+ * masked children) that also ran an opacity entry animation; a card caught mid-fade or in a stale
+ * layer on first paint looked darker than its neighbours. Flat at rest, 3D only while hovered.
+ */
+function QuestCard({ quest }: { quest: (typeof SIDE_QUESTS)[number] }) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const accent = SIDE_ACCENT[quest.id] ?? "var(--foreground)";
+  return (
+    <Link
+      ref={ref}
+      href={quest.href}
+      onPointerMove={(e) => ref.current && trackPointer(ref.current, e, MAX_TILT_DEG)}
+      onPointerDown={(e) => ref.current && trackPointer(ref.current, e, MAX_TILT_DEG)}
+      onPointerLeave={() => ref.current && resetPointer(ref.current)}
+      onBlur={() => ref.current && resetPointer(ref.current)}
+      style={{ "--vc": accent } as React.CSSProperties}
+      className="vcard vcard-flat flex w-64 shrink-0 snap-start flex-col rounded-2xl border bg-surface p-6 sm:w-auto"
+    >
+      <span className="vcard-rest" aria-hidden />
+      <span className="vcard-shine" aria-hidden />
+      <span className="vcard-edge" aria-hidden />
+      <span className="block font-heading text-xl font-semibold tracking-tight">{quest.title}</span>
+      <span className="mt-2 block leading-snug text-muted-foreground">{quest.goal}</span>
+    </Link>
+  );
+}
+
+/** Side quests: cards that swipe on phones, four up from lg. */
+export function SideQuests() {
+  // Not .vgrid: its "step back" dims the other cards whenever the pointer rests on one, which on load
+  // (cursor already there) or after a tap (sticky hover) read as some cards rendering darker.
+  return (
+    <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-2 pb-4 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-4">
+      {SIDE_QUESTS.map((q) => (
+        <QuestCard key={q.id} quest={q} />
+      ))}
+    </div>
+  );
+}

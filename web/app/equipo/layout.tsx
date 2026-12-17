@@ -1,33 +1,19 @@
 "use client";
 
-import { Bell, Rocket, Trophy, X } from "lucide-react";
+import { ArrowLeft, Bell, Lock, Rocket, Trophy, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useLaunchOpen } from "@/components/market-nav";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { dateTime } from "@/lib/format";
+import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
 import { clock, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
 import type { AchievementTree, StaffMessage } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-/** FR-15 rev 2 + 004 FR-08: horizontal tabs. Mercado and Pitch reuse the earlier pages until they're redone. */
-const TABS = [
-  { href: "/equipo/lab", label: "Lab" },
-  { href: "/equipo/casos", label: "Casos" },
-  { href: "/equipo/metricas", label: "Mercado", also: ["/equipo/mercado", "/equipo/canales", "/equipo/lanzar"] },
-  // spec 003 team tabs
-  { href: "/equipo/encuestas", label: "Encuestas" },
-  { href: "/equipo/social", label: "Social" },
-  { href: "/equipo/caja", label: "Caja" },
-  { href: "/equipo/decisiones", label: "Decisiones" },
-  { href: "/equipo/logros", label: "Logros" },
-  { href: "/equipo/demo", label: "Pitch", also: ["/equipo/entregas", "/equipo/resumen"] },
-  { href: "/equipo/consigna", label: "Reglas" },
-] as const;
 
 const URGENT_SOON_MS = 15 * 60_000; // FR-31: emphasis in the last 15 minutes
 
@@ -145,9 +131,11 @@ function MessagesPanel({ messages, onClose }: { messages: StaffMessage[]; onClos
 }
 
 function EventBar() {
-  const { session, cash, schedule, messages, achievements, launchWindow } = useTeam();
+  const { session, cash, schedule, messages, achievements, launchWindow, journey } = useTeam();
   const path = usePathname();
-  const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar";
+  // 005: Lanzar shows only while its step is open, so a locked path never offers a way around it
+  const launchStep = journey?.find((j) => j.id === "launch");
+  const launchOpen = useLaunchOpen() && path !== "/equipo/lanzar" && launchStep?.status !== "locked";
   const [panel, setPanel] = useState<"none" | "messages" | "schedule">("none");
   const { seen, mark } = useSeen(session?.team_id);
   useUnlockToasts(session?.team_id, achievements);
@@ -159,7 +147,7 @@ function EventBar() {
     <>
       <header className="sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:gap-3 lg:px-6">
-          <Link href="/equipo/lab" className="mr-1 hidden max-w-40 shrink-0 truncate font-medium sm:block">
+          <Link href="/equipo" className="mr-1 hidden max-w-40 shrink-0 truncate font-medium sm:block">
             {session?.name ?? "\u00a0"}
           </Link>
           <div className="flex min-w-0 flex-1 sm:justify-center">
@@ -200,7 +188,6 @@ function EventBar() {
             )}
           </Button>
         </div>
-        <Tabs />
         {urgent && (
           <div className="border-t bg-surface">
             <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 lg:px-6">
@@ -236,53 +223,53 @@ function EventBar() {
   );
 }
 
-function Tabs() {
-  const path = usePathname();
-  const { cases } = useTeam();
-  const open = cases?.filter((c) => c.status === "open").length ?? 0;
-  const nav = useRef<HTMLElement>(null);
-  // On a phone the tab strip scrolls: keep the current tab in view when the page changes
-  useEffect(() => {
-    const el = nav.current;
-    const cur = el?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!el || !cur) return;
-    el.scrollLeft = Math.max(0, cur.offsetLeft - (el.clientWidth - cur.offsetWidth) / 2);
-  }, [path]);
+/** 005 FR-01: inside a section the only extra chrome is the way back to the hub. */
+function BackBar() {
   return (
-    <nav ref={nav} className="relative mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 lg:px-4" aria-label="Secciones">
-      {TABS.map((t) => {
-        const active = path === t.href || ("also" in t && (t.also as readonly string[]).includes(path));
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 font-medium transition-colors",
-              active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-            {t.label === "Casos" && open > 0 && (
-              <span className="num text-sm text-muted-foreground">{open}</span>
-            )}
+    <div className="border-b">
+      <div className="mx-auto flex h-11 max-w-6xl items-center px-2 lg:px-4">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="/equipo">
+            <ArrowLeft /> Volver al inicio
           </Link>
-        );
-      })}
-    </nav>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** 005 FR-02: a locked section says what unlocks it. The write endpoints stay open (C-04). */
+function Locked({ path }: { path: string }) {
+  const { journey } = useTeam();
+  const step = journey ? lockedFor(path, journey) : null;
+  const owner = stepsForPath(path)[0];
+  return (
+    <div className="mx-auto max-w-xl rounded-2xl border bg-surface p-6 text-center sm:p-8">
+      <Lock className="mx-auto size-6 text-muted-foreground" aria-hidden />
+      <h1 className="mt-4 text-2xl">{owner ? STEP_BY_ID[owner].title : "Sección"} todavía está cerrado</h1>
+      <p className="mt-2 text-muted-foreground">{step && journey ? unlockHint(step, journey) : "Terminá el paso anterior para abrirlo."}</p>
+      <Button className="mt-5" asChild>
+        <Link href="/equipo">Volver al inicio</Link>
+      </Button>
+    </div>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const { journey } = useTeam();
+  const hub = path === "/equipo";
   // #77: the achievements tree fills the viewport under the header, with no page padding
-  const full = usePathname() === "/equipo/logros";
+  const full = path === "/equipo/logros";
+  const locked = lockedFor(path, journey) != null;
   return (
     <div className={cn("flex flex-col", full ? "h-dvh" : "min-h-dvh")}>
       <EventBar />
+      {!hub && <BackBar />}
       {full ? (
         <main className="relative min-h-0 w-full flex-1">{children}</main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-6 lg:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-6 lg:py-8">{locked ? <Locked path={path} /> : children}</main>
       )}
     </div>
   );

@@ -322,3 +322,142 @@
     break-after: auto;
   }
 }
+
+/* 005 hub: the main quest as a route. The current station breathes; nothing moves under reduced motion. */
+@keyframes route-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vc) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.route-now {
+  animation: route-pulse 2s ease-out infinite;
+}
+a:hover .route-node:not(.route-now),
+a:focus-visible .route-node:not(.route-now),
+a:hover .route-now,
+a:focus-visible .route-now {
+  transform: scale(1.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-now {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc) 30%, transparent);
+  }
+  a:hover .route-node,
+  a:focus-visible .route-node {
+    transform: none !important;
+  }
+}
+
+/*
+ * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
+ * body, >= 4.6:1 muted on every route accent). Hover (owner pick D): a 12%-darker dot texture fades
+ * in (200 ms) in a feathered circle around the pointer; muted text darkens so it stays >= 4.5:1 even over a dot. Pressing
+ * dips the card and a ripple spreads from the press point. Side quests use .vcard (above).
+ */
+.hero-card {
+  --x: 50%;
+  --y: 50%;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--vc);
+  color: #0a0a0a;
+  transition: transform 160ms ease-out, box-shadow 200ms ease-out;
+}
+.hero-card .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 72%, var(--vc));
+}
+.hero-card .hero-rule {
+  border-color: color-mix(in srgb, #0a0a0a 18%, transparent);
+}
+.hero-card .hero-arrow {
+  border-color: color-mix(in srgb, #0a0a0a 30%, transparent);
+}
+.hero-texture,
+.hero-ripple {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+/* Hub mission cards: flat (not composited) at rest; the tilt transform exists only while hovered */
+.vcard-flat:not(:hover):not(:focus-visible) {
+  transform: none;
+}
+@media (hover: none) {
+  .vcard-flat {
+    transform: none !important;
+  }
+}
+/* Owner pick "D": a fine texture in a darker shade of the step colour fades in on hover */
+.hero-texture {
+  opacity: 0;
+  /* Dots read calmer than stripes at 1440 (both tried) */
+  background-image: radial-gradient(color-mix(in srgb, #0a0a0a 12%, var(--vc)) 1.4px, transparent 1.8px);
+  background-size: 12px 12px;
+  /* Feedback #10: only a feathered circle around the pointer (--x/--y, set on pointermove) */
+  -webkit-mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  mask-image: radial-gradient(170px circle at var(--x) var(--y), #000 35%, transparent 100%);
+  transition: opacity 200ms ease-out;
+}
+/* Keyboard focus has no pointer: a small patch by the arrow instead */
+.hero-card:focus-visible:not(:hover) .hero-texture {
+  -webkit-mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(110px circle at calc(100% - 4rem) 50%, #000 30%, transparent 100%);
+}
+.hero-card:hover .hero-texture,
+.hero-card:focus-visible .hero-texture {
+  opacity: 1;
+}
+.hero-card .hero-muted {
+  transition: color 240ms ease-out;
+}
+.hero-card:hover .hero-muted,
+.hero-card:focus-visible .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 85%, var(--vc));
+}
+.hero-card:active {
+  transform: scale(0.985);
+}
+.hero-ripple {
+  opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), rgb(255 255 255 / 0.45) 0, rgb(255 255 255 / 0.3) 5%, transparent 9%);
+  background-size: 100% 100%;
+}
+@keyframes hero-ripple {
+  from { opacity: 1; transform: scale(0.4); }
+  to { opacity: 0; transform: scale(6); }
+}
+.hero-card[data-pressed] .hero-ripple {
+  transform-origin: var(--x) var(--y);
+  animation: hero-ripple 280ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-texture {
+    display: none;
+  }
+  .hero-card .hero-muted {
+    transition: none;
+  }
+  .hero-card:active {
+    transform: none;
+  }
+  .hero-card[data-pressed] .hero-ripple {
+    animation: none;
+  }
+}
+
+/* Onboarding: screens slide in from the side you're heading to. */
+@keyframes slide-from-right {
+  from { opacity: 0; transform: translateX(24px); }
+}
+@keyframes slide-from-left {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+.slide-next { animation: slide-from-right 260ms ease-out both; }
+.slide-prev { animation: slide-from-left 260ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-next,
+  .slide-prev { animation: none; }
+}

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, useCallback, useContext, useEffect, useState } from "react";
 import { api, getSession, type Session } from "@/lib/api";
+import type { JourneyStep } from "@/lib/journey";
 import { homeFor } from "@/lib/session";
 import type {
   AchievementTree,
@@ -34,6 +35,8 @@ type TeamShell = {
   achievementsError: string | null;
   /** The next launch and whether its window is open (spec 003 FR-17), polled with the rest. */
   launchWindow: LaunchWindow | null;
+  /** The guided path (spec 005 FR-02), derived server-side, polled with the rest. */
+  journey: JourneyStep[] | null;
   /** Server clock minus browser clock, so countdowns use the event clock (design §9.1). */
   skewMs: number;
   /** Call after any write that can move cash, cases or deadlines. */
@@ -62,11 +65,12 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   const [achievements, setAchievements] = useState<AchievementTree | null>(null);
   const [achievementsError, setAchievementsError] = useState<string | null>(null);
   const [launchWindow, setLaunchWindow] = useState<LaunchWindow | null>(null);
+  const [journey, setJourney] = useState<JourneyStep[] | null>(null);
   const [skewMs, setSkew] = useState(0);
 
   const refresh = useCallback(async () => {
     const sent = Date.now();
-    const [c, k, p, s, m, a, v, w] = await Promise.allSettled([
+    const [c, k, p, s, m, a, v, w, j] = await Promise.allSettled([
       api<Cash>("/cash"),
       api<Case[]>("/cases"),
       api<Checkpoint[]>("/checkpoints"),
@@ -75,6 +79,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       api<AchievementTree>("/achievements"),
       api<VerticalChoice>("/vertical"),
       api<LaunchWindow>("/launches/window"),
+      api<{ steps: JourneyStep[] }>("/journey"),
     ]);
     if (c.status === "fulfilled") setCash(c.value);
     if (k.status === "fulfilled") setCases(k.value);
@@ -89,6 +94,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
       setAchievementsError(null);
     } else setAchievementsError(a.reason instanceof Error ? a.reason.message : "No se pudieron cargar los logros.");
     if (w.status === "fulfilled") setLaunchWindow(w.value);
+    if (j.status === "fulfilled") setJourney(j.value.steps);
     // 004 FR-02: no tab before the vertical is chosen. Errors (e.g. service down) don't redirect.
     if (v.status === "fulfilled") {
       if (v.value.vertical) setVertical(v.value.vertical);
@@ -112,7 +118,7 @@ export function TeamProvider({ children }: { children: React.ReactNode }) {
   }, [router, refresh]);
 
   return (
-    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, achievementsError, launchWindow, skewMs, refresh }}>
+    <Ctx.Provider value={{ session, cash, cases, checkpoints, schedule, messages, vertical, achievements, achievementsError, launchWindow, journey, skewMs, refresh }}>
       {children}
     </Ctx.Provider>
   );

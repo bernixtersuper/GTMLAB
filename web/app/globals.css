@@ -350,8 +350,9 @@ a:focus-visible .route-now {
 
 /*
  * 005 hub, owner feedback #5. Hero: solid card in the step colour, near-black text (contrast >= 7:1
- * body, >= 4.6:1 muted on every route accent). A soft light follows the pointer; pressing dips the
- * card and a ripple spreads from the press point. Side quests use .vcard (above).
+ * body, >= 4.6:1 muted on every route accent). Hover (feedback #6): a deeper shade (12% black) sweeps
+ * in on a diagonal in 240 ms and muted text darkens to stay >= 4.5:1 on it. Pressing dips the card and
+ * a ripple spreads from the press point. Side quests use .vcard (above).
  */
 .hero-card {
   --x: 50%;
@@ -378,7 +379,7 @@ a:focus-visible .route-now {
   background: #0a0a0a;
   color: var(--vc);
 }
-.hero-spot,
+.hero-sweep,
 .hero-ripple {
   position: absolute;
   inset: 0;
@@ -386,13 +387,23 @@ a:focus-visible .route-now {
   pointer-events: none;
   border-radius: inherit;
 }
-.hero-spot {
-  opacity: 0;
-  background: radial-gradient(420px circle at var(--x) var(--y), rgb(255 255 255 / 0.32), transparent 60%);
-  transition: opacity 200ms ease-out;
+/* A band twice the card's width: deep shade on the left half, so sliding it in sweeps diagonally */
+.hero-sweep {
+  background: linear-gradient(115deg, color-mix(in srgb, #0a0a0a 12%, var(--vc)) 0 45%, transparent 55% 100%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  transition: background-position 240ms ease-out;
 }
-.hero-card:hover .hero-spot {
-  opacity: 1;
+.hero-card:hover .hero-sweep,
+.hero-card:focus-visible .hero-sweep {
+  background-position: 0 0;
+}
+.hero-card .hero-muted {
+  transition: color 240ms ease-out;
+}
+.hero-card:hover .hero-muted,
+.hero-card:focus-visible .hero-muted {
+  color: color-mix(in srgb, #0a0a0a 85%, var(--vc));
 }
 .hero-card:hover {
   box-shadow: 0 24px 48px -28px var(--vc);
@@ -414,8 +425,13 @@ a:focus-visible .route-now {
   animation: hero-ripple 280ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-spot {
-    display: none;
+  /* Just the colour change: the deep shade fills the card at once, no sweep */
+  .hero-sweep {
+    transition: none;
+  }
+  .hero-card:hover .hero-sweep,
+  .hero-card:focus-visible .hero-sweep {
+    background: color-mix(in srgb, #0a0a0a 12%, var(--vc));
   }
   .hero-card:active {
     transform: none;

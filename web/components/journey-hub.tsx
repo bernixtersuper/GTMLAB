@@ -64,8 +64,9 @@ const MAX_TILT_DEG = 6; // same as the vertical cards (004 NFR-02)
 
 /**
  * "Lo que sigue ahora" (owner feedback #5): a solid card in the step's own route colour, near-black
- * text (AA on every accent). On hover a soft light follows the pointer inside the card; on press it
- * dips and a ripple spreads from the press point (< 300 ms). Both are off under reduced motion.
+ * text (AA on every accent). On hover a deeper shade of the same colour sweeps in diagonally (owner
+ * feedback #6: no light glow, the mission cards own that); on press the card dips and a ripple spreads
+ * from the press point (< 300 ms). Reduced motion keeps only the colour change.
  */
 function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undefined; extra?: React.ReactNode }) {
   const { accent } = STEP_LOOK[meta.id];
@@ -83,14 +84,12 @@ function Hero({ meta, step, extra }: { meta: StepMeta; step: JourneyStep | undef
     <Link
       ref={ref}
       href={meta.href}
-      onPointerMove={(e) => ref.current && trackPointer(ref.current, e)}
       onPointerDown={press}
-      onPointerLeave={() => ref.current && resetPointer(ref.current)}
       onAnimationEnd={(e) => e.animationName === "hero-ripple" && ref.current?.removeAttribute("data-pressed")}
       style={{ "--vc": accent } as React.CSSProperties}
       className="hero-card group animate-unlock flex flex-col gap-6 rounded-3xl p-6 outline-offset-4 focus-visible:outline-2 focus-visible:outline-foreground sm:flex-row sm:items-center sm:gap-10 sm:p-9"
     >
-      <span className="hero-spot" aria-hidden />
+      <span className="hero-sweep" aria-hidden />
       <span className="hero-ripple" aria-hidden />
       <span className="relative block flex-1">
         <span className="hero-muted block text-xs font-semibold tracking-[0.14em] uppercase">{STATUS_ES.current}</span>

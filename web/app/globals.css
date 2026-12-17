@@ -589,33 +589,39 @@ a:focus-visible .route-title {
   }
 }
 
-/* Landing cursor: hide the native one (the planet follows the pointer); form controls keep theirs. */
-.cursor-star {
+/* Landing cursor (components/hud-cursor.tsx): the native one is hidden page-wide while the HUD is mounted; form controls keep theirs. */
+html.hud-cursor-on,
+html.hud-cursor-on * {
   cursor: none;
 }
-.cursor-star input {
+html.hud-cursor-on input,
+html.hud-cursor-on textarea {
   cursor: text;
 }
-.cursor-star button:not(:disabled) {
+html.hud-cursor-on button:not(:disabled),
+html.hud-cursor-on a {
   cursor: pointer;
 }
-.cursor-star button:disabled {
-  cursor: default;
+.hud-cursor .hud-f {
+  display: none;
 }
-@keyframes planet-float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-1.5px) rotate(6deg);
+.hud-cursor[data-frame="0"] .hud-f0,
+.hud-cursor[data-frame="1"] .hud-f1,
+.hud-cursor[data-frame="2"] .hud-f2,
+.hud-cursor[data-frame="3"] .hud-f3 {
+  display: inline;
+}
+@keyframes hud-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
-.planet-float {
-  animation: planet-float 3.6s ease-in-out infinite;
+.hud-spin {
+  transform-origin: 16px 16px;
+  animation: hud-spin 9s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .planet-float {
+  .hud-spin {
     animation: none;
   }
 }

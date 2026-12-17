@@ -142,13 +142,8 @@ export function LaunchScene({
         const sx = (((s.x * w + ox * -40 * s.z + time * 2 * s.z) % w) + w) % w;
         const sy = s.y * h + oy * -40 * s.z;
         const tw = 0.55 + 0.45 * Math.sin(time * s.sp + s.ph);
-        let a = (0.18 + 0.42 * s.z) * tw;
+        const a = (0.18 + 0.42 * s.z) * tw;
         const r = s.r;
-        if (ptr.on) {
-          const d = Math.hypot(sx - ptr.px, sy - ptr.py);
-          const k = Math.max(0, 1 - d / 80) ** 2;
-          a = Math.min(1, a + k * 0.35);
-        }
         c.fillStyle = `rgba(235,240,255,${a.toFixed(3)})`;
         c.beginPath();
         c.arc(sx, sy, r, 0, TAU);

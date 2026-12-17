@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify rollback
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify cloud-reset reset-local rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -47,6 +47,13 @@ fmt:
 seed:          ## dev teams and staff codes into the compose database
 	docker compose exec -T db psql -U gtmlab -d gtmlab < agent/scripts/seed_dev.sql
 
+# Same wipe as cloud-reset (gtmlab_agent.reset), on the compose DB. It empties your local teams and runs,
+# so it needs CONFIRM=wipe-event-data too; LOCAL_DB picks another database (default gtmlab).
+LOCAL_DB ?= gtmlab
+reset-local: db ## wipe event data of the local DB, keep schema, migrations and personas
+	@test "$(CONFIRM)" = "wipe-event-data" || (echo "refused: make reset-local CONFIRM=wipe-event-data [LOCAL_DB=$(LOCAL_DB)]"; exit 2)
+	cd agent && GTMLAB_DATABASE_URL=postgresql://gtmlab:gtmlab@localhost:5433/$(LOCAL_DB) uv run python -m gtmlab_agent.reset
+
 seed-demo:     ## scripted demo team DEMO01 (spec 002 FR-28); needs the service running
 	cd agent && uv run python scripts/seed_demo_team.py
 
@@ -78,6 +85,9 @@ cloud-snapshot: ## manual RDS snapshot before a deploy with new migrations (roll
 
 cloud-verify:  ## post-deploy: market loaded + one dry-run launch through the engine (team-ensayo)
 	infra/scripts/verify.sh
+
+cloud-reset:   ## after the rehearsal: snapshot, wipe event data, restart, reseed, verify (CONFIRM=wipe-event-data)
+	infra/scripts/reset-event-data.sh
 
 rollback:      ## roll the service back: make rollback TAG=<image tag>
 	@test -n "$(TAG)" || (echo "usage: make rollback TAG=<image tag>"; exit 2)

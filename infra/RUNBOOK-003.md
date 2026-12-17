@@ -157,3 +157,31 @@ The deployed-stack steps are step 5 above (`make cloud-verify`) and the checklis
 | CD deployed a bad agent image | Actions → deploy → Run workflow on `main` with `image_tag` = the previous tag (list: `aws ecr describe-images --repository-name gtmlab-agent --region sa-east-1`), or `make rollback TAG=...`. A revision that fails the ALB health check is reverted by the ECS circuit breaker. |
 
 Teardown on 20 Dec is unchanged (`infra/README.md`). Also delete the `gtmlab-pre-003-*` snapshot: `aws rds delete-db-snapshot --region sa-east-1 --db-snapshot-identifier <name>`.
+
+## Reset after the rehearsal
+
+Owner decision (17 Dec): the stack stays deployed; after the rehearsal on prod only the event data is reset, never the infrastructure. One command does it:
+
+```sh
+make cloud-reset CONFIRM=wipe-event-data
+```
+
+`infra/scripts/reset-event-data.sh`, in order:
+
+1. **Guard rails.** Aborts unless `CONFIRM=wipe-event-data`; prints account, region, cluster, service, task definition and database; aborts unless the account is `979627728565` and every resource name starts with `gtmlab`; refuses on or after 2026-12-18T18:00-03:00 unless `FORCE_DURING_EVENT=1`.
+2. **Snapshot.** `snapshot.sh gtmlab-pre-reset-<UTC timestamp>`, waits until it is available. This is the rollback point.
+3. **Wipe.** A one-off Fargate task with the service's task definition and command `python -m gtmlab_agent.reset`, connecting with the `GTMLAB_DATABASE_URL` secret (owner role). One transaction runs `TRUNCATE ... RESTART IDENTITY CASCADE` on every table in `public` except the kept ones. A failure rolls everything back and the script stops.
+4. **Restart.** `update-service --force-new-deployment` (same task definition), waits for `services-stable`, checks `/health`.
+5. **Reseed and verify.** `seed.sh` (new random codes, printed once, also stored in `gtmlab/demo-codes`; the old codes stop working) and `verify.sh`.
+
+What is wiped: teams, staff, every append-only log, launches, cash, submissions, chat state (LangGraph `checkpoints*`), live cases, and `llm_call`. **`llm_call` is the spend meter**: the kill switch sums it (`Gateway.spent_usd`, no `GTMLAB_METER_SINCE` is set in the cloud), so the rehearsal's spend no longer counts towards the USD 150. `app_flag` goes back to its defaults (agent on, scoring open, gallery closed).
+
+What is kept, as after a fresh boot: the schema, `schema_migration`, `checkpoint_migrations`, `persona` and `market_version` (the 10,000-persona market), `checkpoint_def` and the library rows of `case_def`. A table added by a later migration is wiped by default; if it is reference data, add it to `KEEP` in `agent/src/gtmlab_agent/reset.py`.
+
+Why TRUNCATE and not DROP DATABASE: a drop needs every connection closed (the service holds a pool, so desired count would go to 0, which is an infrastructure change), a session on another database, and a full re-migration and market load. TRUNCATE is one transaction, needs no downtime coordination, and leaves the persona table untouched. It does not fire row-level triggers, so the append-only triggers are never disabled; the task checks they are unchanged before it commits.
+
+`verify.sh` launches once for `team-ensayo` ("Equipo Ensayo"), so that team has one launch after the reset, as after any deploy. Don't hand its code to a real team.
+
+Rollback: restore `gtmlab-pre-reset-*` to a new instance and point the `gtmlab/database-url` secret at it, as in the "Bad data in the DB" row below. Delete the snapshot on 20 Dec with the others.
+
+Local equivalent: `make reset-local CONFIRM=wipe-event-data [LOCAL_DB=gtmlab]` runs the same code on the compose Postgres (it empties your local teams). Tested by `agent/tests/test_156_reset_event_data.py`. Never run the script against AWS to try it out.

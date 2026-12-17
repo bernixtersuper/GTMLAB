@@ -273,7 +273,7 @@ export function Conversation({
         )}
       </div>
 
-      <div className="relative shrink-0 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      <div className="relative shrink-0 px-4 pb-4 max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {!atBottom && !empty && (
           <button
             onClick={() => {

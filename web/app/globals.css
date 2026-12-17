@@ -322,3 +322,28 @@
     break-after: auto;
   }
 }
+
+/* 005 hub: the main quest as a route. The current station breathes; nothing moves under reduced motion. */
+@keyframes route-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--vc) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.route-now {
+  animation: route-pulse 2s ease-out infinite;
+}
+a:hover .route-node:not(.route-now),
+a:focus-visible .route-node:not(.route-now),
+a:hover .route-now,
+a:focus-visible .route-now {
+  transform: scale(1.1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-now {
+    animation: none;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--vc) 30%, transparent);
+  }
+  a:hover .route-node,
+  a:focus-visible .route-node {
+    transform: none !important;
+  }
+}

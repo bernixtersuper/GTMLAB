@@ -12,7 +12,7 @@ The 001 stack from 1 Dec is still running (the CloudFront `/health` answers and 
 | RDS manual snapshot before deploy | 20 GB at ~0.12/GB-month, kept to the 20 Dec teardown (upper bound; billed on used size) | 0.4 |
 | Web hosting | Moved to Vercel (ADR-0010); no AWS cost | 0 |
 | Evals on Sonnet 4.6 / Opus 4.6 (#153, #154) | Already run: classifier 0.926 (gate 0.90), survey_options 1.0, voseo, wording, case_assessor and injection 1.0. A full rerun stays under USD 5 (ADR-0011) | 0 left to spend |
-| Bedrock during the event (jury Q&A, market chat, classifier, assessor, brief) | Fast model Sonnet 4.6 (3 / 15 per MTok in/out), smart model Opus 4.6 (5 / 25), 1.7 times Sonnet per token. 10 teams × 3 checkpoints, ~300 chat turns, ~30 assessor and ~30 brief runs. Estimate from ADR-0011 prices; the meter shows the real number | **15–40** (kill switch 150) |
+| Bedrock during the event (jury Q&A, market chat, classifier, assessor, brief) | Fast model Sonnet 4.6 (3 / 15 per MTok in/out), smart model Opus 4.6 (5 / 25), 1.7 times Sonnet per token. 10 teams × 3 checkpoints, ~300 chat turns, ~30 assessor and ~30 brief runs. Estimate from ADR-0011 prices; the meter shows the real number | **25–45**, ~35 expected (kill switch 150). Calculation below |
 | Terraform plan changes, secrets, ALB, RDS, CloudFront | no change. The plan only replaces the task definition (new image tag) | 0 |
 
 | | USD |
@@ -20,9 +20,22 @@ The 001 stack from 1 Dec is still running (the CloudFront `/health` answers and 
 | Already spent, 1–15 Dec | 32.6 |
 | Baseline 16–20 Dec (5 days × 2.45, teardown on 20 Dec) | 12.2 |
 | 003 additions, expected (snapshot, without Bedrock in the event) | 0.4 |
-| Bedrock in the event, expected | 15–40 |
-| **Projected total through the event** | **~60–85** |
+| Bedrock in the event, expected | 25–45 |
+| **Projected total through the event** | **~70–90** |
 | Worst case (Bedrock reaches the in-app kill switch of USD 150) | ~195 |
+
+Event Bedrock estimate (10 teams, one night, prices from `llm/pricing.py`: Sonnet 4.6 3 / 15, Opus 4.6 5 / 25 USD per MTok in / out; token counts are assumptions, the real number comes from the meter):
+
+| Role (model) | Calls | Tokens per call (in / out) | USD |
+| --- | --- | --- | --- |
+| assessor (Opus) | 30 (10 teams × 3 checkpoints) | 12k / 5k with thinking = 0.185 | 5.6 |
+| brief (Opus) | 30 | 15k / 5k = 0.20 | 6.0 |
+| jury_qa (Opus, tool loop) | ~40 questions × 3 calls | 6k / 0.8k = 0.05 | 6.0 |
+| case_assessor (Opus) | ~30 | 5k / 1.5k = 0.0625 | 1.9 |
+| market_chat (Sonnet, tool loop) | ~300 turns × 3 calls | 4k / 0.4k = 0.018 | 16.2 |
+| classifier, survey_options, case_wording, influencer (Sonnet) | ~500, cached by input hash | 1.7k / 0.3k = 0.0096 | 4.8 |
+
+The rows sum to 40.5. With half the market chat turns it is 32.4. Expected ~35, range USD 25–45; ADR-0011 uses the same one. This replaces the earlier USD 30–60 (ADR-0011) and USD 15–40 (first runbook draft).
 
 The in-app kill switch (`spend_cap_usd`, USD 150) stops LLM calls and the organizer panel warns at 80% (USD 120). It replaces the USD 25 switch and the USD 100 cap of the first quote (ADR-0010, ADR-0011). The meter counts every Bedrock call from the start of the `llm_call` log, so smoke tests and rehearsal on the deployed stack count toward the 150.
 

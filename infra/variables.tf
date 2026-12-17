@@ -73,8 +73,8 @@ variable "spend_cap_usd" {
 
 variable "extra_cors_origins" {
   type        = list(string)
-  default     = ["https://gtmlab-bice.vercel.app", "http://localhost:3000"]
-  description = "Origins allowed besides the CloudFront domain: the Vercel production domain (project gtmlab, team bernardo-ortizs-projects, root directory web) and local dev. Only main deploys on Vercel (ADR-0010), so there are no preview origins."
+  default     = ["https://gtmlab-bice.vercel.app"]
+  description = "Origins allowed besides the CloudFront domain: the Vercel production domain (project gtmlab, team bernardo-ortizs-projects, root directory web). Local dev is not listed: the app default in settings.py allows http://localhost:3000 when GTMLAB_CORS_ORIGINS is unset. Only main deploys on Vercel (ADR-0010), so there are no preview origins."
 }
 
 variable "budget_email" {

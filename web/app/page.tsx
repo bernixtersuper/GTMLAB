@@ -152,7 +152,8 @@ export default function Login() {
           <p className="mt-8 text-5xl font-semibold sm:text-6xl lg:text-8xl">
             GTM <span className="text-brand">Lab</span>
           </p>
-          <p className="mt-4 text-xl text-foreground sm:text-2xl">Tu startup arranca en blanco · 18–19 dic</p>
+          <p className="mt-4 text-xl text-foreground sm:text-2xl">Tu startup arranca en blanco.</p>
+          <p className="num mt-3 text-sm tracking-[0.25em] text-muted-foreground uppercase">18 y 19 de diciembre</p>
         </div>
       )}
     </>

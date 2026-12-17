@@ -22,6 +22,23 @@ function Organizers({ size }: { size: "sm" | "lg" }) {
   );
 }
 
+/** Sponsor credit under the organizers. The wordmark is drawn white so it reads on the dark scene. */
+function PoweredBy({ size }: { size: "sm" | "lg" }) {
+  const k = size === "lg" ? 1.6 : 1;
+  return (
+    <a
+      href="https://takenos.com/"
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center gap-2 text-muted-foreground opacity-80 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+      style={{ fontSize: 11 * k }}
+    >
+      <span className="uppercase tracking-[0.18em]">Powered by</span>
+      <Image src="/logos/takenos.svg" alt="Takenos" width={162} height={19} unoptimized style={{ height: 11 * k, width: "auto" }} className="brightness-0 invert" />
+    </a>
+  );
+}
+
 const IDLE_MS = 30_000;
 const TAKEOFF_MS = 1100;
 
@@ -145,12 +162,18 @@ export default function Login() {
         <div
           className={`relative mt-10 transition-opacity duration-1000 ${idle ? "opacity-0" : "opacity-100"}`}
         >
-          <Organizers size="sm" />
+          <div className="flex flex-col items-center gap-3">
+            <Organizers size="sm" />
+            <PoweredBy size="sm" />
+          </div>
         </div>
       </main>
       {idle && (
         <div className="hero-in pointer-events-none fixed inset-x-0 top-[14%] flex flex-col items-center px-6 text-center">
-          <Organizers size="lg" />
+          <div className="flex flex-col items-center gap-3">
+            <Organizers size="lg" />
+            <PoweredBy size="lg" />
+          </div>
           <p className="mt-8 text-5xl font-semibold sm:text-6xl lg:text-8xl">
             GTM <span className="text-brand">Lab</span>
           </p>

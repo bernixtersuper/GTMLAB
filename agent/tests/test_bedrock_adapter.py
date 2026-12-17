@@ -103,22 +103,26 @@ def _kw(model, **extra):
     )
 
 
-@pytest.mark.parametrize("model", [pricing.HAIKU_4_5, pricing.SONNET_4_6, pricing.OPUS_4_6])
-def test_temperature_zero_is_sent_where_the_model_takes_it(model):
-    assert _kw(model, temperature=0.0)["temperature"] == 0.0
-    assert "temperature" not in _kw(model)  # unset means the model default, not 0
-
-
-@pytest.mark.parametrize("model", [pricing.HAIKU_5_5, pricing.SONNET_5_5])
-def test_temperature_is_dropped_where_sampling_is_fixed(model):
-    assert "temperature" not in _kw(model, temperature=0.0)
+@pytest.mark.parametrize(
+    "model",
+    [
+        pricing.HAIKU_4_5,
+        pricing.SONNET_4_6,
+        pricing.OPUS_4_6,
+        pricing.HAIKU_5_5,
+        pricing.SONNET_5_5,
+    ],
+)
+def test_temperature_is_never_sent_bedrock_rejects_it(model):
+    """Bedrock answers 400 'temperature: Extra inputs are not permitted' on every model we use."""
+    assert "extra_body" not in _kw(model, temperature=0.0)
 
 
 @pytest.mark.parametrize("model", [pricing.SONNET_4_6, pricing.OPUS_4_6])
 def test_adaptive_thinking_on_4_6_models_and_it_replaces_temperature(model):
     kw = _kw(model, thinking=True, temperature=0.0)
     assert kw["thinking"] == {"type": "adaptive"}
-    assert "temperature" not in kw  # the API rejects temperature with thinking
+    assert "extra_body" not in kw  # the API rejects temperature with thinking
     assert kw["output_config"] == {"effort": "high"}
     assert "thinking" not in _kw(model)
 
@@ -140,9 +144,9 @@ async def test_runtime_passes_temperature_and_thinking_to_the_request():
         on_delta=None,
     )
     await BedrockRuntime(client=client).create(model=pricing.OPUS_4_6, temperature=0.0, **kw)
-    assert client.kw["temperature"] == 0.0 and "thinking" not in client.kw
+    assert "extra_body" not in client.kw and "thinking" not in client.kw
     await BedrockRuntime(client=client).create(model=pricing.OPUS_4_6, thinking=True, **kw)
-    assert client.kw["thinking"] == {"type": "adaptive"} and "temperature" not in client.kw
+    assert client.kw["thinking"] == {"type": "adaptive"} and "extra_body" not in client.kw
 
 
 def test_defaults_are_sonnet_4_6_fast_opus_4_6_smart_and_all_priced():
@@ -157,3 +161,16 @@ def test_defaults_are_sonnet_4_6_fast_opus_4_6_smart_and_all_priced():
     assert str(pricing.usd(pricing.OPUS_4_6, both)) == "30.000000"
     cache = {"cache_creation_input_tokens": 1_000_000, "cache_read_input_tokens": 1_000_000}
     assert str(pricing.usd(pricing.OPUS_4_6, cache)) == "6.750000"
+
+
+@pytest.mark.parametrize(
+    "model", [pricing.HAIKU_4_5, pricing.SONNET_4_6, pricing.OPUS_4_6, pricing.HAIKU_5_5]
+)
+@pytest.mark.parametrize("extra", [{}, {"temperature": 0.0}, {"thinking": True}])
+def test_request_binds_to_the_sdk_stream_signature(model, extra):
+    """Every kwarg we build is one `AsyncMessages.stream` accepts (caught a 'temperature' TypeError)."""
+    import inspect
+
+    from anthropic.resources.messages import AsyncMessages
+
+    inspect.signature(AsyncMessages.stream).bind(None, **_kw(model, **extra))

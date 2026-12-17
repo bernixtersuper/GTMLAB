@@ -348,21 +348,29 @@ export type AchievementTree = {
 export type Consigna = { title_es: string; items: { n: number; text_md: string }[] };
 
 
-export type SurveyKind = "interest" | "behaviour" | "hypothetical" | "attribute";
+/** Kinds of the pre-#78 questions. Rows with these kinds are `legacy` and keep their old shape. */
+export type LegacySurveyKind = "interest" | "behaviour" | "hypothetical" | "attribute";
+export type SurveyKind = LegacySurveyKind | "poll";
 
-/** One segment of a survey breakdown: sampled personas in it and how many said yes. */
+/** One segment of a legacy survey breakdown: sampled personas in it and how many said yes. */
 export type SurveyBucket = { id: string; n: number; yes: number };
 
-/** `GET /surveys` item and `POST /surveys` response (FR-13, design §2.7). */
-export type Survey = {
+type SurveyBase = {
   id: number;
   team_id: string;
   launch_window: number;
-  question_kind: SurveyKind;
-  target: string | null;
   wording: string;
   created_at: string;
   sample_size: number;
+  /** Only on `POST`: the team already asked this, so it got the stored answer. */
+  repeated?: boolean;
+};
+
+/** A survey from before #78 (kinds interest, behaviour, hypothetical, attribute). */
+export type LegacySurvey = SurveyBase & {
+  legacy: true;
+  question_kind: LegacySurveyKind;
+  target: string | null;
   yes: number;
   share: number;
   by_zone: SurveyBucket[];
@@ -370,20 +378,71 @@ export type Survey = {
   by_nse: SurveyBucket[];
   /** The market doesn't have the data point yet (BR-09): nobody says yes, staff research it. */
   gap: boolean;
-  /** Only on `POST`: the team already asked this, so it got the stored answer. */
-  repeated?: boolean;
 };
 
-/** `GET /surveys/options`: what the composer needs (OQ-08). */
+/** A segment of a poll breakdown: personas of the sample in it, how many chose the option, and the %. */
+export type PollSegment = { id: string; n: number; yes: number; pct: number };
+export type PollDimension = "by_archetype" | "by_zone" | "by_age" | "by_nse";
+
+export type PollOption = {
+  index: number;
+  text: string;
+  /** Closed category the option was read as (config `survey_categories`). */
+  category: string;
+  interest: string | null;
+  channel: string | null;
+  /** Mom Test: a hypothetical option comes back inflated. */
+  hypothetical: boolean;
+  yes: number;
+  pct: number;
+} & Record<PollDimension, PollSegment[]>;
+
+/** A survey with team-written options (FR-13, design §2.7). */
+export type PollSurvey = SurveyBase & {
+  legacy: false;
+  question_kind: "poll";
+  vertical: string;
+  answer_mode: "single" | "multiple";
+  options: PollOption[];
+  /** Single answer only: personas that chose none of the options. */
+  none: ({ text: string; yes: number; pct: number } & Record<PollDimension, PollSegment[]>) | null;
+  archetypes: { id: string; label_es: string; n: number }[];
+  classified_by: "llm" | "keywords";
+  gap: false;
+};
+
+/** `GET /surveys` item and `POST /surveys` response. */
+export type Survey = LegacySurvey | PollSurvey;
+
+/** `GET /surveys/options`: what the builder needs (OQ-08). */
 export type SurveyOptions = {
-  kinds: SurveyKind[];
+  kinds: LegacySurveyKind[];
   interests: { id: string; label_es: string; vertical: string }[];
+  answer_modes: ("single" | "multiple")[];
+  options_min: number;
+  options_max: number;
+  option_max_chars: number;
+  categories: { id: string; label_es: string; hypothetical: boolean }[];
+  vertical: string | null;
   sample_size: number;
   cost_usd: number;
   cap_per_window: number;
   launch_window: number;
   used: number;
 };
+
+/** `GET /surveys/archetypes`: the characterisation card of each archetype of the team's vertical. */
+export type ArchetypeCard = {
+  id: string;
+  label_es: string;
+  description_es: string;
+  share_pct: number;
+  zone: string | null;
+  age_band: string | null;
+  nse: string | null;
+  top_interests: { id: string; label_es: string; pct: number }[];
+};
+export type Archetypes = { vertical: string | null; archetypes: ArchetypeCard[] };
 
 
 /** Resolved profile filters of an interview (FR-13): empty list / null = no filter. */

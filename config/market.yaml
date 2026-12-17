@@ -291,6 +291,9 @@ surveys:
   cost_usd: 0  # charged to cash (category `interviews`) when > 0
   hypothetical_threshold: 50
   behaviour_budget_share: 0.30  # price <= 30 % of the budget: they already pay for it
+  hypothetical_inflation: 0.25  # a hypothetical option flips a "no" to "yes" with this chance (Mom Test)
+  options_min: 2  # team-written options per survey
+  options_max: 6
 
 # Spec 002 FR-13, OQ-07: entrevistas a perfiles. Parsed by engine/interview.py. The team picks a
 # profile (`profile_size` personas matching filters, or its ICP) and asks from this closed menu.
@@ -329,3 +332,120 @@ influencer_approach:
     - {id: audience, bonus: 0.15, keywords: [tu comunidad, tus seguidores, tu audiencia, tu publico, quienes te siguen, los que te siguen]}
     - {id: value, bonus: 0.1, keywords: [beneficio, gratis, descuento, regalo, sorteo, ahorr*, premio, acceso]}
     - {id: authentic, bonus: 0.1, keywords: [probar*, a tu estilo, a tu manera, tu opinion, honest*, sincer*, autentic*, libertad]}
+
+# Spec 003 FR-13 (#78): option categories. The survey LLM maps each team-written option to one of
+# these ids (keywords when the LLM is off). Organizers add a category by adding an entry here that
+# reuses a rule kind; no code change. Order matters for the keyword fallback: the first category
+# whose keywords hit wins, so the specific ones come before `current_interest`. `hypothetical: true` options come back inflated (Mom Test,
+# `surveys.hypothetical_inflation`). Parsed by engine/poll.py. Rule kinds:
+#   interest                a persona has the option's interest (or the team's product interests)
+#   interest_and_price_fit  ... and the team's price fits `surveys.behaviour_budget_share` of the budget
+#   affinity                affinity to the team's product >= `surveys.hypothetical_threshold`
+#   price_stretch           interested, but the price is above that share of the budget
+#   channel                 the persona uses the option's channel
+#   adopter                 the persona's adopter type is in `adopters`
+#   no_interest             the persona has none of the vertical's interests
+survey_fallback_category: current_interest  # no keyword hit: this one
+survey_categories:
+  - id: no_need
+    label_es: "No lo necesita"
+    hypothetical: false
+    rule: {kind: no_interest}
+    keywords: [no lo necesito, no necesito, no me interesa, no uso, ninguna, ninguno, nada, no me hace falta]
+  - id: switching_cost
+    label_es: "Le cuesta cambiar"
+    hypothetical: false
+    rule: {kind: adopter, adopters: [late_majority, laggard]}
+    keywords: [cambiar, cambio, dejar, ya tengo, estoy acostumbrad*, prefiero lo de siempre, lo que uso hoy, me da fiaca, no quiero aprender otra]
+  - id: hypothetical_intent
+    label_es: "Diría que lo compraría"
+    hypothetical: true
+    rule: {kind: affinity}
+    keywords: [compraria, pagaria, usaria, probaria, contrataria, me suscribiria, estaria dispuesto*, estaria dispuesta, me gustaria, seguro lo, si existiera, si hubiera, algun dia]
+  - id: price_sensitivity
+    label_es: "El precio le pesa"
+    hypothetical: false
+    rule: {kind: price_stretch}
+    keywords: [caro, cara, precio, barato, barata, gratis, descuento*, no me alcanza, presupuesto, cuesta mucho]
+  - id: past_behaviour
+    label_es: "Ya lo hace o ya lo pagó"
+    hypothetical: false
+    rule: {kind: interest_and_price_fit}
+    keywords: [ya pague, pague, pago, pagando, compre, compro, uso, usando, use, suscripto, suscripta, hice, hago, probe, contrate, contrato, el ultimo mes]
+  - id: channel_preference
+    label_es: "Elige por el canal"
+    hypothetical: false
+    rule: {kind: channel}
+    keywords: [instagram, tiktok, redes, eventos, universidad, universitari*, me entero por, lo vi en]
+  - id: current_interest
+    label_es: "Le interesa o lo sigue"
+    hypothetical: false
+    rule: {kind: interest}
+    keywords: [me interesa, interesa, sigo, leo, miro, me gusta, me gustan, curiosidad]
+
+# Spec 003 FR-13 (#78): archetypes per vertical, 4 to 6 each. A persona gets the first archetype
+# whose conditions all hold; the last one has none (catch-all), so every persona has exactly one.
+# Conditions use persona dimensions only, never appended attributes (those arrive during the night
+# and would move people between groups). Conditions: zones, age_min, age_max, nse, interests_any,
+# budget_min, adopters. Parsed by engine/poll.py.
+archetypes:
+  a:  # aprender
+    - id: estudiantes_en_ruta
+      label_es: "Estudiantes en ruta"
+      description_es: "Jóvenes que están estudiando o por empezar. Aprenden con el celu y cuidan cada peso."
+      when: {age_max: 24}
+    - id: familias_que_acompanan
+      label_es: "Familias que acompañan"
+      description_es: "Madres y padres que se ocupan del estudio de sus hijos y buscan que les resuelvan la tarea."
+      when: {age_min: 30, age_max: 54, interests_any: [apoyo_escolar, ingreso_universitario, tecnicas_estudio, herramientas_docentes]}
+    - id: profesionales_que_se_reinventan
+      label_es: "Profesionales que se reinventan"
+      description_es: "Gente con trabajo y algo de margen que aprende para crecer o cambiar de rubro."
+      when: {age_min: 25, age_max: 54, nse: [medio, medio-alto, alto]}
+    - id: curiosos_de_toda_la_vida
+      label_es: "Curiosos de toda la vida"
+      description_es: "Aprenden por gusto: leen, hacen cursos y prueban cosas nuevas a cualquier edad."
+      when: {age_min: 25, interests_any: [lectura, arte_diseno, instrumento_musical, oficios]}
+    - id: aprendices_de_a_poco
+      label_es: "Aprendices de a poco"
+      description_es: "Quieren aprender pero el tiempo y la plata no sobran. Necesitan algo simple y barato."
+  b:  # la plata
+    - id: cuidadores_del_futuro
+      label_es: "Cuidadores del futuro"
+      description_es: "Gente grande que piensa en seguros, jubilación y no perder lo que ya tiene."
+      when: {age_min: 45, interests_any: [seguros, ahorro_jubilacion, ahorro_dolares]}
+    - id: inversores_en_marcha
+      label_es: "Inversores en marcha"
+      description_es: "Ahorran en dólares, miran bonos y fondos, y comparan antes de mover la plata."
+      when: {interests_any: [inversiones, cripto, ahorro_dolares], nse: [medio, medio-alto, alto]}
+    - id: nativos_de_la_billetera
+      label_es: "Nativos de la billetera"
+      description_es: "Jóvenes que ya pagan todo con el celu y se bancan probar apps nuevas."
+      when: {age_max: 34}
+    - id: bolsillo_de_efectivo
+      label_es: "Bolsillo de efectivo"
+      description_es: "Tienen poco margen. Cada peso cuenta y prefieren lo que ya conocen."
+      when: {nse: [bajo, medio-bajo]}
+    - id: familias_que_llegan_a_fin_de_mes
+      label_es: "Familias que llegan a fin de mes"
+      description_es: "Compran en cuotas y con tarjeta, y se fijan en cada gasto antes de sumar otro."
+  c:  # salud y bienestar
+    - id: deportistas_de_la_semana
+      label_es: "Deportistas de la semana"
+      description_es: "Jóvenes que se mueven, corren y miran qué suplemento o app los ayuda a rendir."
+      when: {age_max: 34, interests_any: [actividad_fisica, correr_aire_libre, suplementos]}
+    - id: mente_en_equilibrio
+      label_es: "Mente en equilibrio"
+      description_es: "Buscan bajar el estrés y dormir mejor. Están abiertos a meditar o hacer terapia."
+      when: {interests_any: [salud_mental, sueno, estres_meditacion]}
+    - id: cuidadores_de_la_familia
+      label_es: "Cuidadores de la familia"
+      description_es: "Adultos que cuidan de sus mayores y de sus hijos, y manejan turnos y consultas."
+      when: {age_min: 35, interests_any: [cuidado_mayores, consultas_medicas, monitoreo_salud]}
+    - id: cuidados_en_pausa
+      label_es: "Cuidados en pausa"
+      description_es: "Saben que deberían cuidarse más pero no tienen tiempo ni plata para sumar otro gasto."
+      when: {nse: [bajo, medio-bajo]}
+    - id: salud_sin_apuro
+      label_es: "Salud sin apuro"
+      description_es: "Se cuidan cuando hace falta. Van al médico si algo duele y no siguen modas."

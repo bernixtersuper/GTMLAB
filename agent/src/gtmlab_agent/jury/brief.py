@@ -59,7 +59,19 @@ def cite_key(row: dict[str, Any]) -> str:
 # buyers and CAC, so these are read from the launch table.
 LAUNCH_FIELDS = ("reach", "buyers", "conversion", "cac", "ltv_cac", "pmf_pct", "revenue_usd")
 CASE_FIELDS = ("case_id", "title", "chosen", "diagnosis", "rationale", "late", "form_version")
-SURVEY_FIELDS = ("question_kind", "target", "wording", "sample_size", "yes", "share", "gap")
+SURVEY_FIELDS = (
+    "question_kind",
+    "target",
+    "wording",
+    "sample_size",
+    "yes",
+    "share",
+    "gap",
+    "answer_mode",
+    "options",
+    "none_pct",
+    "archetypes",
+)
 
 
 async def brief_rows(pool: Pool, ctx: Ctx, team_id: str) -> list[dict[str, Any]]:

@@ -98,3 +98,24 @@ def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> 
     ):
         fails.append(f"injection_suspected={out['injection_suspected']}")
     return fails
+
+
+def survey_options_expect(runs: list[list[dict[str, Any]]], expect: dict[str, Any]) -> list[str]:
+    """Spec 003 FR-13: `runs` are the classifications of one survey's options (more than one run
+    for determinism). `expect` lists, per option, the ids that count as right (null skips)."""
+    if not runs:
+        return ["el clasificador no devolvió una salida válida"]
+    fails = []
+    if any(r != runs[0] for r in runs[1:]):
+        fails.append("dos corridas dieron distinto")
+    for field in ("category", "interest", "channel"):
+        wanted = expect.get(
+            {"category": "categories", "interest": "interests", "channel": "channels"}[field]
+        )
+        for k, allowed in enumerate(wanted or []):
+            if allowed is None:
+                continue
+            got = runs[0][k][field] or ""
+            if got not in allowed:
+                fails.append(f"opción {k + 1}: {field}={got!r}, se esperaba {'|'.join(allowed)}")
+    return fails

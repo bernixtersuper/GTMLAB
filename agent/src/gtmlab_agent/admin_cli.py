@@ -22,13 +22,13 @@ ORGANIZER_ID = "org-1"
 
 
 async def _run(cmd: str) -> str:
-    s = Settings()
+    s = Settings()  # type: ignore[call-arg]
     pepper = s.code_pepper or s.jwt_secret
     async with await psycopg.AsyncConnection.connect(
         s.database_url, autocommit=True, row_factory=dict_row
     ) as conn:
         if cmd == "seed-sql":
-            await conn.execute(os.environ["SEED_SQL"])  # type: ignore[arg-type]
+            await conn.execute(os.environ["SEED_SQL"])
             n = await codes.hash_plain_codes(conn, pepper)
             return f"seeded, {n} codes hashed"
         if cmd == "organizer-code":

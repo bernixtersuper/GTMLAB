@@ -89,7 +89,7 @@ Amplify is gone (`amplify.tf` removed; nothing was ever created from it). Owner 
    cors_origin_regex  = "https://gtmlab-[a-z0-9-]+-<team-slug>\\.vercel\\.app"      # previews; empty blocks them
    # create_github_oidc_provider = false   # only if the account already has token.actions.githubusercontent.com
    ```
-   `make infra-plan ARGS='-var image_tag=<tag now running>'`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (new env var only if `cors_origin_regex` is set; CORS list changes); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
+   `terraform -chdir=infra plan -var image_tag=<tag now running>`. Expect: GitHub OIDC provider, role `gtmlab-github-deploy` and its policy added; the task definition replaced (new env var only if `cors_origin_regex` is set; CORS list changes); the service unchanged. Nothing of `crave` appears. If it lists the Amplify app for destruction, stop and ask.
 4. **`terraform apply`** (owner, after reviewing the plan): `make deploy ARGS='-var ...'` as in step 3 so the new task definition runs.
 5. **GitHub → Settings → Secrets and variables → Actions → Variables:** `AWS_DEPLOY_ROLE_ARN` = `terraform -chdir=infra output -raw deploy_role_arn`, `AGENT_API_URL` = `terraform -chdir=infra output -raw api_url`. No secrets and no AWS keys are needed.
 6. **Vercel → Settings → Environment Variables:** `NEXT_PUBLIC_API_URL` = the `api_url` value, for Production and Preview. Redeploy (the value is baked in at build time).

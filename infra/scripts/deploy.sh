@@ -14,6 +14,9 @@ docker buildx build --platform linux/arm64 --build-context config="$ROOT/config"
   -t "$REPO:$TAG" --push "$ROOT/agent"
 
 terraform apply -auto-approve -var "image_tag=$TAG" "$@"
+# the service ignores task_definition changes (CD owns them, ADR-0010), so roll it explicitly
+aws ecs update-service --cluster "$(terraform output -raw cluster)" --service "$(terraform output -raw service)" \
+  --task-definition "$(terraform output -raw task_definition_arn)" >/dev/null
 aws ecs wait services-stable --cluster "$(terraform output -raw cluster)" --services "$(terraform output -raw service)"
 URL=$(terraform output -raw api_url)
 echo "deployed $TAG -> $URL"

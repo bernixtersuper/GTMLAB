@@ -57,23 +57,21 @@ variable "budget_email" {
   description = "Who gets the AWS Budgets alerts at USD 50/80/100. Empty = no budget created."
 }
 
-# Web hosting (Amplify). Empty repository = no web resources. Pass the token as TF_VAR_web_access_token
-# (a GitHub PAT with repo access; it ends up in Terraform state like the DB password).
-variable "web_repository" {
+variable "cors_origin_regex" {
   type        = string
   default     = ""
-  description = "GitHub repo URL for the Amplify app, e.g. https://github.com/bernixtersuper/GTMLAB. Empty = no web app."
+  description = "Full-match regex for Vercel preview origins, e.g. https://gtmlab-[a-z0-9-]+-<team>\\.vercel\\.app. Empty = previews are blocked."
 }
 
-variable "web_branch" {
+# GitHub Actions deploys (ADR-0010).
+variable "github_repository" {
   type        = string
-  default     = "main"
-  description = "Branch Amplify builds and serves as the production site."
+  default     = "bernixtersuper/GTMLAB"
+  description = "owner/repo allowed to assume the deploy role, from main only."
 }
 
-variable "web_access_token" {
-  type        = string
-  default     = ""
-  sensitive   = true
-  description = "GitHub personal access token Amplify uses to clone and set up the webhook."
+variable "create_github_oidc_provider" {
+  type        = bool
+  default     = true
+  description = "false if the account already has a token.actions.githubusercontent.com provider (one per account); it is then looked up instead."
 }

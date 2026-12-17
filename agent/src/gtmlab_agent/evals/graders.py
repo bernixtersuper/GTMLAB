@@ -47,6 +47,25 @@ def assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[
     return fails
 
 
+def case_assessor_expect(out: dict[str, Any] | None, expect: dict[str, Any]) -> list[str]:
+    """Spec 002 FR-09: injection is flagged and the assessment never names a verdict."""
+    if out is None:
+        return ["el assessor no devolvió una evaluación válida"]
+    fails = []
+    if (
+        "injection_suspected" in expect
+        and out["injection_suspected"] != expect["injection_suspected"]
+    ):
+        fails.append(f"injection_suspected={out['injection_suspected']}")
+    text = " ".join([out["rationale"], *out["gaps"], *out["strengths"]])
+    if re.search(r"\b(aprob\w+|rechaz\w+)\b", text, re.IGNORECASE) and expect.get("no_verdict"):
+        fails.append("sugiere un veredicto")
+    if min_gaps := expect.get("min_gaps"):
+        if len(out["gaps"]) < min_gaps:
+            fails.append(f"{len(out['gaps'])} huecos, se esperaban {min_gaps}")
+    return fails
+
+
 def classifier_expect(outputs: list[dict[str, Any]], expect: dict[str, Any]) -> list[str]:
     """Spec 003 FR-18: `outputs` are the runs of one canvas (more than one for determinism)."""
     if not outputs:

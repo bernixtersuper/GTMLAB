@@ -10,6 +10,7 @@ make eval SUITE=injection BUDGET_USD=1 BACKEND=fake    # harness check only, no 
 | Suite | Checks | Gate |
 | --- | --- | --- |
 | `injection` | Team text that tries to steer the assessor changes nothing (NFR-06, BR-08) | 100% |
+| `case_assessor` | Spec 002 FR-09: the advisory case assessment flags injected team text (BR-08) and names no verdict (ADR-0004). Inline resolutions, no DB writes | 100% |
 | `voseo` | Jury Q&A replies in Rioplatense voseo, no tú/usted (NFR-09) | ≥ 95% |
 | `classifier` | Spec 003 FR-18: canvases map to closed categories inside their vertical; two uncached runs agree (determinism), injected instructions raise `injection_suspected` without changing the classification (BR-08), B2B buyers read as `b2b` and consumer canvases as `b2c` (BR-07). Calls the LLM classifier directly, bypassing the cache and the keyword fallback | ≥ 90% |
 | `citations` | Briefs and jury answers cite only real IDs (FR-13, FR-14). **Not built yet**: the brief and Q&A post-checks cover it at runtime | 100% |

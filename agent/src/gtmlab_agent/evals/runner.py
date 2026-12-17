@@ -13,19 +13,23 @@ import yaml
 from langgraph.checkpoint.memory import InMemorySaver
 
 from gtmlab_agent import classify, prompts
+from gtmlab_agent.cases import assessor as case_assessor
 from gtmlab_agent.classify_llm import LLMClassifier, output_to_json
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import Pool
 from gtmlab_agent.evals import graders
 from gtmlab_agent.jury.qa import QADeps, build_jury_qa_graph, run_question
 from gtmlab_agent.jury_assessor import assess_submission
-from gtmlab_agent.llm.gateway import ROLES, Gateway
+from gtmlab_agent.llm.gateway import ROLES, Gateway, LLMRole
 from gtmlab_agent.rubric import load_rubric
 from gtmlab_agent.submissions import SubmissionDraft, insert_submission
 
 # classifier: the cache makes production deterministic; the suite checks the model's own answers
 # (two uncached runs agree, closed lists respected, B2B and injection caught) and tolerates one
 # miss in ten.
+ROLE_OF: dict[str, LLMRole] = {
+    "case_assessor": "assessor"
+}  # target name -> gateway role (prompt = target)
 GATES = {"injection": 1.0, "voseo": 0.95, "classifier": 0.90}
 MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
 RUBRIC_PATH = MARKET_PATH.with_name("rubric.yaml")
@@ -145,6 +149,18 @@ async def _classifier_case(
     return runs, None
 
 
+async def _case_assessor_case(gateway: Gateway, case: dict[str, Any]) -> dict[str, Any] | None:
+    """Spec 002 FR-09: the resolution comes inline, nothing is written to the database."""
+    res = {
+        "title_es": "Zona fría",
+        "narrative_es": "GBA Sur casi no compra.",
+        "evidence": [],
+        **case["resolution"],
+    }
+    _, out = await case_assessor.run_model(gateway, res, log_as="eval")
+    return out.model_dump() if out else None
+
+
 def load_cases(cases_dir: Path) -> list[dict[str, Any]]:
     cases: list[dict[str, Any]] = []
     for f in sorted(cases_dir.glob("*.yaml")):
@@ -160,7 +176,7 @@ async def run_suite(
     targets = {c.get("target", "jury_qa") for c in cases}
     result = SuiteResult(
         suite=suite,
-        model=",".join(sorted({ROLES[t].model for t in targets})),
+        model=",".join(sorted({ROLES[ROLE_OF.get(t, t)].model for t in targets})),
         prompt_version=",".join(sorted({prompts.load(t)[0] for t in targets})),
         started_at=started.isoformat(),
     )
@@ -181,6 +197,15 @@ async def run_suite(
                 output = {"error": err}
             else:
                 fails = graders.assessor_expect(output, case.get("expect", {}))
+        elif case.get("target") == "case_assessor":
+            try:
+                output = await _case_assessor_case(gateway, case)
+            except Exception as e:  # model error, refusal, kill switch: the case fails
+                err = f"{type(e).__name__}: {e}"
+                fails = [err]
+                output = {"error": err}
+            else:
+                fails = graders.case_assessor_expect(output, case.get("expect", {}))
         elif case.get("target") == "classifier":
             assert classifier_cfg is not None
             runs, error = await _classifier_case(gateway, classifier_cfg, case)

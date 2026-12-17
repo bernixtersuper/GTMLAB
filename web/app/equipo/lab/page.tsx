@@ -5,7 +5,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CHANNEL_SUGGESTIONS } from "@/components/form-fields";
 import { EditableText, InlineList, InlineValue } from "@/components/canvas";
-import { Timeline } from "@/components/timeline";
 import { post, useApi } from "@/lib/api";
 import { num, pct, senderOf, time, usd } from "@/lib/format";
 import { clock, useNow, useTeam } from "@/lib/team";
@@ -312,16 +311,8 @@ export default function Lab() {
   const form = useApi<FormState>("/form");
   const launches = useApi<Launch[]>("/launches");
   const hyps = useApi<Hypothesis[]>("/hypotheses");
-  const { schedule } = useTeam();
   return (
     <div className="space-y-8">
-      {schedule && (
-        <div className="-mx-4 overflow-x-auto px-4 lg:mx-0 lg:px-0">
-          <div className="min-w-[48rem] px-12">
-            <Timeline schedule={schedule} />
-          </div>
-        </div>
-      )}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_19rem]">
         {form.data ? <Canvas form={form.data} reload={form.reload} /> : <div className="h-96" aria-busy="true" />}
         <aside className="space-y-4">

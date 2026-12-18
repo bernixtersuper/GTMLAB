@@ -250,6 +250,31 @@ async def _rotate_many(request: Request, ctx: Ctx, *, staff: bool) -> dict[str, 
     return out
 
 
+@router.post("/teams", status_code=201)
+async def create_team(body: TeamName, ctx: Organizer, request: Request) -> dict[str, Any]:
+    """The next free `team-<n>` (#171). A seeded team is only this row, so nothing else is created.
+    Names are not unique (same as rename), so a duplicate name is allowed."""
+    pepper = _pepper(request)
+    code = await _fresh(request)
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        await conn.execute("select pg_advisory_xact_lock(171)")  # two creates cannot take one id
+        row = await (
+            await conn.execute(
+                "select coalesce(max(substring(id from '^team-([0-9]+)$')::int), 0) + 1 as n"
+                " from team where id ~ '^team-[0-9]+$'"
+            )
+        ).fetchone()
+        assert row is not None
+        team_id = f"team-{row['n']}"
+        await conn.execute(
+            "insert into team (id, name, code_hash, code_hint) values (%s, %s, %s, %s)",
+            (team_id, body.name, codes.hash_code(pepper, code), codes.hint(code)),
+        )
+        await _audit(conn, ctx, "team_create", {"team_id": team_id, "name": body.name}, team_id)
+        out = await _team_target(conn, team_id)
+    return {**_team_row(out), "code": code}
+
+
 @router.post("/teams/rotate-all")
 async def rotate_all_team_codes(ctx: Organizer, request: Request) -> dict[str, Any]:
     """Brand new codes for every team, shown once (hand-out list)."""

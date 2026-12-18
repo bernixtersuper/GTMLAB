@@ -209,7 +209,8 @@ export const FACTOR_MAX = 1.5;
 export type MarketEvent = {
   id: number;
   kind: "budget_shift";
-  params: { factor: number };
+  /** Withdrawals carry no factor (`{}`): the engine drops the withdrawn event (#170). */
+  params: { factor?: number };
   headline_es: string;
   body_es: string;
   published_by: string;
@@ -220,10 +221,6 @@ export type MarketEvent = {
 };
 
 export type MarketEventIn = { kind: "budget_shift"; params: { factor: number }; headline_es: string; body_es: string };
-
-/** Product of the factors in force now: events that aren't withdrawals and weren't withdrawn (engine/events.py). */
-export const factorInForce = (events: MarketEvent[]) =>
-  events.filter((e) => e.withdraws == null && e.withdrawn_by == null).reduce((f, e) => f * e.params.factor, 1);
 
 /** Same wording as the backend's `pct_change_es`: 'bajó un 15 %', 'subió un 12,5 %', 'no cambió'. */
 export function pctChangeEs(factor: number): string {

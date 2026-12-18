@@ -5,6 +5,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CHANNEL_SUGGESTIONS } from "@/components/form-fields";
 import { EditableText, InlineList, InlineValue } from "@/components/canvas";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { post, useApi } from "@/lib/api";
 import { num, pct, senderOf, time, usd } from "@/lib/format";
 import { clock, useNow, useTeam } from "@/lib/team";
@@ -38,9 +40,12 @@ function Block({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
-  const { refresh } = useTeam();
+  const { refresh, cash } = useTeam();
   const ws = useApi<Workspace>("/workspace");
   const [saving, setSaving] = useState(false);
+  // Zones picked but not paid for yet. Nothing is saved or charged until the team confirms.
+  const [staged, setStaged] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const f = form.fields;
 
@@ -58,6 +63,16 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  const total = staged.length * form.expansion_cost_usd;
+  const cashNow = cash?.balance_usd ?? null;
+  const afford = cashNow == null || cashNow >= total;
+
+  async function confirmZones() {
+    await save({ zones: [...(f.zones ?? []), ...staged] }, `Sumaste ${staged.join(", ")}: −${usd(total)} de la caja.`);
+    setStaged([]);
+    setConfirming(false);
   }
 
   async function saveNotes(notes: string) {
@@ -160,20 +175,20 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
           <p className="text-lg leading-loose">
             Vendemos en{" "}
             <InlineList
-              values={f.zones ?? []}
+              values={[...(f.zones ?? []), ...staged]}
               options={form.zones}
               addLabel="zona"
               hint={
                 f.zones?.length
-                  ? `Cada zona nueva cuesta ${usd(form.expansion_cost_usd)} de la caja.`
+                  ? `Cada zona nueva cuesta ${usd(form.expansion_cost_usd)} de la caja. Elegís y confirmás al final.`
                   : "Donde arrancás es gratis. Las zonas que sumes después cuestan caja."
               }
-              onChange={(v) => {
-                const added = v.filter((z) => !(f.zones ?? []).includes(z));
-                return save(
-                  { zones: v },
-                  added.length && f.zones?.length ? `Sumaste ${added.join(", ")}: −${usd(form.expansion_cost_usd * added.length)} de la caja.` : undefined,
-                );
+              onChange={async (v) => {
+                const saved = f.zones ?? [];
+                if (!saved.length) return save({ zones: v });
+                const kept = v.filter((z) => saved.includes(z));
+                setStaged(v.filter((z) => !saved.includes(z)));
+                if (kept.length !== saved.length) await save({ zones: kept });
               }}
             />{" "}
             y la gente nos conoce por{" "}
@@ -181,6 +196,60 @@ function Canvas({ form, reload }: { form: FormState; reload: () => void }) {
             .
           </p>
         </Block>
+        {staged.length > 0 && (
+          <section className="py-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-section/40 bg-surface-2 p-4">
+              <p className="text-sm">
+                Zonas por confirmar: <span className="font-medium">{staged.join(", ")}</span>. Todavía no se gastó nada.
+              </p>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" onClick={() => setStaged([])}>
+                  Descartar
+                </Button>
+                <Button size="sm" onClick={() => setConfirming(true)}>
+                  Confirmar zonas ({usd(total)})
+                </Button>
+              </div>
+            </div>
+          </section>
+        )}
+        <Dialog open={confirming} onOpenChange={(o) => !saving && setConfirming(o)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Confirmá la expansión</DialogTitle>
+              <DialogDescription>Gasta caja ahora y no se devuelve.</DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-muted-foreground">Zonas nuevas</dt>
+                <dd className="font-medium">{staged.join(", ")}</dd>
+              </div>
+              <div className="num grid grid-cols-3 gap-3 rounded-lg border p-3">
+                <div>
+                  <dt className="text-muted-foreground">Caja hoy</dt>
+                  <dd className="font-medium">{cashNow == null ? "-" : usd(cashNow)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Total</dt>
+                  <dd className="font-medium">−{usd(total)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Caja después</dt>
+                  <dd className="font-medium">{cashNow == null ? "-" : usd(cashNow - total)}</dd>
+                </div>
+              </div>
+            </dl>
+            {!afford && <p className="text-sm text-destructive">No te alcanza la caja. Sacá una zona.</p>}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setConfirming(false)} disabled={saving}>
+                Volver
+              </Button>
+              <Button onClick={confirmZones} disabled={!afford || saving}>
+                {saving ? "Guardando…" : `OK, gastar ${usd(total)}`}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         <Block label="Notas">
           {ws.data ? (
             <EditableText

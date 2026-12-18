@@ -6,6 +6,8 @@ import { Interviews } from "@/components/interviews";
 import { Chips, Field, Load, Panel, Pill, Section } from "@/components/kit";
 import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { post, useApi } from "@/lib/api";
@@ -59,13 +61,23 @@ function ByZone({ launches }: { launches: Launch[] }) {
 }
 
 function Expansion({ form, onSaved }: { form: FormState; onSaved: () => void }) {
-  const { refresh } = useTeam();
+  const { refresh, cash } = useTeam();
   const current = form.fields.zones ?? [];
   const [add, setAdd] = useState<string[]>([]);
   const [hypothesis, setHypothesis] = useState("");
   const [changes, setChanges] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [locked, setLocked] = useState(false);
   const cost = add.length * form.expansion_cost_usd;
+  const cashNow = cash?.balance_usd ?? null;
+  const afford = cashNow == null || cashNow >= cost;
+
+  function ask(open: boolean) {
+    if (busy) return;
+    setConfirming(open);
+    if (!open) setLocked(false);
+  }
   const ok = add.length > 0 && hypothesis.trim().length >= 10;
 
   async function save() {
@@ -79,6 +91,8 @@ function Expansion({ form, onSaved }: { form: FormState; onSaved: () => void }) 
       setChanges("");
       await refresh();
       onSaved();
+      setConfirming(false);
+      setLocked(false);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar.");
     } finally {
@@ -99,11 +113,56 @@ function Expansion({ form, onSaved }: { form: FormState; onSaved: () => void }) 
         <Textarea id="x-chg" rows={2} value={changes} onChange={(e) => setChanges(e.target.value)} />
       </Field>
       <div className="flex flex-wrap items-center gap-3 border-t pt-5">
-        <Button onClick={save} disabled={!ok || busy}>
-          {busy ? "Guardando…" : add.length ? `Expandir por ${usd(cost)}` : "Expandir"}
+        <Button onClick={() => ask(true)} disabled={!ok || busy}>
+          {add.length ? `Revisar expansión (${usd(cost)})` : "Revisar expansión"}
         </Button>
-        <p className="text-sm text-muted-foreground">Queda como decisión y crea una versión nueva del producto.</p>
+        <p className="text-sm text-muted-foreground">Antes de gastar te pedimos confirmar. Queda como decisión y crea una versión nueva del producto.</p>
       </div>
+      <Dialog open={confirming} onOpenChange={ask}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirmá que necesitás esta expansión</DialogTitle>
+            <DialogDescription>Esto gasta caja y no se puede deshacer.</DialogDescription>
+          </DialogHeader>
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="text-muted-foreground">Zonas nuevas</dt>
+              <dd className="font-medium">{add.join(", ")}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Tu hipótesis</dt>
+              <dd>{hypothesis.trim()}</dd>
+            </div>
+            <div className="num grid grid-cols-3 gap-3 rounded-lg border p-3">
+              <div>
+                <dt className="text-muted-foreground">Caja hoy</dt>
+                <dd className="font-medium">{cashNow == null ? "-" : usd(cashNow)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Costo</dt>
+                <dd className="font-medium">−{usd(cost)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Caja después</dt>
+                <dd className="font-medium">{cashNow == null ? "-" : usd(cashNow - cost)}</dd>
+              </div>
+            </div>
+          </dl>
+          {!afford && <p className="text-sm text-destructive">No te alcanza la caja para esta expansión. Sacá una zona o esperá a tener más caja.</p>}
+          <label className="flex items-start gap-3 text-sm">
+            <Checkbox checked={locked} onCheckedChange={(v) => setLocked(v === true)} disabled={!afford || busy} className="mt-0.5" />
+            <span>Entiendo que es una decisión definitiva: gasta {usd(cost)} de la caja, no se devuelve y crea una versión nueva del producto.</span>
+          </label>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => ask(false)} disabled={busy}>
+              Volver y revisar
+            </Button>
+            <Button onClick={save} disabled={!locked || !afford || busy}>
+              {busy ? "Guardando…" : `Bloquear decisión y gastar ${usd(cost)}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

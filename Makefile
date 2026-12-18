@@ -28,6 +28,7 @@ calibrate:     ## run the known ideas through the engine and rank them (spec 003
 
 # Scripted dry run of the event night (issue #68): own database gtmlab_dryrun, API on :8199, fake LLM,
 # fake event clock. Writes agent/dry-run-report.md. make dry-run ARGS="--keep --seed 7"
+# ARGS="--backend bedrock" plays it against the real model with prod settings: spends real USD.
 dry-run: db    ## offline: 10 teams play one compressed night through the HTTP API; exits 1 on any failed check
 	cd agent && uv run python scripts/dry_run.py $(ARGS)
 

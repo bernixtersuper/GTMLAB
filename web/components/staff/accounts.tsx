@@ -210,6 +210,53 @@ function RenameDialog({ team, onClose, onDone }: { team: TeamAccount | null; onC
   );
 }
 
+function NewTeamDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (r: TeamAccount & { code: string }) => void }) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const can = name.trim().length > 0 && !busy;
+  async function submit() {
+    if (!can) return;
+    setBusy(true);
+    try {
+      const r = await post<TeamAccount & { code: string }>("/organizer/teams", { name: name.trim() });
+      setName("");
+      onDone(r);
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo crear el equipo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Nuevo equipo</DialogTitle>
+          <DialogDescription>Se crea con el próximo número libre y un código que se muestra una sola vez.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label htmlFor="new-team-name">Nombre</Label>
+          <Input
+            id="new-team-name"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submit()}
+          />
+        </div>
+        <DialogConfirmFooter
+          cancelLabel="Cancelar"
+          onCancel={onClose}
+          confirmDisabled={!can}
+          confirmLabel={busy ? "Creando…" : "Crear equipo"}
+          onConfirm={submit}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Hint({ hint }: { hint: string | null }) {
   return <span className="num text-sm text-faint">código ••••{hint ?? "??"}</span>;
 }
@@ -259,6 +306,7 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
   const [bulk, setBulk] = useState<Bulk | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [renaming, setRenaming] = useState<TeamAccount | null>(null);
+  const [newTeam, setNewTeam] = useState(false);
   const [name, setName] = useState("");
   const [role, setRole] = useState<"juror" | "mentor">("juror");
   const [creating, setCreating] = useState(false);
@@ -438,6 +486,9 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h3 id="acc-teams">Equipos</h3>
           <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => setNewTeam(true)}>
+              <Plus /> Nuevo equipo
+            </Button>
             <Button variant="outline" size="sm" onClick={rotateAll}>
               <RefreshCw /> Generar códigos nuevos para todos
             </Button>
@@ -555,6 +606,15 @@ export function AccountsPanel({ verticalNames }: { verticalNames: Record<string,
       <CodeDialog issued={issued} onClose={() => setIssued(null)} />
       <BulkDialog bulk={bulk} onClose={() => setBulk(null)} />
       <ConfirmDialog confirm={confirm} onClose={() => setConfirm(null)} />
+      <NewTeamDialog
+        key={newTeam ? "open" : "closed"}
+        open={newTeam}
+        onClose={() => setNewTeam(false)}
+        onDone={(r) => {
+          setIssued({ title: "Código del equipo nuevo", name: `${r.name} (${r.id})`, code: r.code });
+          reloadAll();
+        }}
+      />
       <RenameDialog key={renaming?.id ?? "none"} team={renaming} onClose={() => setRenaming(null)} onDone={reloadAll} />
     </div>
   );

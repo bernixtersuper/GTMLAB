@@ -14,12 +14,19 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from gtmlab_agent import engine_store
 from gtmlab_agent.auth import require
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.company import Conn
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
-from gtmlab_agent.engine.events import FACTOR_MAX, FACTOR_MIN, pct_change_es
+from gtmlab_agent.engine.events import (
+    FACTOR_MAX,
+    FACTOR_MIN,
+    MarketEvent,
+    budget_factor_at,
+    pct_change_es,
+)
 
 router = APIRouter()
 
@@ -49,7 +56,27 @@ class EventIn(BaseModel):
 
 
 def _public(row: dict[str, Any]) -> dict[str, Any]:
-    return {**row, "published_at": row["published_at"].isoformat()}
+    """A withdrawal carries no factor: the engine ignores the inverse stored in the log (#170)."""
+    params = {} if row["withdraws"] is not None else row["params"]
+    return {**row, "params": params, "published_at": row["published_at"].isoformat()}
+
+
+def _factor_es(factor: float) -> str:
+    """'× 0,765', '× 0,90', '× 1,00': two decimals at least, three at most, decimal comma."""
+    n = f"{factor:.3f}".rstrip("0")
+    n = n + "0" * (2 - len(n.split(".")[1]))
+    return "× " + n.replace(".", ",")
+
+
+async def _factor_in_force(conn: Conn, at: Any, withdrawing: int | None = None) -> float:
+    """The engine's factor at `at` (`budget_factor_at`); with `withdrawing`, as it will be once
+    that event is withdrawn."""
+    rows = await (await conn.execute("select * from market_event")).fetchall()
+    evs = [engine_store.event_from_row(r) for r in rows]
+    if withdrawing is not None:
+        last = max((e.id for e in evs), default=0) + 1
+        evs.append(MarketEvent(last, "budget_shift", {}, "", "", "", at, withdraws=withdrawing))
+    return budget_factor_at(evs, at)
 
 
 def _narrative(body_es: str, factor: float) -> str:
@@ -122,6 +149,13 @@ async def list_events(ctx: Viewer, request: Request) -> list[dict[str, Any]]:
     return [_public(r) for r in rows]
 
 
+@router.get("/organizer/market/budget-factor")
+async def budget_factor_now(ctx: Viewer, request: Request) -> dict[str, float]:
+    """The consumer budget factor in force right now, from the engine's `budget_factor_at`."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        return {"factor": await _factor_in_force(conn, request.app.state.clock())}
+
+
 @router.post("/organizer/market/events", status_code=201)
 async def publish(body: EventIn, ctx: Organizer, request: Request) -> dict[str, Any]:
     """Publish a budget shift for every team plus its news case (FR-14). Applies to launches and
@@ -156,10 +190,11 @@ async def withdraw(event_id: int, ctx: Organizer, request: Request) -> dict[str,
             if target["withdrawn_by"] is not None:
                 raise HTTPException(409, ALREADY_ES)
             f = float(target["params"]["factor"])
+            after = await _factor_in_force(conn, request.app.state.clock(), withdrawing=event_id)
             narrative = (
-                f"Se retira la noticia «{target['headline_es']}». El presupuesto de los"
-                " consumidores vuelve a como estaba antes. Impacta en tus próximos lanzamientos"
-                " y encuestas, no en los que ya corriste."
+                f"Se retira la noticia «{target['headline_es']}». Con las noticias que siguen"
+                f" vigentes, el presupuesto de los consumidores queda en {_factor_es(after)}."
+                " Impacta en tus próximos lanzamientos y encuestas, no en los que ya corriste."
             )
             return await _insert(
                 conn,

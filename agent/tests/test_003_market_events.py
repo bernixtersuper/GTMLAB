@@ -286,7 +286,7 @@ def test_003_br11_list_newest_first_with_who_and_when(news, c):
         assert ids == sorted(ids, reverse=True)
     w, p = r.json()[:2]
     assert (p["id"], w["withdraws"]) == (news.published["id"], news.published["id"])
-    assert w["params"]["factor"] == pytest.approx(1 / 0.85)
+    assert w["params"] == {}  # a withdrawal carries no factor (#170)
     assert w["published_by"] == "org-1"
     assert datetime.fromisoformat(w["published_at"]) == ba(19, "02:15")
     assert p["withdrawn_by"] == w["id"]
@@ -343,3 +343,56 @@ def test_003_fr14_teams_cannot_read_the_table(news):
 def test_003_fr14_invalid_event_is_422(c, patch):
     r = c.post("/organizer/market/events", headers=auth(c, "ORG001"), json={**NEWS, **patch})
     assert r.status_code == 422, r.text
+
+
+def test_170_fr14_budget_factor_in_force_follows_publish_and_withdraw(news):
+    """Publish A (0.85) and B (0.90) -> 0.765; withdraw A -> 0.90; withdraw B -> 1.00."""
+    with TestClient(create_app(news.settings, backend=FakeLLM([]))) as c:
+        clock = {"now": ba(19, "03:00")}
+        c.app.state.clock = lambda: clock["now"]
+        org = auth(c, "ORG001")
+
+        def factor() -> float:
+            r = c.get("/organizer/market/budget-factor", headers=org)
+            assert r.status_code == 200, r.text
+            return r.json()["factor"]
+
+        def publish(f: float, name: str) -> int:
+            clock["now"] += timedelta(minutes=1)
+            r = c.post(
+                "/organizer/market/events",
+                headers=org,
+                json={**NEWS, "params": {"factor": f}, "headline_es": name},
+            )
+            assert r.status_code == 201, r.text
+            return r.json()["id"]
+
+        def withdraw(i: int) -> dict[str, Any]:
+            clock["now"] += timedelta(minutes=1)
+            r = c.post(f"/organizer/market/events/{i}/withdraw", headers=org)
+            assert r.status_code == 201, r.text
+            return r.json()
+
+        assert factor() == 1.0  # the module's event was already withdrawn
+        a, b = publish(0.85, "Noticia A"), publish(0.90, "Noticia B")
+        assert factor() == pytest.approx(0.765)
+        assert (
+            c.get("/organizer/market/budget-factor", headers=auth(c, "MEN001")).status_code == 200
+        )
+
+        wa = withdraw(a)
+        assert factor() == pytest.approx(0.90)
+        assert "× 0,90" in _narrative_of(news, c, wa)
+        wb = withdraw(b)
+        assert factor() == 1.0
+        assert "× 1,00" in _narrative_of(news, c, wb)
+
+        rows = c.get("/organizer/market/events", headers=org).json()
+        withdrawals = [e for e in rows if e["withdraws"] is not None]
+        assert len(withdrawals) >= 3
+        assert all(e["params"] == {} for e in withdrawals)
+
+
+def _narrative_of(news: Run, c: TestClient, event: dict[str, Any]) -> str:
+    cases = c.get("/cases", headers=auth(c, "LAA111")).json()
+    return next(x["narrative"] for x in cases if x["case_id"] == event["case_id"])

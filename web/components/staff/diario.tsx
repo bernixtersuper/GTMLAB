@@ -22,7 +22,6 @@ import {
   diarioNarrative,
   FACTOR_MAX,
   FACTOR_MIN,
-  factorInForce,
   usePolled,
   type MarketEvent,
   type MarketEventIn,
@@ -54,7 +53,12 @@ export function DiarioPanel({ canWrite, teamCount }: { canWrite: boolean; teamCo
   const [withdrawing, setWithdrawing] = useState<MarketEvent | null>(null);
 
   const list = events.data;
-  const current = list ? factorInForce(list) : null;
+  const budget = usePolled<{ factor: number }>("/organizer/market/budget-factor", POLL_MS);
+  const current = budget.data?.factor ?? null;
+  const reloadAll = () => {
+    events.reload();
+    budget.reload();
+  };
   const diario = schedule.data?.items.find((i) => i.id === "diario");
   const lastClose = schedule.data?.items.find((i) => i.id === "cierre-l3");
   const closed = !!(lastClose && schedule.data && Date.parse(schedule.data.now) >= Date.parse(lastClose.starts_at));
@@ -81,12 +85,7 @@ export function DiarioPanel({ canWrite, teamCount }: { canWrite: boolean; teamCo
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {current != null && (
-            <Pill tone={current === 1 ? "neutral" : current < 1 ? "warning" : "success"}>
-              Factor vigente: {factorFmt.format(current)} ({factorPct(current)})
-            </Pill>
-          )}
-          <Button variant="outline" size="sm" onClick={events.reload}>
+          <Button variant="outline" size="sm" onClick={reloadAll}>
             <RefreshCw /> Actualizar
           </Button>
         </div>
@@ -98,10 +97,17 @@ export function DiarioPanel({ canWrite, teamCount }: { canWrite: boolean; teamCo
       )}
 
       <div className={canWrite ? "grid gap-6 xl:grid-cols-2 xl:items-start" : undefined}>
-        {canWrite && <PublishForm teamCount={teamCount} onDone={events.reload} />}
+        {canWrite && <PublishForm teamCount={teamCount} onDone={reloadAll} />}
 
         <Panel className="space-y-3">
           <h3>Publicadas</h3>
+          {current != null && (
+            <p>
+              <Pill tone={current === 1 ? "neutral" : current < 1 ? "warning" : "success"}>
+                Presupuesto hoy: × {factorFmt.format(current)}
+              </Pill>
+            </p>
+          )}
           {events.error && list && <p className="text-sm text-warning">No pudimos actualizar: {events.error.message}</p>}
           {list == null ? (
             events.error ? (
@@ -127,7 +133,7 @@ export function DiarioPanel({ canWrite, teamCount }: { canWrite: boolean; teamCo
           event={withdrawing}
           teamCount={teamCount}
           onClose={() => setWithdrawing(null)}
-          onDone={events.reload}
+          onDone={reloadAll}
         />
       )}
     </div>
@@ -147,9 +153,11 @@ function EventRow({ event: e, canWrite, onWithdraw }: { event: MarketEvent; canW
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <span className="num text-sm text-muted-foreground">
-            × {factorFmt.format(e.params.factor)} ({factorPct(e.params.factor)})
-          </span>
+          {e.params.factor != null && (
+            <span className="num text-sm text-muted-foreground">
+              × {factorFmt.format(e.params.factor)} ({factorPct(e.params.factor)})
+            </span>
+          )}
           {isWithdrawal ? (
             <Pill>Retiro de #{e.withdraws}</Pill>
           ) : withdrawn ? (
@@ -349,7 +357,7 @@ function WithdrawDialog({
         <DialogHeader>
           <DialogTitle>¿Retirar la noticia?</DialogTitle>
           <DialogDescription>
-            «{event?.headline_es}». Se deshace el cambio de {event ? factorPct(event.params.factor) : ""} en el presupuesto,
+            «{event?.headline_es}». Se deshace el cambio de {event?.params.factor != null ? factorPct(event.params.factor) : ""} en el presupuesto,
             solo para los lanzamientos y encuestas que corran desde ahora. {reach(teamCount)} como caso. El retiro queda
             registrado; nada se borra.
           </DialogDescription>

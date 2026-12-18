@@ -119,21 +119,16 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
   const publishLabel = mine.data?.published ? "Editar mi pitch" : "Publicar mi pitch";
   const open = () => setEditing(true);
   return (
-    <div className="space-y-5 lg:space-y-6">
-      <div className="hidden items-start gap-4 sm:flex">
-        <div className="max-w-3xl flex-1">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <div className="min-w-0 max-w-3xl flex-1 basis-64">
           <h1 className="text-3xl">Galería</h1>
           <p className="mt-2 text-muted-foreground">
             Lo que los equipos publicaron: sus pitches, reels y videos. Reaccioná a lo que más te gustó. Las reacciones son para darse aliento: no suman puntos ni arman ningún ranking.
           </p>
         </div>
-        {canPublish && (
-          <div className="ml-auto">
-            <PublishButton label={publishLabel} onClick={open} />
-          </div>
-        )}
+        {canPublish && <PublishButton label={publishLabel} onClick={open} />}
       </div>
-      <h1 className="sr-only sm:hidden">Galería</h1>
       {canSwitch && status.data && <OpenSwitch open={status.data.open} onChanged={status.reload} />}
       {status.error ? (
         <Failed message={status.error} retry={status.reload} />
@@ -146,21 +141,10 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
       ) : !g ? (
         <ReelsSkeleton />
       ) : items.length === 0 ? (
-        <div className="mx-auto max-w-[460px] rounded-2xl border border-dashed border-fuchsia-400/40 bg-black px-6 py-14 text-center shadow-[0_0_40px_rgb(155_92_255/0.15)]">
-          <p className="text-xl font-medium">Todavía no hay nada publicado</p>
-          <p className="mt-2 text-muted-foreground">Cuando un equipo publique su pitch o un video, aparece acá.</p>
-          {canPublish && (
-            <Button variant="confirm" className="mt-5" onClick={open}>
-              {publishLabel}
-            </Button>
-          )}
-        </div>
+        <Empty title="Todavía no hay nada publicado">Cuando un equipo publique su pitch o un video, aparece acá.</Empty>
       ) : (
-        <div className="-mb-6 lg:-mb-8">
-          <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} />
-        </div>
+        <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} />
       )}
-      {canPublish && items.length > 0 && <PublishButton floating label={publishLabel} onClick={open} />}
       {canPublish && (
         <PitchDialog
           open={editing}

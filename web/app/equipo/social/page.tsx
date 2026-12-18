@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Failed } from "@/components/kit";
+import { Empty, Failed } from "@/components/kit";
 import { PublishButton, ReelsFeed, ReelsSkeleton, type ReelItem } from "@/components/reels/feed";
 import { PostDialog, POST_KIND_ES } from "@/components/reels/publish-dialogs";
 import { postVertical } from "@/components/social-post";
@@ -81,7 +81,7 @@ export default function Social() {
           reactions: p.reactions,
           mine: p.mine,
           action: own ? (
-            <Button variant="ghost" size="sm" className="shrink-0 text-white/70 hover:text-white" onClick={() => setWithdraw(p)}>
+            <Button variant="ghost" size="sm" className="shrink-0" onClick={() => setWithdraw(p)}>
               Retirar
             </Button>
           ) : undefined,
@@ -92,35 +92,25 @@ export default function Social() {
   const reactions = useMemo(() => (stickers.data ?? []).map((s) => ({ id: s.id, label: s.label_es })), [stickers.data]);
 
   return (
-    <div className="space-y-5 lg:space-y-6">
-      <div className="hidden items-start gap-4 sm:flex">
-        <div className="max-w-3xl flex-1">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <div className="min-w-0 max-w-3xl flex-1 basis-64">
           <h1 className="text-3xl">Social</h1>
           <p className="mt-2 text-muted-foreground">
             Lo que publicás acá lo ven todos los equipos, y vos ves lo de ellos. Las reacciones son para darse aliento: no suman puntos ni arman ningún ranking.
           </p>
         </div>
-        <div className="ml-auto"><PublishButton label="Publicar" onClick={() => setComposing(true)} /></div>
+        <PublishButton label="Publicar" onClick={() => setComposing(true)} />
       </div>
-      <h1 className="sr-only sm:hidden">Social</h1>
 
       {feed.data == null || stickers.data == null ? (
         feed.error || stickers.error ? <Failed message={(feed.error ?? stickers.error) as string} retry={() => (reload(), stickers.reload())} /> : <ReelsSkeleton />
       ) : items.length === 0 ? (
-        <div className="mx-auto max-w-[460px] rounded-2xl border border-dashed border-fuchsia-400/40 bg-black px-6 py-14 text-center shadow-[0_0_40px_rgb(155_92_255/0.15)]">
-          <p className="text-xl font-medium">Todavía nadie publicó</p>
-          <p className="mt-2 text-muted-foreground">Subí tu reel, video o post y que tu equipo sea el primero.</p>
-          <Button variant="confirm" className="mt-5" onClick={() => setComposing(true)}>
-            Publicar
-          </Button>
-        </div>
+        <Empty title="Todavía nadie publicó">Subí tu reel, video o post y que tu equipo sea el primero.</Empty>
       ) : (
-        <div className="-mb-6 lg:-mb-8">
-          <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} />
-        </div>
+        <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} />
       )}
 
-      {items.length > 0 && <PublishButton floating label="Publicar" onClick={() => setComposing(true)} />}
       <PostDialog open={composing} onOpenChange={setComposing} onPosted={reload} />
 
       <Dialog open={withdraw != null} onOpenChange={(o) => !o && !withdrawing && setWithdraw(null)}>

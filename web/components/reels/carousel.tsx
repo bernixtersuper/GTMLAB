@@ -3,10 +3,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadDeck } from "@/components/reels/deck";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-/** The slides of one item: the video first, then the deck pages, like a multi-photo post. */
-export function Carousel({ slides, labels }: { slides: React.ReactNode[]; labels: string[] }) {
+/**
+ * The slides of one item: the video first, then the deck pages, like a multi-photo post. `aspect`
+ * fixes the height of the slides (omit it for a card that sizes itself); `overlay` sits on the media.
+ */
+export function Carousel({ slides, labels, aspect, overlay }: { slides: React.ReactNode[]; labels: string[]; aspect?: string; overlay?: React.ReactNode }) {
   const track = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
 
@@ -27,7 +31,6 @@ export function Carousel({ slides, labels }: { slides: React.ReactNode[]; labels
   const many = slides.length > 1;
   return (
     <div
-      className="relative size-full"
       role={many ? "group" : undefined}
       aria-roledescription={many ? "carrusel" : undefined}
       aria-label={many ? "Pitch: video y deck" : undefined}
@@ -43,33 +46,32 @@ export function Carousel({ slides, labels }: { slides: React.ReactNode[]; labels
         }
       }}
     >
-      <div ref={track} className="reels-track flex size-full overflow-x-auto">
-        {slides.map((s, n) => (
-          <div key={n} className="size-full shrink-0 snap-center" role={many ? "group" : undefined} aria-roledescription={many ? "diapositiva" : undefined} aria-label={many ? `${n + 1} de ${slides.length}: ${labels[n]}` : undefined}>
-            {s}
-          </div>
-        ))}
+      <div className="relative overflow-hidden bg-muted">
+        <div ref={track} className={cn("reels-track flex overflow-x-auto", aspect)}>
+          {slides.map((s, n) => (
+            <div key={n} className="h-full w-full shrink-0 snap-center" role={many ? "group" : undefined} aria-roledescription={many ? "diapositiva" : undefined} aria-label={many ? `${n + 1} de ${slides.length}: ${labels[n]}` : undefined}>
+              {s}
+            </div>
+          ))}
+        </div>
+        {overlay}
+        {many && i > 0 && (
+          <Button type="button" variant="secondary" size="icon-sm" className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full" onClick={() => go(i - 1)} aria-label="Anterior">
+            <ChevronLeft aria-hidden />
+          </Button>
+        )}
+        {many && i < slides.length - 1 && (
+          <Button type="button" variant="secondary" size="icon-sm" className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full" onClick={() => go(i + 1)} aria-label="Siguiente">
+            <ChevronRight aria-hidden />
+          </Button>
+        )}
       </div>
       {many && (
-        <>
-          <div className="pointer-events-none absolute inset-x-0 top-2.5 z-10 flex justify-center">
-            <div className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1.5 backdrop-blur" aria-hidden>
-              {slides.map((_, n) => (
-                <span key={n} className={cn("h-1.5 rounded-full transition-all", n === i ? "w-4 bg-white" : "w-1.5 bg-white/40")} />
-              ))}
-            </div>
-          </div>
-          {i > 0 && (
-            <button type="button" onClick={() => go(i - 1)} aria-label="Anterior" className="absolute top-1/2 left-1.5 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80">
-              <ChevronLeft className="size-5" aria-hidden />
-            </button>
-          )}
-          {i < slides.length - 1 && (
-            <button type="button" onClick={() => go(i + 1)} aria-label="Siguiente" className="absolute top-1/2 right-1.5 z-10 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white backdrop-blur hover:bg-black/80">
-              <ChevronRight className="size-5" aria-hidden />
-            </button>
-          )}
-        </>
+        <div className="flex justify-center gap-1.5 pt-2.5" aria-hidden>
+          {slides.map((_, n) => (
+            <span key={n} className={cn("size-1.5 rounded-full transition-colors", n === i ? "bg-foreground" : "bg-faint/60")} />
+          ))}
+        </div>
       )}
     </div>
   );

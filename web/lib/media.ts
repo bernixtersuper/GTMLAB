@@ -80,65 +80,31 @@ export function parseMedia(url: string | null | undefined): Media | null {
   return make("other");
 }
 
-/** FNV-1a, 32 bit: tiny, stable across browsers and runs. */
-export function hash(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
+/** Spanish "hace 2 h" for a past instant; `now` is passed in so the caller owns the clock. */
+export function timeAgo(iso: string, now: number): string {
+  const ms = now - new Date(iso).getTime();
+  const min = Math.floor(ms / 60_000);
+  if (!Number.isFinite(min) || min < 1) return "recién";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `hace ${d} d`;
+  const w = Math.floor(d / 7);
+  return w < 5 ? `hace ${w} sem` : new Date(iso).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
 }
 
-/**
- * Sticker slots as % of the media box: corners and edges only. The centre, the bottom strip (player
- * controls) and the top-centre (carousel dots) stay free.
- */
-export const SLOTS: ReadonlyArray<readonly [number, number]> = [
-  [11, 9],
-  [89, 9],
-  [7, 30],
-  [93, 30],
-  [7, 52],
-  [93, 52],
-  [10, 72],
-  [90, 72],
-];
-export const MAX_STICKERS = 8;
-
-export type Placed = { id: string; x: number; y: number; rot: number; mine: boolean; n: number };
+export type TopReaction = { id: string; n: number; mine: boolean };
 
 /**
- * Where each given reaction sits on an item. One sticker per reaction id that has a count, then one
- * per extra count, at most `MAX_STICKERS`; `more` is what did not fit. Positions come from a hash of
- * (item key, reaction id) and walk over the whole catalogue, so they do not move when counts change.
+ * The reactions shown as small labels on the media: the most given first (ties keep the catalogue
+ * order), at most `max`. `more` is how many reactions are not in that list.
  */
-export function placeStickers(
-  key: string,
-  catalogue: string[],
-  counts: Record<string, number>,
-  mine: string[],
-): { placed: Placed[]; more: number } {
-  const used = new Set<number>();
-  const slotOf = new Map<string, number>();
-  for (const id of catalogue) {
-    let s = hash(`${key}|${id}`) % SLOTS.length;
-    for (let i = 0; i < SLOTS.length && used.has(s) && used.size < SLOTS.length; i++) s = (s + 1) % SLOTS.length;
-    used.add(s);
-    slotOf.set(id, s);
-  }
-  const at = (id: string, slot: number, i: number): Placed => {
-    const [x, y] = SLOTS[slot];
-    const j = i === 0 ? 0 : (hash(`${key}|${id}|${i}`) % 9) - 4;
-    return { id, x: x + j, y: y + j, rot: (hash(`${key}|${id}|rot${i}`) % 37) - 18, mine: i === 0 && mine.includes(id), n: i };
-  };
-  const first: Placed[] = [];
-  const extra: Placed[] = [];
-  for (const id of catalogue) {
-    const n = Math.max(0, counts[id] ?? 0);
-    if (n > 0) first.push(at(id, slotOf.get(id) ?? 0, 0));
-    for (let i = 1; i < n; i++) extra.push(at(id, hash(`${key}|${id}|${i}`) % SLOTS.length, i));
-  }
-  const all = [...first, ...extra];
-  return { placed: all.slice(0, MAX_STICKERS), more: Math.max(0, all.length - MAX_STICKERS) };
+export function topReactions(catalogue: string[], counts: Record<string, number>, mine: string[], max = 3): { top: TopReaction[]; more: number } {
+  const all = catalogue
+    .map((id, i) => ({ id, i, n: Math.max(0, counts[id] ?? 0), mine: mine.includes(id) }))
+    .filter((r) => r.n > 0)
+    .sort((a, b) => b.n - a.n || a.i - b.i);
+  const top = all.slice(0, max).map(({ id, n, mine }) => ({ id, n, mine }));
+  return { top, more: all.slice(max).reduce((t, r) => t + r.n, 0) };
 }

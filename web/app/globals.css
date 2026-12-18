@@ -736,178 +736,33 @@ html.hud-cursor-on a {
   }
 }
 
-/*
- * Reels feed (Social and Galería): cyberpunk stickers and the super-reaction burst. CSS keyframes
- * only. Reduced motion turns every one of them off (the sticker then shows static).
- */
-.reels-scroll {
-  scroll-snap-type: y mandatory;
-  overscroll-behavior-y: contain;
-  scrollbar-width: none;
-}
-.reels-scroll::-webkit-scrollbar,
-.reels-track::-webkit-scrollbar {
-  display: none;
-}
+/* Reels feed (Social, Galería): carousel swipe and the short feedback on a reaction. */
 .reels-track {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
-.reels-card {
-  scroll-snap-align: start;
-  scroll-snap-stop: always;
+.reels-track::-webkit-scrollbar {
+  display: none;
 }
-
-.stk {
-  filter: drop-shadow(0 0 5px var(--stk)) drop-shadow(0 0 14px color-mix(in srgb, var(--stk) 55%, transparent));
-  animation: stk-float 3.2s ease-in-out infinite;
-  animation-delay: var(--stk-delay, 0s);
-  overflow: visible;
+.chip-tap {
+  animation: chip-tap 0.22s ease-out;
 }
-.stk-c1 {
-  animation: stk-glitch-a 3.6s steps(1, end) infinite;
-  animation-delay: var(--stk-delay, 0s);
+.tag-in {
+  animation: tag-in 0.2s ease-out both;
 }
-.stk-c2 {
-  animation: stk-glitch-b 3.6s steps(1, end) infinite;
-  animation-delay: var(--stk-delay, 0s);
+@keyframes chip-tap {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.93); }
+  100% { transform: scale(1); }
 }
-.stk-scan {
-  animation: stk-scan 2.6s linear infinite;
-  animation-delay: var(--stk-delay, 0s);
+@keyframes tag-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: none; }
 }
-.stk-btn:hover .stk,
-.stk-btn:focus-visible .stk {
-  animation: stk-float 3.2s ease-in-out infinite, stk-jolt 0.5s steps(2, end) 1;
-}
-.stk-pop {
-  animation: stk-pop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.stk-on-media {
-  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
-}
-.stk-slap {
-  animation: stk-slap 0.7s cubic-bezier(0.2, 1.3, 0.3, 1) both;
-}
-@keyframes stk-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
-}
-@keyframes stk-glitch-a {
-  0%, 100% { transform: translate(-1.2px, 0); }
-  86% { transform: translate(-1.2px, 0); }
-  88% { transform: translate(-4px, 1px); }
-  91% { transform: translate(3px, -1px); }
-  94% { transform: translate(-1.2px, 0); }
-}
-@keyframes stk-glitch-b {
-  0%, 100% { transform: translate(1.2px, 0); }
-  86% { transform: translate(1.2px, 0); }
-  89% { transform: translate(4px, -1px); }
-  92% { transform: translate(-3px, 1px); }
-  95% { transform: translate(1.2px, 0); }
-}
-@keyframes stk-scan {
-  0% { transform: translateY(-30px); opacity: 0; }
-  10% { opacity: 0.6; }
-  60%, 100% { transform: translateY(70px); opacity: 0; }
-}
-@keyframes stk-jolt {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-2px, 1px) scale(1.12) skewX(-6deg); }
-  100% { transform: translate(0, 0) scale(1); }
-}
-@keyframes stk-pop {
-  0% { transform: scale(0.4) rotate(-12deg); }
-  100% { transform: scale(1) rotate(0); }
-}
-@keyframes stk-slap {
-  0% { transform: translate(-50%, -50%) rotate(calc(var(--rot, 0deg) - 25deg)) scale(4.2); opacity: 0; }
-  55% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.82); opacity: 1; }
-  75% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1.12); }
-  100% { transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(1); }
-}
-
-.burst {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-  overflow: hidden;
-}
-.burst-flash {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--stk) 45%, transparent), transparent 62%);
-  animation: burst-flash 0.9s ease-out both;
-}
-.burst-big {
-  width: min(58%, 15rem);
-  animation: burst-big 1s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-.burst-ring {
-  position: absolute;
-  width: 30%;
-  aspect-ratio: 1;
-  border-radius: 9999px;
-  border: 3px solid var(--stk);
-  box-shadow: 0 0 18px var(--stk), inset 0 0 18px var(--stk);
-  animation: burst-ring 0.9s ease-out both;
-}
-.burst-ring.r2 {
-  border-color: #22f0ff;
-  box-shadow: 0 0 18px #22f0ff;
-  animation-delay: 0.12s;
-}
-.burst-spark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 22px;
-  margin: -11px 0 0 -3px;
-  border-radius: 3px;
-  background: linear-gradient(var(--stk), transparent);
-  box-shadow: 0 0 8px var(--stk);
-  transform: rotate(var(--a)) translateY(0);
-  animation: burst-spark 0.85s ease-out both;
-}
-@keyframes burst-flash {
-  0% { opacity: 0; }
-  15% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes burst-big {
-  0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
-  35% { transform: scale(1.15) rotate(6deg); opacity: 1; }
-  60% { transform: scale(1) rotate(-3deg); opacity: 1; }
-  100% { transform: scale(0.35) translate(30%, -30%) rotate(var(--rot, 8deg)); opacity: 0; }
-}
-@keyframes burst-ring {
-  0% { transform: scale(0.3); opacity: 1; }
-  100% { transform: scale(5); opacity: 0; }
-}
-@keyframes burst-spark {
-  0% { transform: rotate(var(--a)) translateY(-30px); opacity: 1; }
-  100% { transform: rotate(var(--a)) translateY(calc(var(--d) * -1)); opacity: 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .stk,
-  .stk-c1,
-  .stk-c2,
-  .stk-scan,
-  .stk-pop,
-  .stk-slap,
-  .stk-btn:hover .stk {
-    animation: none !important;
+  .chip-tap,
+  .tag-in {
+    animation: none;
   }
-  .stk-c1 { transform: translate(-1.2px, 0); }
-  .stk-c2 { transform: translate(1.2px, 0); }
-  .stk-scan { opacity: 0; }
-  .burst { display: none; }
-  .reels-scroll { scroll-behavior: auto; }
 }

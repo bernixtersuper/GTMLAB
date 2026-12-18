@@ -1,7 +1,7 @@
 // Run with `npm test` (node --test; Node strips the TypeScript types).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_STICKERS, parseMedia, placeStickers, SLOTS } from "./media.ts";
+import { parseMedia, timeAgo, topReactions } from "./media.ts";
 
 test("parseMedia embeds YouTube in every link shape through youtube-nocookie", () => {
   for (const u of ["https://www.youtube.com/watch?v=aircAruvnKk", "https://youtu.be/aircAruvnKk", "https://youtube.com/shorts/aircAruvnKk", "https://www.youtube.com/embed/aircAruvnKk"]) {
@@ -29,18 +29,21 @@ test("parseMedia falls back to a link card for LinkedIn, unknown hosts and non-h
   assert.equal(parseMedia(""), null);
 });
 
-test("placeStickers is stable, stays on the slots and caps at eight with a +N", () => {
-  const cat = ["a", "b", "c", "d", "e", "f"];
-  const counts = { a: 5, b: 4, c: 3, d: 0, e: 1, f: 0 };
-  const one = placeStickers("post:1", cat, counts, ["b"]);
-  const two = placeStickers("post:1", cat, counts, ["b"]);
-  assert.deepEqual(one, two);
-  assert.equal(one.placed.length, MAX_STICKERS);
-  assert.equal(one.more, 5);
-  assert.equal(one.placed.find((p) => p.id === "b").mine, true);
-  // a count change must not move the first sticker of another reaction
-  const moved = placeStickers("post:1", cat, { ...counts, c: 0, e: 4 }, []);
-  assert.deepEqual(moved.placed.find((p) => p.id === "a" && p.n === 0).x, one.placed.find((p) => p.id === "a" && p.n === 0).x);
-  for (const p of one.placed.filter((p) => p.n === 0)) assert.ok(SLOTS.some(([x, y]) => x === p.x && y === p.y));
-  assert.equal(placeStickers("post:1", cat, {}, []).placed.length, 0);
+test("topReactions lists the most given first, caps at three and counts the rest", () => {
+  const cat = ["a", "b", "c", "d", "e"];
+  const r = topReactions(cat, { a: 1, b: 5, c: 5, d: 0, e: 2 }, ["e"]);
+  assert.deepEqual(r.top.map((x) => x.id), ["b", "c", "e"]);
+  assert.equal(r.top[2].mine, true);
+  assert.equal(r.more, 1);
+  assert.deepEqual(topReactions(cat, {}, []), { top: [], more: 0 });
+});
+
+test("timeAgo says how long ago in Spanish", () => {
+  const now = Date.parse("2026-12-18T12:00:00Z");
+  const ago = (ms) => timeAgo(new Date(now - ms).toISOString(), now);
+  assert.equal(ago(10_000), "recién");
+  assert.equal(ago(5 * 60_000), "hace 5 min");
+  assert.equal(ago(2 * 3_600_000), "hace 2 h");
+  assert.equal(ago(3 * 86_400_000), "hace 3 d");
+  assert.equal(ago(-60_000), "recién");
 });

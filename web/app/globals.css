@@ -735,3 +735,34 @@ html.hud-cursor-on a {
     background-attachment: local, local, scroll, scroll;
   }
 }
+
+/* Reels feed (Social, Galería): carousel swipe and the short feedback on a reaction. */
+.reels-track {
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.reels-track::-webkit-scrollbar {
+  display: none;
+}
+.chip-tap {
+  animation: chip-tap 0.22s ease-out;
+}
+.tag-in {
+  animation: tag-in 0.2s ease-out both;
+}
+@keyframes chip-tap {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+@keyframes tag-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-tap,
+  .tag-in {
+    animation: none;
+  }
+}

@@ -1,5 +1,5 @@
 import { GalleryView } from "@/components/gallery";
 
 export default function Galeria() {
-  return <GalleryView />;
+  return <GalleryView canPublish />;
 }

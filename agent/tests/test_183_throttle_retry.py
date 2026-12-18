@@ -272,3 +272,35 @@ async def test_183_sweep_assesses_resolutions_left_without_one(quota, teams):
     # paused agent: the sweep starts nothing
     await g.set_agent_enabled(False, by="org-1")
     assert await assessor.sweep_once(pool, g) == 0
+
+
+async def test_183_sweep_assesses_checkpoint_submissions_left_without_one(pool, checkpoints_loaded):
+    from tests.test_assessor import GOOD as SUBMISSION_GOOD
+    from tests.test_assessor import submit
+
+    async with pool.connection() as conn:
+        await conn.execute("update app_flag set value = 'true' where key = 'agent_enabled'")
+    sub = await submit(pool)  # its background assessment never ran (restart, quota)
+
+    def script(messages):
+        prompt = messages[0]["content"][0]["text"]
+        return text_reply(json.dumps(SUBMISSION_GOOD if "Checkpoint:" in prompt else GOOD))
+
+    g = Gateway(pool, FakeLLM(script), spend_cap_usd=Decimal(1000))
+    await assessor.sweep_once(pool, g, batch=100)
+    await asyncio.gather(*assessor._tasks)
+    async with pool.connection() as conn:
+        n = await (
+            await conn.execute(
+                "select count(*) n from assessment where submission_id = %s", (sub["id"],)
+            )
+        ).fetchone()
+    assert n["n"] == 1
+    await assessor.assess_submission_once(pool, g, sub["id"])  # already assessed: no second row
+    async with pool.connection() as conn:
+        n = await (
+            await conn.execute(
+                "select count(*) n from assessment where submission_id = %s", (sub["id"],)
+            )
+        ).fetchone()
+    assert n["n"] == 1

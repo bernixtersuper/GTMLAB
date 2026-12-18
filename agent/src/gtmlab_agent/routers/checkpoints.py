@@ -5,10 +5,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 
 from gtmlab_agent.auth import require
+from gtmlab_agent.cases.assessor import assess_submission_once
 from gtmlab_agent.checkpoints import list_for_team
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
-from gtmlab_agent.jury_assessor import assess_submission
 from gtmlab_agent.submissions import (
     CheckpointNotFound,
     MissingDeliverables,
@@ -42,7 +42,7 @@ async def submit(
     except MissingDeliverables as e:
         raise HTTPException(422, f"Faltan entregables obligatorios: {', '.join(e.keys)}") from e
     # FR-07: advisory assessment after the response; skipped silently if the agent is off
-    background.add_task(assess_submission, app.state.pool, app.state.gateway, row["id"])
+    background.add_task(assess_submission_once, app.state.pool, app.state.gateway, row["id"])
     return row
 
 

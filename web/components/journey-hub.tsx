@@ -20,6 +20,7 @@ import { useLayoutEffect, useRef } from "react";
 import { sectionColor } from "@/lib/section";
 import { RECURRING, revisitRound, SIDE_QUESTS, STEP_BY_ID, STEPS, unlockHint, type JourneyStep, type StepId, type StepMeta } from "@/lib/journey";
 import { useApi } from "@/lib/api";
+import { GALLERY_ENABLED } from "@/lib/features";
 import type { Cash, GalleryStatus, LaunchWindow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -394,7 +395,7 @@ function QuestCard({ quest }: { quest: (typeof SIDE_QUESTS)[number] }) {
 
 /** Side quests: cards that swipe on phones, four up from lg. */
 export function SideQuests() {
-  const gallery = useApi<GalleryStatus>("/gallery/status");
+  const gallery = useApi<GalleryStatus>(GALLERY_ENABLED ? "/gallery/status" : null);
   const quests = SIDE_QUESTS.filter((q) => q.gated !== "gallery" || gallery.data?.open);
   // Not .vgrid: its "step back" dims the other cards whenever the pointer rests on one, which on load
   // (cursor already there) or after a tap (sticky hover) read as some cards rendering darker.

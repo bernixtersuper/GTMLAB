@@ -252,3 +252,23 @@ async def test_183_backfill_starts_one_assessment_per_resolution(pool):
     await asyncio.gather(*assessor._tasks)
     assert not assessor.assessing(rid) and fake.calls == []
     assert assessor.backfill(pool, g, rid) is False  # tried just now: cooldown
+
+
+async def test_183_sweep_assesses_resolutions_left_without_one(quota, teams):
+    c, state = quota
+    _, res = await resolved_case(c, teams, "zz-cuota", "ZZC001")  # throttled to the end
+    state["out"], state["calls"] = False, 0
+    pool, g = c.app.state.pool, c.app.state.gateway
+    started = await assessor.sweep_once(pool, g, batch=50)
+    assert started >= 1
+    await asyncio.gather(*assessor._tasks)
+    async with pool.connection() as conn:
+        n = await (
+            await conn.execute(
+                "select count(*) n from case_assessment where resolution_id = %s", (res["id"],)
+            )
+        ).fetchone()
+    assert n["n"] == 1
+    # paused agent: the sweep starts nothing
+    await g.set_agent_enabled(False, by="org-1")
+    assert await assessor.sweep_once(pool, g) == 0

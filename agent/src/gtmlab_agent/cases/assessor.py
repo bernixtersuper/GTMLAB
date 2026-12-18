@@ -201,6 +201,48 @@ def backfill(pool: Pool, gateway: Gateway, resolution_id: str) -> bool:
     return True
 
 
+SWEEP_EVERY_S = 60.0
+SWEEP_BATCH = 5  # at most 5 new Opus calls a minute from the sweep, of the 25 the quota allows
+
+
+async def sweep_once(pool: Pool, gateway: Gateway, *, batch: int = SWEEP_BATCH) -> int:
+    """Start assessments for up to `batch` resolutions that have none: their call was throttled
+    to the end, or a restart or deploy cut its retries (#183). Returns how many it started."""
+    if not await gateway.agent_enabled():
+        return 0
+    async with scoped_tx(pool, SYSTEM_CTX) as conn:
+        rows = await (
+            await conn.execute(
+                "select r.id::text as id from case_resolution r where not exists"
+                " (select 1 from case_assessment a where a.resolution_id = r.id)"
+                " order by r.created_at limit 50"
+            )
+        ).fetchall()
+    started = 0
+    for r in rows:
+        if started >= batch:
+            break
+        if r["id"] not in _running and backfill(pool, gateway, r["id"]):
+            started += 1
+    return started
+
+
+async def run_sweep(pool: Pool, gateway: Gateway, stop: asyncio.Event) -> None:
+    """`sweep_once` every minute until `stop` is set. One ECS task runs it (design §8)."""
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), SWEEP_EVERY_S)
+        except TimeoutError:
+            pass
+        if stop.is_set():
+            return
+        try:
+            if n := await sweep_once(pool, gateway):
+                log.info("assessment sweep started %d assessments", n)
+        except Exception:  # never let the sweep die: the next minute tries again
+            log.exception("assessment sweep failed")
+
+
 async def latest_assessment(conn: Any, resolution_id: str) -> dict[str, Any] | None:
     """Newest assessment of a resolution, for staff reads only."""
     r = await (

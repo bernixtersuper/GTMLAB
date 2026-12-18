@@ -192,7 +192,7 @@ function RenameDialog({ team, onClose, onDone }: { team: TeamAccount | null; onC
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Cambiar el nombre del equipo</DialogTitle>
-          <DialogDescription>Es el nombre que se ve en los paneles y en la galería.</DialogDescription>
+          <DialogDescription>Es el nombre que se ve en los paneles.</DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">
           <Label htmlFor="team-name">Nombre</Label>

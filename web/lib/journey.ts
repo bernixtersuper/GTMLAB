@@ -1,5 +1,7 @@
 /** Guided journey (spec 005): the steps of the main quest, the side quests and the page map. */
 
+import { GALLERY_ENABLED } from "./features.ts";
+
 export type StepId = "rules" | "lab" | "validate" | "launch" | "cases" | "cash" | "pitch";
 export type StepStatus = "done" | "current" | "locked";
 
@@ -61,7 +63,9 @@ export const SIDE_QUESTS: SideQuest[] = [
   { id: "achievements", title: "Logros", goal: "Un mapa de lo que fuiste desbloqueando. Es color, no puntaje.", href: "/equipo/logros" },
   { id: "decisions", title: "Decisiones", goal: "Tu bitácora: qué decidieron y por qué.", href: "/equipo/decisiones" },
   // Shown only while staff have the gallery open (006)
-  { id: "gallery", title: "Galería", goal: "Publicá tu pitch y mirá los de los demás equipos.", href: "/equipo/galeria", gated: "gallery" },
+  ...(GALLERY_ENABLED
+    ? [{ id: "gallery", title: "Galería", goal: "Publicá tu pitch y mirá los de los demás equipos.", href: "/equipo/galeria", gated: "gallery" as const }]
+    : []),
 ];
 
 export const STEP_BY_ID = Object.fromEntries(STEPS.map((s) => [s.id, s])) as Record<StepId, StepMeta>;

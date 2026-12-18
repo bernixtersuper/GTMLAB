@@ -1,6 +1,7 @@
 "use client";
 
 import { Images, LogOut, Printer, RefreshCw } from "lucide-react";
+import { GALLERY_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -151,11 +152,13 @@ export function StaffApp() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/galeria">
-                    <Images /> Galería
-                  </Link>
-                </Button>
+                {GALLERY_ENABLED && (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href="/galeria">
+                      <Images /> Galería
+                    </Link>
+                  </Button>
+                )}
                 <Button variant="outline" size="sm" asChild>
                   <Link href="/staff/slide">
                     <Printer /> Slides sorpresa

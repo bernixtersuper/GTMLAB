@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api, API_URL, getSession, post, useApi } from "@/lib/api";
+import { GALLERY_ENABLED } from "@/lib/features";
 import { dateTime, num, pct, usd } from "@/lib/format";
 import type { FormState, Launch, MyPitch, Workspace } from "@/lib/types";
 
@@ -213,9 +214,11 @@ export default function Demo() {
           <Section title="Deck">
             <Deck ws={w} onSaved={ws.reload} />
           </Section>
-          <Section title="Galería" description="Lo que publicás acá lo ven todos los equipos cuando la organización abra la galería. Lo que no publiques no se muestra.">
-            <GalleryPublish key={w.version} />
-          </Section>
+          {GALLERY_ENABLED && (
+            <Section title="Galería" description="Lo que publicás acá lo ven todos los equipos cuando la organización abra la galería. Lo que no publiques no se muestra.">
+              <GalleryPublish key={w.version} />
+            </Section>
+          )}
           <Section title="Lo que dicen tus datos" description="Se completa solo con tu producto actual y el último lanzamiento.">
             <FromData form={form.data} launches={launches.data ?? []} />
           </Section>

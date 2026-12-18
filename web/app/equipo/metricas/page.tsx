@@ -8,7 +8,7 @@ import { Empty, Field, Load, Panel, Pill, Section, Stat } from "@/components/kit
 import { MarketNav } from "@/components/market-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChannelChart, ZoneChart } from "@/components/exhibit";
+import { ChannelChart, channelChartHeight, ZoneChart } from "@/components/exhibit";
 import { Textarea } from "@/components/ui/textarea";
 import { post, useApi } from "@/lib/api";
 import { dateTime, num, pct, usd } from "@/lib/format";
@@ -55,12 +55,14 @@ function Delta({ now, before, invert = false, unit = "" }: { now: number; before
   );
 }
 
-function ChartCard({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function ChartCard({ title, note, height, children }: { title: string; note: string; height?: number; children: React.ReactNode }) {
   return (
     <Panel className="space-y-1">
       <p className="font-medium text-section">{title}</p>
       <p className="text-sm text-muted-foreground">{note}</p>
-      <div className="h-60 pt-3">{children}</div>
+      <div className={height ? "pt-3" : "h-60 pt-3"} style={height ? { height: height + 12 } : undefined}>
+        {children}
+      </div>
     </Panel>
   );
 }
@@ -135,6 +137,7 @@ function Traction({ l, prev, warnings }: { l: Launch; prev?: Launch; warnings: s
           {t.by_channel && t.by_channel.length > 0 && (
             <ChartCard
               title="CAC por canal"
+              height={cacRows.length ? channelChartHeight(cacRows.length) : undefined}
               note={`Cuánto te costó cada comprador, según de dónde vino${wom ? `. Boca a boca: ${num(wom.buyers)} gratis` : ""}`}
             >
               {cacRows.length ? (

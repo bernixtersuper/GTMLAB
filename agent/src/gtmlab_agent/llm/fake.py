@@ -34,10 +34,20 @@ def tool_reply(name: str, args: dict[str, Any], *, id: str = "toolu_1", text: st
     }
 
 
-class FakeLLM:
-    """Replies from a script (list, consumed in order) or a function of the messages."""
+class FakeThrottle(Exception):
+    """What Bedrock raises at its request quota (the SDK's RateLimitError carries status 429)."""
 
-    def __init__(self, script: Sequence[Reply] | Callable[[list[Message]], Reply]):
+    status_code = 429
+
+
+class FakeLLM:
+    """Replies from a script (list, consumed in order) or a function of the messages. An exception
+    in the script, or returned by the function, is raised instead of replying."""
+
+    def __init__(
+        self,
+        script: Sequence[Reply | BaseException] | Callable[..., Reply | BaseException],
+    ):
         self._script = list(script) if not callable(script) else script
         # A script function that declares a `tools` parameter also gets the request's tools.
         self._pass_tools = callable(script) and "tools" in inspect.signature(script).parameters
@@ -52,6 +62,8 @@ class FakeLLM:
             if not self._script:
                 raise AssertionError("FakeLLM script exhausted")
             reply = self._script.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
         on_delta: OnDelta | None = kw.get("on_delta")
         if on_delta:
             for b in reply["content"]:

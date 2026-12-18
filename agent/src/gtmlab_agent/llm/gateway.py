@@ -4,9 +4,12 @@ Picks model and effort per role, adds the cache breakpoint, refuses calls when t
 off, logs every call with its USD cost to `llm_call`, and trips the switch at the spend cap.
 """
 
+import asyncio
 import json
 import logging
+import random
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -33,6 +36,46 @@ LLMRole = Literal[
 
 
 @dataclass(frozen=True)
+class RetryPolicy:
+    """Retries of a throttled call (#183): `retries` more attempts, sleeping about
+    min(cap_s, base_s * 2**n) each, half fixed and half random so callers spread out."""
+
+    retries: int
+    base_s: float
+    cap_s: float
+
+    def delay(self, attempt: int, rand: Callable[[], float] = random.random) -> float:
+        d = min(self.cap_s, self.base_s * 2.0**attempt)
+        return d / 2 + rand() * d / 2
+
+
+# Prod quotas are 25 requests/min for Opus 4.6 and 50 for Sonnet 4.6 (#182), so ten teams acting
+# at once get throttled. Nobody waits on a background call: its sleeps add up to 50-100 s, enough to
+# outlast a one-minute quota window. A call a person waits on keeps under ~6 s of sleep (CloudFront
+# closes the request at 60 s, and these roles fall back to a template or a retry button). A stream
+# gets one short retry, only before its first token.
+BACKGROUND = RetryPolicy(retries=5, base_s=4.0, cap_s=40.0)
+WAITING = RetryPolicy(retries=2, base_s=1.0, cap_s=4.0)
+INTERACTIVE = RetryPolicy(retries=1, base_s=1.0, cap_s=1.0)
+
+# Bedrock throttling and overload: HTTP status, or the stream's error frame (status 200, the error
+# type in the body). anthropic is imported only in llm/bedrock.py, so this reads attributes.
+THROTTLE_STATUS = frozenset({429, 503, 529})
+THROTTLE_TYPES = frozenset(
+    {"throttlingexception", "serviceunavailableexception", "rate_limit_error", "overloaded_error"}
+)
+
+
+def is_throttle(e: BaseException) -> bool:
+    if getattr(e, "status_code", None) in THROTTLE_STATUS:
+        return True
+    body = getattr(e, "body", None)
+    err = body.get("error") if isinstance(body, dict) else None
+    kind = err.get("type") if isinstance(err, dict) else None
+    return isinstance(kind, str) and kind.lower() in THROTTLE_TYPES
+
+
+@dataclass(frozen=True)
 class RoleConfig:
     model: str
     effort: Effort
@@ -43,15 +86,18 @@ class RoleConfig:
     # Adaptive thinking: single-shot smart roles only. Roles with a tool loop keep it off, so no
     # thinking blocks travel through the stored message history.
     thinking: bool = False
+    retry: RetryPolicy = WAITING
 
 
 # Owner decision, 17 Dec: reasoning quality over cost. Smart roles run at high effort, fast roles
 # at medium, and pure classification at temperature 0 (ADR-0011).
 ROLES: dict[LLMRole, RoleConfig] = {
-    "jury_qa": RoleConfig(pricing.SMART, "high", 1500),  # tool loop: no thinking blocks
-    "market_chat": RoleConfig(pricing.FAST, "medium", 1500),
+    # tool loop: no thinking blocks
+    "jury_qa": RoleConfig(pricing.SMART, "high", 1500, retry=INTERACTIVE),
+    "market_chat": RoleConfig(pricing.FAST, "medium", 1500, retry=INTERACTIVE),
     # max_tokens covers the thinking tokens as well as the answer
-    "assessor": RoleConfig(pricing.SMART, "high", 8000, thinking=True),
+    # runs after the response (FR-07, 002 FR-09): it can wait out the quota window
+    "assessor": RoleConfig(pricing.SMART, "high", 8000, thinking=True, retry=BACKGROUND),
     "brief": RoleConfig(pricing.SMART, "high", 8000, thinking=True),
     # spec 003 FR-18: one short structured answer per canvas, cached by input hash
     "classifier": RoleConfig(pricing.FAST, "medium", 600, temperature=0.0),
@@ -102,6 +148,7 @@ class Gateway:
         meter_since: datetime | None = None,
         max_cap_usd: Decimal = Decimal("400"),
         cap_cache_s: float = CAP_CACHE_S,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ):
         self._pool = pool
         self._backend = backend
@@ -110,6 +157,7 @@ class Gateway:
         self._max_cap = max_cap_usd
         self._cache_s = cap_cache_s
         self._cached: tuple[float, Decimal] | None = None
+        self.sleep = sleep  # tests replace it so a throttle retry does not wait
 
     async def agent_enabled(self) -> bool:
         async with self._pool.connection() as conn:
@@ -271,7 +319,9 @@ class Gateway:
         if dynamic_system:  # per-turn facts, after the breakpoint so they never break the cache
             system_blocks.append({"type": "text", "text": dynamic_system})
 
-        result = await self._backend.create(
+        result = await self._create(
+            role,
+            cfg,
             model=cfg.model,
             effort=cfg.effort,
             system=system_blocks,
@@ -283,6 +333,7 @@ class Gateway:
             temperature=cfg.temperature,
             thinking=cfg.thinking,
         )
+        # One llm_call row per answered call: a throttled attempt has no usage and costs nothing
         result.usd = pricing.usd(cfg.model, result.usage)
         await self._log(log_as or role, ctx, cfg.model, result, trace_id)  # evals log as 'eval'
         if result.stop_reason == "refusal":
@@ -298,6 +349,40 @@ class Gateway:
             except Exception:  # the call already succeeded and is logged; never fail it for this
                 log.exception("could not send the 95% spend warning")
         return result
+
+    async def _create(
+        self, role: LLMRole, cfg: RoleConfig, *, on_delta: OnDelta | None, **kw: Any
+    ) -> LLMResult:
+        """The backend call, retried on throttling per the role's policy (#183). Never retried once
+        a token reached `on_delta` (it would repeat text), nor after the kill switch turns off."""
+        streamed = False
+
+        def relay(text: str) -> None:
+            nonlocal streamed
+            streamed = True
+            assert on_delta
+            on_delta(text)
+
+        attempt = 0
+        while True:
+            try:
+                return await self._backend.create(on_delta=relay if on_delta else None, **kw)
+            except Exception as e:
+                if attempt >= cfg.retry.retries or streamed or not is_throttle(e):
+                    raise
+                delay = cfg.retry.delay(attempt)
+                attempt += 1
+                log.warning(
+                    "%s throttled (%s), retry %d of %d in %.1f s",
+                    role,
+                    type(e).__name__,
+                    attempt,
+                    cfg.retry.retries,
+                    delay,
+                )
+                await self.sleep(delay)
+                if not await self.agent_enabled():
+                    raise AgentDisabled() from e
 
     async def _log(
         self, role: LLMRole, ctx: Ctx | None, model: str, r: LLMResult, trace_id: str | None

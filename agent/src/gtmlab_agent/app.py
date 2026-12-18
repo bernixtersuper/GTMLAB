@@ -13,6 +13,7 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from gtmlab_agent import achievements, consigna, schedule, shutdown, social, trusted, verticals
 from gtmlab_agent import rubric as rubric_config
 from gtmlab_agent.bodylimit import BodyLimitMiddleware
+from gtmlab_agent.cases import assessor as case_assessor
 from gtmlab_agent.cases.service import load_library
 from gtmlab_agent.checkpoints import load_checkpoints
 from gtmlab_agent.codes import hash_plain_codes
@@ -141,10 +142,21 @@ def create_app(settings: Settings | None = None, backend: Backend | None = None)
             max_cap_usd=settings.spend_cap_max_usd,
         )
         await app.state.gateway.seed_cap()
+        # #183: assess resolutions left without an assessment. Bedrock only: the fake never
+        # throttles, and tests and offline dev keep their scripted calls.
+        sweep = (
+            asyncio.create_task(
+                case_assessor.run_sweep(pool, app.state.gateway, app.state.shutdown)
+            )
+            if settings.llm_backend == "bedrock" and settings.agent_enabled
+            else None
+        )
         try:
             yield
         finally:
             app.state.shutdown.set()
+            if sweep:
+                sweep.cancel()
             restore_signals()
             await pool.close()
 

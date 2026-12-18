@@ -1,8 +1,9 @@
 name: web
 
 on:
+  # every PR, no path filter: `check` and `test` are required checks on main, and a skipped
+  # workflow never reports, which blocks web-only or config-only PRs
   pull_request:
-    paths: ["web/**", ".github/workflows/web.yml"]
   push:
     branches: [main]
     paths: ["web/**", ".github/workflows/web.yml"]

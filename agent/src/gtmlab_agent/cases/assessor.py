@@ -150,8 +150,13 @@ async def assess_resolution(
 # One assessment at a time per resolution, and a failed one is not retried from a read for a
 # while (one ECS task, so process memory is enough). Holds the tasks so they are not collected.
 BACKFILL_COOLDOWN_S = 120.0
+# Tries per key across the submit path, the read backfill and the sweep. An assessment that fails
+# for good (refusal, invalid output) would otherwise cost an Opus call every 2 minutes all night.
+MAX_ATTEMPTS = 3
 _running: set[str] = set()
 _last_try: dict[str, float] = {}
+_attempts: dict[str, int] = {}
+_gave_up: set[str] = set()
 _tasks: set[asyncio.Task[Any]] = set()
 
 
@@ -159,12 +164,23 @@ def assessing(resolution_id: str) -> bool:
     return resolution_id in _running
 
 
+def _capped(key: str) -> bool:
+    return _attempts.get(key, 0) >= MAX_ATTEMPTS
+
+
 def _claim(key: str) -> bool:
-    """Synchronous, so two requests on the event loop can never both claim one key."""
+    """Synchronous, so two requests on the event loop can never both claim one key. Each claim is
+    one try; after MAX_ATTEMPTS the key is left without an assessment."""
     if key in _running:
+        return False
+    if _capped(key):
+        if key not in _gave_up:
+            _gave_up.add(key)
+            log.warning("assessment for %s failed %d times; not trying again", key, MAX_ATTEMPTS)
         return False
     _running.add(key)
     _last_try[key] = time.monotonic()
+    _attempts[key] = _attempts.get(key, 0) + 1
     return True
 
 
@@ -217,7 +233,8 @@ def _start(key: str, run: Callable[[], Coroutine[Any, Any, Any]]) -> bool:
     last = _last_try.get(key)
     if last is not None and time.monotonic() - last < BACKFILL_COOLDOWN_S:
         return False
-    _claim(key)
+    if not _claim(key):
+        return False
     task = asyncio.create_task(run())
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)
@@ -235,9 +252,11 @@ SWEEP_BATCH = 5  # at most 5 new Opus calls a minute from the sweep, of the 25 t
 UNASSESSED = (
     "select 'case' as kind, r.id::text as id, r.created_at from case_resolution r"
     " where not exists (select 1 from case_assessment a where a.resolution_id = r.id)"
+    " and r.id::text <> all(%s::text[])"
     " union all"
     " select 'submission', s.id::text, s.submitted_at from submission s"
     " where not exists (select 1 from assessment a where a.submission_id = s.id)"
+    " and s.id::text <> all(%s::text[])"
     " order by 3 limit 100"
 )
 
@@ -248,8 +267,11 @@ async def sweep_once(pool: Pool, gateway: Gateway, *, batch: int = SWEEP_BATCH) 
     Returns how many it started."""
     if not await gateway.agent_enabled():
         return 0
+    capped = [k for k in _attempts if _capped(k)]  # skipped in SQL so they never fill the batch
+    cases = [k for k in capped if not k.startswith(SUBMISSION_KEY)]
+    subs = [k.removeprefix(SUBMISSION_KEY) for k in capped if k.startswith(SUBMISSION_KEY)]
     async with scoped_tx(pool, SYSTEM_CTX) as conn:
-        rows = await (await conn.execute(UNASSESSED)).fetchall()
+        rows = await (await conn.execute(UNASSESSED, (cases, subs))).fetchall()
     started = 0
     for r in rows:
         if started >= batch:

@@ -304,3 +304,42 @@ async def test_183_sweep_assesses_checkpoint_submissions_left_without_one(pool, 
             )
         ).fetchone()
     assert n["n"] == 1
+
+
+async def test_183_an_assessment_that_always_fails_is_tried_three_times_then_skipped(
+    quota, teams, monkeypatch
+):
+    c, state = quota
+    _, res = await resolved_case(c, teams, "zz-cuota", "ZZC001")
+    rid = res["id"]
+    # count from a clean slate for this resolution, then fail every call for good (not a 429)
+    assessor._attempts.pop(rid, None)
+    backend = FakeLLM(lambda m: ValueError("invalid request"))
+    g = Gateway(c.app.state.pool, backend, spend_cap_usd=Decimal(1000))
+    pool = c.app.state.pool
+    tried: list[str] = []
+    real = assessor.assess_resolution
+
+    async def counted(pool, gateway, resolution_id):
+        tried.append(resolution_id)
+        return await real(pool, gateway, resolution_id)
+
+    monkeypatch.setattr(assessor, "assess_resolution", counted)
+    assert await assessor.assess_once(pool, g, rid) is None  # the submit-time try
+    for _ in range(5):
+        assessor._last_try.pop(rid, None)  # no cooldown: only the cap stops it
+        if assessor.backfill(pool, g, rid):
+            await asyncio.gather(*assessor._tasks)
+        await assessor.sweep_once(pool, g, batch=100)
+        await asyncio.gather(*assessor._tasks)
+    # one backend call per try (a non-throttle error is not retried): exactly 3 for this one
+    assert tried.count(rid) == 3
+    assert sum(1 for k in backend.calls if "Caso:" in str(k["messages"])) == len(tried)
+    # the sweep never offers it again, and the juror read answers the plain "no suggestion"
+    async with assessor.scoped_tx(pool, assessor.SYSTEM_CTX) as conn:
+        rows = await (await conn.execute(assessor.UNASSESSED, ([rid], []))).fetchall()
+    assert rid not in {r["id"] for r in rows}
+    c.app.state.gateway = g
+    assert (
+        c.get(f"/jury/case-resolutions/{rid}/assessment", headers=auth(c, "JURY01")).json() is None
+    )

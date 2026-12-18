@@ -4,7 +4,6 @@ import { ExternalLink, FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Field, Load, Panel, Pill, Section, Stat } from "@/components/kit";
-import { PitchDialog } from "@/components/reels/publish-dialogs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -122,21 +121,61 @@ function Deck({ ws, onSaved }: { ws: Workspace; onSaved: () => void }) {
   );
 }
 
+const HTTPS = /^https:\/\/[^\s/?#]+\S*$/;
+
 /** Spec 006 FR-04: the team chooses what goes to the gallery; the deck and notes stay private until then. */
 function GalleryPublish() {
   const my = useApi<MyPitch>("/gallery/pitch");
-  const [open, setOpen] = useState(false);
-  const p = my.data;
+  return <Load state={my}>{(p) => <PublishForm p={p} onSaved={my.reload} />}</Load>;
+}
+
+function PublishForm({ p, onSaved }: { p: MyPitch; onSaved: () => void }) {
+  const [line, setLine] = useState(p.pitch_line);
+  const [video, setVideo] = useState(p.video_url ?? "");
+  const [busy, setBusy] = useState(false);
+  const videoOk = video.trim() === "" || HTTPS.test(video.trim());
+  const canPublish = (p.has_deck || video.trim() !== "") && videoOk && !busy;
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    try {
+      await fn();
+      toast.success(ok);
+      onSaved();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <Panel className="flex flex-wrap items-center gap-4">
-      <div className="min-w-0 flex-1 space-y-1">
-        <Pill tone={p?.published ? "success" : "neutral"}>{p?.published ? "Publicado" : "Sin publicar"}</Pill>
-        <p className="text-muted-foreground">{p?.published ? p.pitch_line || "Tu pitch está en la galería." : "Todavía no publicaste tu pitch en la galería."}</p>
+    <Panel className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill tone={p.published ? "success" : "neutral"}>{p.published ? "Publicado" : "Sin publicar"}</Pill>
+        <p className="text-muted-foreground">{p.has_deck ? "Se publica el deck que tenés subido ahora." : "Todavía no subiste un deck: podés publicar solo un video."}</p>
       </div>
-      <Button onClick={() => setOpen(true)} disabled={!p}>
-        {p?.published ? "Editar mi pitch" : "Publicar mi pitch"}
-      </Button>
-      <PitchDialog open={open} onOpenChange={setOpen} pitch={p} onSaved={my.reload} />
+      <Field label="Tu pitch en una línea" htmlFor="g-line" hint={`${line.length}/140`}>
+        <Input id="g-line" value={line} maxLength={140} onChange={(e) => setLine(e.target.value)} placeholder="Qué hacés y para quién" />
+      </Field>
+      <Field label="Link del video (opcional)" htmlFor="g-video" hint={!videoOk ? "Tiene que ser un link que empiece con https://" : "YouTube, Vimeo o donde lo hayas subido."}>
+        <Input id="g-video" type="url" inputMode="url" value={video} onChange={(e) => setVideo(e.target.value)} placeholder="https://" maxLength={500} aria-invalid={!videoOk} />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={!canPublish}
+          onClick={() =>
+            run(() => post("/gallery/pitch", { pitch_line: line.trim(), video_url: video.trim() || null }), p.published ? "Actualizaste tu pitch." : "Listo, tu pitch queda en la galería.")
+          }
+        >
+          {busy ? "Guardando…" : p.published ? "Actualizar" : "Publicar en la galería"}
+        </Button>
+        {p.published && (
+          <Button variant="outline" disabled={busy} onClick={() => run(() => api("/gallery/pitch", { method: "DELETE" }), "Sacaste tu pitch de la galería.")}>
+            Dejar de publicar
+          </Button>
+        )}
+      </div>
     </Panel>
   );
 }

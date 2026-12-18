@@ -2,7 +2,6 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { SectionScope } from "@/components/section-scope";
 import { GalleryView } from "@/components/gallery";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/api";
@@ -12,7 +11,6 @@ export default function GaleriaStaff() {
   const role = getSession()?.role;
   const back = role === "juror" ? "/jurado" : "/staff";
   return (
-    <SectionScope id="gallery">
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 lg:px-6 lg:py-8">
       <Button variant="ghost" size="sm" asChild>
         <Link href={back}>
@@ -21,6 +19,5 @@ export default function GaleriaStaff() {
       </Button>
       <GalleryView canSwitch={role === "organizer"} />
     </main>
-    </SectionScope>
   );
 }

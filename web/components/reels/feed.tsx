@@ -1,11 +1,10 @@
 "use client";
 
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink, FileText, Play } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Carousel, useDeckPages } from "@/components/reels/carousel";
 import { deckBlob } from "@/components/reels/deck";
-import { EmbedFrame, frameClass, LinkCard } from "@/components/reels/media";
+import { EmbedFrame, frameClass, LinkCard, PitchCover } from "@/components/reels/media";
 import { Button } from "@/components/ui/button";
 import { parseMedia, timeAgo, topReactions } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -26,7 +25,7 @@ export type ReelItem = {
   caption: string;
   /** A link to embed (the video of a pitch, or the post URL). */
   url: string | null;
-  /** The team's published deck is shown as the slides after the video. */
+  /** The team's published deck: shown in the pitch viewer after the video. */
   hasDeck: boolean;
   createdAt: string;
   reactions: Record<string, number>;
@@ -86,60 +85,78 @@ function Tags({ item, reactions, fresh }: { item: ReelItem; reactions: ReelReact
   );
 }
 
+/** The reaction chips of one item, shared by the card and the pitch viewer. */
+export function ReactionBar({ item, reactions, busy, tapped, onReact }: { item: ReelItem; reactions: ReelReaction[]; busy: string | null; tapped: string | null; onReact: (id: string, on: boolean) => void }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Reacciones">
+        {reactions.map((r) => {
+          const count = item.reactions[r.id] ?? 0;
+          const on = item.mine.includes(r.id);
+          return (
+            <Button
+              key={r.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={on}
+              disabled={item.own || busy === r.id}
+              onClick={() => onReact(r.id, !on)}
+              className={cn(on && "border-section bg-section text-background hover:bg-section/85 hover:text-background dark:border-section dark:bg-section dark:hover:bg-section/85", tapped === r.id && "chip-tap")}
+            >
+              {r.label}
+              <span className="num">{count}</span>
+              {on && <span className="sr-only">(tu reacción)</span>}
+            </Button>
+          );
+        })}
+      </div>
+      {item.own && <p className="text-sm text-muted-foreground">Es de tu equipo: acá solo ves las reacciones.</p>}
+    </div>
+  );
+}
+
+/** Which reaction was just tapped, for the 200 ms feedback. Nothing when the viewer prefers reduced motion. */
+export function useTapped(): [string | null, (id: string) => void] {
+  const [tapped, setTapped] = useState<string | null>(null);
+  return [
+    tapped,
+    (id) => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      setTapped(id);
+      window.setTimeout(() => setTapped((t) => (t === id ? null : t)), 400);
+    },
+  ];
+}
+
 function ReelCard({
   item,
   reactions,
   busy,
   now,
   onToggle,
+  onOpen,
 }: {
   item: ReelItem;
   reactions: ReelReaction[];
   busy: string | null;
   now: number | null;
   onToggle: (id: string, on: boolean) => void;
+  /** Gallery: the media is a cover that opens the viewer. */
+  onOpen?: () => void;
 }) {
   const root = useRef<HTMLElement>(null);
   const near = useNear(root);
   const [more, setMore] = useState(false);
-  const [tapped, setTapped] = useState<string | null>(null);
+  const [tapped, tap] = useTapped();
   const media = useMemo(() => parseMedia(item.url), [item.url]);
   const embeddable = media?.embed != null;
-  const deck = useDeckPages(item.hasDeck ? item.team.id : null, item.createdAt, near);
 
-  const slides: React.ReactNode[] = [];
-  const labels: string[] = [];
-  if (item.url) {
-    slides.push(embeddable && media ? <EmbedFrame key="v" media={media} title={`${item.kind} de ${item.team.name}`} /> : <LinkCard key="v" media={media} url={item.url} />);
-    labels.push("Video");
-  }
-  if (item.hasDeck) {
-    if (deck.pages.length === 0) {
-      slides.push(
-        <div key="d0" className="grid size-full place-items-center p-6 text-center text-muted-foreground" role="status">
-          {deck.state === "error" ? "No pudimos mostrar el deck. Probá abrirlo en PDF." : "Preparando el deck…"}
-        </div>,
-      );
-      labels.push("Deck");
-    }
-    deck.pages.forEach((src, n) => {
-      slides.push(
-        <div key={`d${n}`} className="grid size-full place-items-center bg-muted">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={`Deck de ${item.team.name}, página ${n + 1}`} className="max-h-full max-w-full object-contain" draggable={false} />
-        </div>,
-      );
-      labels.push(`Deck, página ${n + 1}`);
-    });
-  }
-  // a fixed ratio for media and decks; a link-only card sizes itself
-  const aspect = item.hasDeck || embeddable ? (media?.tall && !item.hasDeck ? frameClass(media) : "aspect-video") : undefined;
+  const inline = embeddable && media ? <EmbedFrame media={media} title={`${item.kind} de ${item.team.name}`} /> : item.url ? <LinkCard media={media} url={item.url} /> : null;
+  const hasMedia = onOpen ? Boolean(item.url || item.hasDeck) : inline != null;
 
   function react(id: string, on: boolean) {
-    if (on && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTapped(id);
-      window.setTimeout(() => setTapped((t) => (t === id ? null : t)), 400);
-    }
+    if (on) tap(id);
     onToggle(id, on);
   }
 
@@ -187,33 +204,21 @@ function ReelCard({
         {item.action}
       </header>
 
-      {slides.length > 0 && <Carousel slides={slides} labels={labels} aspect={aspect} overlay={<Tags item={item} reactions={reactions} fresh={tapped} />} />}
+      {hasMedia && (
+        <div className={cn("relative overflow-hidden bg-muted", !onOpen && frameClass(media))}>
+          {onOpen ? <PitchCover media={media} teamId={item.team.id} version={item.createdAt} hasDeck={item.hasDeck} near={near} onOpen={onOpen} /> : inline}
+          <Tags item={item} reactions={reactions} fresh={tapped} />
+        </div>
+      )}
 
       <div className="space-y-2.5 px-4 pt-3 pb-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Reacciones">
-          {reactions.map((r) => {
-            const count = item.reactions[r.id] ?? 0;
-            const on = item.mine.includes(r.id);
-            return (
-              <Button
-                key={r.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-pressed={on}
-                disabled={item.own || busy === r.id}
-                onClick={() => react(r.id, !on)}
-                className={cn(on && "border-section bg-section text-background hover:bg-section/85 hover:text-background dark:border-section dark:bg-section dark:hover:bg-section/85", tapped === r.id && "chip-tap")}
-              >
-                {r.label}
-                <span className="num">{count}</span>
-                {on && <span className="sr-only">(tu reacción)</span>}
-              </Button>
-            );
-          })}
-        </div>
-        {item.own && <p className="text-sm text-muted-foreground">Es de tu equipo: acá solo ves las reacciones.</p>}
-
+        {onOpen && (
+          <Button className="w-full sm:w-auto" onClick={onOpen}>
+            <Play className="fill-current" aria-hidden /> Ver pitch
+            <span className="sr-only"> de {item.team.name}</span>
+          </Button>
+        )}
+        <ReactionBar item={item} reactions={reactions} busy={busy} tapped={tapped} onReact={react} />
         {item.caption && (
           <div>
             <p className={cn("break-words whitespace-pre-line", !more && "line-clamp-2")}>
@@ -237,18 +242,21 @@ export function ReelsFeed({
   reactions,
   busy,
   onToggle,
+  onOpen,
 }: {
   items: ReelItem[];
   reactions: ReelReaction[];
   /** The item key and reaction id being saved. */
   busy: { key: string; id: string } | null;
   onToggle: (item: ReelItem, reaction: string, on: boolean) => void;
+  /** Gallery: opens the pitch viewer on this item. */
+  onOpen?: (item: ReelItem) => void;
 }) {
   const now = useMinute();
   return (
     <div role="feed" aria-label="Feed" className="mx-auto w-full max-w-xl space-y-4">
       {items.map((it) => (
-        <ReelCard key={it.key} item={it} reactions={reactions} busy={busy?.key === it.key ? busy.id : null} now={now} onToggle={(id, on) => onToggle(it, id, on)} />
+        <ReelCard key={it.key} item={it} reactions={reactions} busy={busy?.key === it.key ? busy.id : null} now={now} onToggle={(id, on) => onToggle(it, id, on)} onOpen={onOpen ? () => onOpen(it) : undefined} />
       ))}
     </div>
   );

@@ -2,7 +2,7 @@
 // Not part of CI. Needs the API and the web running with seeded data (DEMO01, EQ6L7M, JUR001, ORG001):
 //   API_URL=http://localhost:8000 WEB_URL=http://localhost:3172 \
 //   node scripts/mobile/reels-shots.mjs <outDir> [widths=375,1440] [states=0|1]
-// states=1 also shoots the expanded caption, a selected reaction, the video poster and both publish dialogs.
+// states=1 also shoots the pitch viewer (video, deck page, next pitch) and the pitch dialog.
 import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 import { openScreen } from "./shots.mjs";
@@ -14,43 +14,33 @@ const HEIGHT = { 375: 800, 1440: 900 };
 const HIDE = "nextjs-portal,[data-next-badge-root]{display:none!important}";
 
 const SCREENS = [
-  ["social-equipo", "DEMO01", "/equipo/social"],
   ["galeria-equipo", "DEMO01", "/equipo/galeria"],
   ["galeria-jurado", "JUR001", "/galeria"],
 ];
 
-const card = (p, n = 0) => p.locator("[data-reel]").nth(n);
-/** Scroll card n to just under the sticky header. */
-const rest = async (p, n = 0) => {
-  await p.evaluate((i) => document.querySelectorAll("[data-reel]")[i].scrollIntoView({ block: "start" }), n);
-  await p.evaluate(() => window.scrollBy(0, -80));
-  await p.waitForTimeout(500);
+const open = async (p, n = 0) => {
+  await p.getByRole("button", { name: /^Ver pitch/ }).nth(n).click();
+  await p.getByRole("dialog").waitFor();
 };
 
 /** [name, screen, action(page)] */
 const STATES = [
-  ["social-ver-mas", "social-equipo", async (p) => {
-    const more = p.getByRole("button", { name: "ver más" }).first();
-    await more.scrollIntoViewIfNeeded();
-    await more.click();
-    await p.evaluate(() => window.scrollBy(0, 160));
+  ["galeria-visor-video", "galeria-equipo", async (p) => {
+    await open(p, 0);
+    await p.getByRole("button", { name: /^Reproducir/ }).click();
+    await p.waitForTimeout(3500);
   }],
-  ["social-reaccion", "social-equipo", async (p) => {
-    await rest(p, 0);
-    await card(p, 0).locator("button[aria-pressed=false]:not([disabled])").first().click();
-    await p.waitForTimeout(100);
+  ["galeria-visor-deck", "galeria-equipo", async (p) => {
+    await open(p, 0);
+    await p.keyboard.press("ArrowRight");
+    await p.waitForSelector("[role=dialog] img", { timeout: 20000 });
+    await p.waitForTimeout(800);
   }],
-  ["galeria-poster", "galeria-equipo", async (p) => rest(p, 0)],
-  ["galeria-reaccion", "galeria-equipo", async (p) => {
-    // the second card another team can be reacted to (the viewer's own team is read-only)
-    const c = p.locator("[data-reel]:has(button[aria-pressed=false]:not([disabled]))").nth(1);
-    await c.evaluate((el) => el.scrollIntoView({ block: "start" }));
-    await p.evaluate(() => window.scrollBy(0, -80));
-    await p.waitForTimeout(500);
-    await c.locator("button[aria-pressed=false]:not([disabled])").first().click();
-    await p.waitForTimeout(100);
+  ["galeria-visor-otro-pitch", "galeria-equipo", async (p) => {
+    await open(p, 0);
+    await p.keyboard.press("ArrowDown");
+    await p.waitForTimeout(800);
   }],
-  ["social-modal", "social-equipo", async (p) => p.getByRole("button", { name: "Publicar", exact: true }).first().click()],
   ["galeria-modal", "galeria-equipo", async (p) => p.getByRole("button", { name: /pitch/ }).first().click()],
 ];
 

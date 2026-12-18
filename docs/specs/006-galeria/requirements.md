@@ -19,7 +19,7 @@ Spec 005 (guided journey, PR #112) is on `main` now; this stayed a separate shor
 
 | ID | Requirement |
 | --- | --- |
-| FR-01 | `GET /gallery` returns teams that have at least one listed item, grouped by team: name, vertical, pitch line and items (published pitch, social posts), each with reaction counts and the viewer's own reactions. |
+| FR-01 | `GET /gallery` returns teams that have at least one listed item, grouped by team: name, vertical, pitch line and items (published pitch, social posts), each with reaction counts and the viewer's own reactions. The API keeps returning posts; the web shows only the published pitches (owner decision, 18 Dec): social posts live in the Social tab. |
 | FR-02 | Visibility is enforced in the API, not the UI. While closed, a team token gets 403 on listing, reacting and the deck download. Each refusal is written to `audit_event` (`gallery_denied`); each switch change too (`gallery_switch`). |
 | FR-03 | `POST /organizer/gallery {open}` flips the switch (organizer only). `GET /gallery/status` tells the web app whether to show the entry point and does not log. |
 | FR-04 | A team publishes its pitch with `POST /gallery/pitch`: a pitch line (≤ 140 chars), the current deck as a snapshot and/or an https video link. `DELETE /gallery/pitch` unpublishes. Both are append-only (`gallery_entry`). Publishing is allowed any time; it shows once the gallery opens. |

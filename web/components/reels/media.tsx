@@ -1,7 +1,8 @@
 "use client";
 
 import { ExternalLink, Play } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getDeck } from "@/components/reels/deck";
 import { Button } from "@/components/ui/button";
 import type { Media } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 /** Locked down: the embed can run its own scripts and open its own links, nothing else. */
 const SANDBOX = "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms";
 
-export function EmbedFrame({ media, title }: { media: Media; title: string }) {
+export function EmbedFrame({ media, title, autoFocus = false }: { media: Media; title: string; autoFocus?: boolean }) {
   const [on, setOn] = useState(false);
   if (on && media.embed)
     return (
@@ -36,7 +37,7 @@ export function EmbedFrame({ media, title }: { media: Media; title: string }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={media.poster} alt="" className="absolute inset-0 size-full object-cover" referrerPolicy="no-referrer" loading="lazy" />
       ) : null}
-      <Button type="button" variant="secondary" size="icon-lg" className="relative rounded-full border-border" aria-label={`Reproducir: ${title}`}>
+      <Button type="button" variant="secondary" size="icon-lg" className="relative rounded-full border-border" aria-label={`Reproducir: ${title}`} autoFocus={autoFocus}>
         <Play className="size-5 fill-current" aria-hidden />
       </Button>
       {!media.poster && <span className="relative text-sm text-muted-foreground">{media.label}</span>}
@@ -67,3 +68,36 @@ export function LinkCard({ media, url }: { media: Media | null; url: string }) {
 }
 
 export const frameClass = (media: Media | null) => cn(media?.embed ? (media.tall ? "aspect-[4/5]" : "aspect-video") : "");
+
+/**
+ * What a pitch card shows before it is opened: the video poster, or the first deck page, with a play
+ * button. Nothing loads from a third party but the YouTube thumbnail. Clicking anywhere opens the viewer.
+ */
+export function PitchCover({ media, teamId, version, hasDeck, near, onOpen }: { media: Media | null; teamId: string; version: string; hasDeck: boolean; near: boolean; onOpen: () => void }) {
+  const [first, setFirst] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hasDeck || media?.poster || !near) return;
+    let live = true;
+    getDeck(teamId, version)
+      .then((d) => d.page(1, 720))
+      .then((u) => live && setFirst(u), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [hasDeck, media?.poster, near, teamId, version]);
+  const image = media?.poster ?? first;
+  const parts = [media ? "Video" : null, hasDeck ? "Deck" : null].filter(Boolean).join(" + ");
+  return (
+    <div className="relative grid aspect-video w-full cursor-pointer place-items-center bg-muted" onClick={onOpen}>
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" className={cn("absolute inset-0 size-full", media?.poster ? "object-cover" : "object-contain")} referrerPolicy="no-referrer" loading="lazy" />
+      )}
+      {!image && <span className="absolute bottom-3 left-3 text-sm text-muted-foreground">{media?.label ?? "Deck"}</span>}
+      <span className="relative grid size-12 place-items-center rounded-full border bg-background/80 text-foreground" aria-hidden>
+        <Play className="size-5 fill-current" />
+      </span>
+      {parts && <span className="absolute right-2 bottom-2 rounded-full border bg-background/90 px-2 py-0.5 text-sm text-muted-foreground">{parts}</span>}
+    </div>
+  );
+}

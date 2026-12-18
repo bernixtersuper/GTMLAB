@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Empty, Failed, Panel } from "@/components/kit";
 import { PublishButton, ReelsFeed, ReelsSkeleton, type ReelItem } from "@/components/reels/feed";
+import { PitchViewer } from "@/components/reels/pitch-viewer";
 import { PitchDialog } from "@/components/reels/publish-dialogs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogConfirmFooter, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -77,6 +78,7 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
   const mine = useApi<MyPitch>(canPublish ? "/gallery/pitch" : null);
   const [busy, setBusy] = useState<{ key: string; id: string } | null>(null);
   const [editing, setEditing] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const { reload } = gallery;
 
   async function toggle(it: ReelItem, reaction: string, on: boolean) {
@@ -96,18 +98,19 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
   const g = gallery.data;
   const items = useMemo<ReelItem[]>(() => {
     if (!g) return [];
+    // spec 006 FR-01 (owner decision, 18 Dec): the gallery shows pitches only; posts live in Social
     return g.teams.flatMap((t) => {
       const v = verticals.data?.verticals.find((x) => x.id === t.team.vertical) ?? null;
       const own = t.team.id === g.own_team_id;
-      return t.items.map((it) => ({
+      return t.items.filter((it) => it.kind === "pitch").map((it) => ({
         key: it.key,
         team: { id: t.team.id, name: t.team.name },
         vertical: v,
         kind: KIND_ES[it.kind] ?? it.kind,
         own,
-        caption: it.kind === "pitch" ? t.pitch_line : (it.caption ?? ""),
-        url: it.kind === "pitch" ? (it.video_url ?? null) : (it.url ?? null),
-        hasDeck: it.kind === "pitch" && Boolean(it.has_deck),
+        caption: t.pitch_line,
+        url: it.video_url ?? null,
+        hasDeck: Boolean(it.has_deck),
         createdAt: it.created_at,
         reactions: it.reactions,
         mine: it.mine,
@@ -124,7 +127,7 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
         <div className="min-w-0 max-w-3xl flex-1 basis-64">
           <h1 className="text-3xl">Galería</h1>
           <p className="mt-2 text-muted-foreground">
-            Lo que los equipos publicaron: sus pitches, reels y videos. Reaccioná a lo que más te gustó. Las reacciones son para darse aliento: no suman puntos ni arman ningún ranking.
+            Los pitches que publicaron los equipos. Mirá el video y el deck, y reaccioná a lo que más te gustó. Las reacciones son para darse aliento: no suman puntos ni arman ningún ranking.
           </p>
         </div>
         {canPublish && <PublishButton label={publishLabel} onClick={open} />}
@@ -141,9 +144,12 @@ export function GalleryView({ canSwitch = false, canPublish = false }: { canSwit
       ) : !g ? (
         <ReelsSkeleton />
       ) : items.length === 0 ? (
-        <Empty title="Todavía no hay nada publicado">Cuando un equipo publique su pitch o un video, aparece acá.</Empty>
+        <Empty title="Todavía no hay pitches publicados">Cuando un equipo publique su pitch, aparece acá. Los reels y videos sueltos están en Social.</Empty>
       ) : (
-        <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} />
+        <>
+          <ReelsFeed items={items} reactions={reactions} busy={busy} onToggle={toggle} onOpen={(it) => setViewing(it.key)} />
+          <PitchViewer items={items} openKey={viewing} reactions={reactions} busy={busy} onToggle={toggle} onNavigate={setViewing} onClose={() => setViewing(null)} />
+        </>
       )}
       {canPublish && (
         <PitchDialog

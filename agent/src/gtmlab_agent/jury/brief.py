@@ -7,6 +7,7 @@ brief until the data changes.
 
 import hashlib
 import json
+import logging
 import re
 from datetime import datetime
 from typing import Any
@@ -19,12 +20,23 @@ from gtmlab_agent.llm.gateway import Gateway
 from gtmlab_agent.llm.types import Message
 from gtmlab_agent.timeline import team_timeline
 
+log = logging.getLogger(__name__)
 CITE = re.compile(r"\[((?:[dcls]|case):[A-Za-z0-9-]+|form:v\d+)\]")
 # Sentences that tell a decision need a citation even without a number.
 DECISION_WORDS = re.compile(
     r"\b(decidi|decidier|eligi|eligier|pivote|cambi|descart|optaron|apostaron)", re.IGNORECASE
 )
+# A candidate sentence end: terminal punctuation, then whitespace. `sentences` drops the ones that
+# follow an abbreviation or an ellipsis (#184: "1.4% conversión vs. 3.1% [l:2]" is one sentence).
+# Decimals ("1.4%", "3,1 %") never match, since no whitespace follows their separator.
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+ABBREVIATIONS = frozenset(
+    {"vs", "etc", "aprox", "approx", "ej", "sr", "sra", "srta", "dr", "dra", "ee", "uu", "nro"}
+    | {"núm", "pág", "cf", "máx", "mín", "prom", "cía", "dto"}
+)
+LAST_WORD = re.compile(r"([^\W\d_]+)\.$")  # letters only: "en 2026. Luego" does end
+LIST_MARKER = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
+ONLY_CITES = re.compile(rf"^(?:\s*{CITE.pattern}[\s.,;:)]*)+$")
 
 
 class BriefRejected(Exception):
@@ -167,6 +179,55 @@ def render_input(rows: list[dict[str, Any]]) -> str:
     return f"<timeline_data>\n{payload}\n</timeline_data>"
 
 
+def sentences(line: str) -> list[str]:
+    """Split one line into sentences. An abbreviation ("vs.", "p. ej.", "EE. UU."), a single
+    letter or an ellipsis before the space does not end a sentence, and a fragment that is only
+    citations ("... unidades. [l:2]") belongs to the sentence before it."""
+    out: list[str] = []
+    start = 0
+    for m in SENTENCE_END.finditer(line):
+        head = line[start : m.start()]
+        word = LAST_WORD.search(head)
+        if head.endswith("..") or (
+            word and (len(word.group(1)) == 1 or word.group(1).lower() in ABBREVIATIONS)
+        ):
+            continue
+        out.append(head)
+        start = m.end()
+    out.append(line[start:])
+    merged: list[str] = []
+    for s in out:
+        if merged and ONLY_CITES.match(s):
+            merged[-1] = f"{merged[-1]} {s}"
+        else:
+            merged.append(s)
+    return merged
+
+
+def _sentence_problems(sentence: str, allowed: set[str]) -> list[str]:
+    unknown = [k for k in CITE.findall(sentence) if k not in allowed]
+    bare = CITE.sub("", sentence)
+    needs = re.search(r"\d", bare) or DECISION_WORDS.search(bare)
+    if needs and not CITE.search(sentence):
+        return [f'Falta la cita en: "{sentence.strip()}"']
+    return [
+        f"La clave [{k}] no está en los datos; usá solo claves del campo cite." for k in unknown
+    ]
+
+
+def _content_lines(text: str) -> list[tuple[str, str, list[str]]]:
+    """(line, list marker, sentences) for each non-heading, non-empty line."""
+    out = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        marker = LIST_MARKER.match(line)
+        prefix = marker.group(0) if marker else ""
+        out.append((raw, prefix, sentences(line[len(prefix) :])))
+    return out
+
+
 def check(text: str, allowed: set[str]) -> list[str]:
     """Problems with the brief: unknown citation keys, and claims without a citation."""
     problems = [
@@ -174,16 +235,32 @@ def check(text: str, allowed: set[str]) -> list[str]:
         for k in dict.fromkeys(CITE.findall(text))
         if k not in allowed
     ]
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        for sentence in SENTENCE_END.split(line):
-            bare = CITE.sub("", sentence)
-            needs = re.search(r"\d", bare) or DECISION_WORDS.search(bare)
-            if needs and not CITE.search(sentence):
-                problems.append(f'Falta la cita en: "{sentence.strip()}"')
+    for _, _, parts in _content_lines(text):
+        for sentence in parts:
+            problems += [p for p in _sentence_problems(sentence, allowed) if p.startswith("Falta")]
     return problems
+
+
+def drop_uncited(text: str, allowed: set[str]) -> tuple[str, int]:
+    """The brief without the sentences that fail the check, and how many were dropped. FR-13 asks
+    that every sentence with a number or decision be cited: dropping the ones that are not keeps
+    that true for the brief the jury reads (#184)."""
+    lines: list[str] = []
+    dropped = 0
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            lines.append(raw)
+            continue
+        marker = LIST_MARKER.match(line)
+        prefix = marker.group(0) if marker else ""
+        parts = sentences(line[len(prefix) :])
+        kept = [s for s in parts if not _sentence_problems(s, allowed)]
+        dropped += len(parts) - len(kept)
+        if kept:
+            indent = raw[: len(raw) - len(raw.lstrip())]
+            lines.append(indent + prefix + " ".join(s.strip() for s in kept))
+    return "\n".join(lines).strip(), dropped
 
 
 async def team_exists(pool: Pool, team_id: str) -> bool:
@@ -228,6 +305,14 @@ async def get_or_create_brief(pool: Pool, gateway: Gateway, team_id: str) -> dic
                 {"role": "assistant", "content": [{"type": "text", "text": text}]},
                 {"role": "user", "content": [{"type": "text", "text": feedback}]},
             ]
+    # Both tries failed. Serve the last one without its uncited sentences rather than a 502, as
+    # long as some cited content is left; otherwise nothing is stored (#184).
+    trimmed, dropped = drop_uncited(text, allowed)
+    if _content_lines(trimmed) and not check(trimmed, allowed):
+        log.warning(
+            "brief for %s served without %d uncited sentences: %s", team_id, dropped, problems
+        )
+        return await _store(pool, ctx, team_id, digest, trimmed)
     raise BriefRejected(problems)
 
 

@@ -201,3 +201,68 @@ def test_002_fr19_invented_case_or_form_key_is_rejected(make, team_with_case):
     assert r.status_code == 502 and len(fake.calls) == 2
     feedback = json.dumps(fake.calls[1]["messages"][-1], ensure_ascii=False)
     assert "form:v9" in feedback and "case:nope" in feedback
+
+
+# ---- #184: abbreviations and decimals do not end a sentence ----
+
+ALLOWED = {"l:2", "l:3", "d:1"}
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        # the exact sentences Opus wrote in the Bedrock dry run (#184)
+        "Detectaron zona fría en GBA Sur (1.4% conversión vs. 3.1% en CABA [l:2]).",
+        "La caída de PMF de 53% a 30% ... [l:3]",
+        "Convierten 3,1 % en CABA, p. ej. en el segundo lanzamiento [l:2].",
+        "Probaron precio, canales, etc. y vendieron 40 unidades [l:2].",
+        "Llegaron a aprox. 2100 personas [l:2].",
+        "La Sra. Gómez y el Sr. Paz compraron 2 veces [l:3].",
+        "Compararon con EE. UU. donde el CAC es USD 50 [l:2].",
+        "Vendieron 40 unidades. [l:2]",
+        "1. Bajaron el precio a 9 [l:2].",
+    ],
+)
+def test_184_fr13_abbreviations_and_decimals_keep_the_sentence_whole(sentence):
+    from gtmlab_agent.jury.brief import check
+
+    assert check(sentence, ALLOWED) == []
+
+
+def test_184_fr13_a_real_uncited_sentence_is_still_caught():
+    from gtmlab_agent.jury.brief import check
+
+    text = (
+        "Detectaron zona fría en GBA Sur (1.4% conversión vs. 3.1% [l:2]). "
+        "Después vendieron 40 unidades más."
+    )
+    assert check(text, ALLOWED) == ['Falta la cita en: "Después vendieron 40 unidades más."']
+    assert check("Llegaron a 2026. Decidieron bajar el precio.", ALLOWED) == [
+        'Falta la cita en: "Llegaron a 2026."',
+        'Falta la cita en: "Decidieron bajar el precio."',
+    ]
+
+
+def test_184_fr13_after_the_regeneration_uncited_sentences_are_dropped_not_502(make):
+    def script(messages):
+        key = next(
+            k for k in CITE_KEYS.findall(messages[0]["content"][0]["text"]) if k.startswith("d:")
+        )
+        return text_reply(
+            "## Problema\n"
+            f"El equipo eligió su ICP con 30 encuestas [{key}]. Tuvieron 40 ventas sin dato.\n"
+            "## Tracción\n"
+            "- Vendieron 12 unidades en GBA Sur."
+        )
+
+    c, fake = make(script)
+    new_decision(c)
+    r = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01"))
+    assert r.status_code == 200, r.text
+    body = r.json()["body_md"]
+    assert len(fake.calls) == 2  # the first try plus one regeneration, as before
+    assert "eligió su ICP con 30 encuestas [d:" in body
+    assert "40 ventas" not in body and "12 unidades" not in body
+    # a second juror reads the same stored brief
+    again = c.get("/jury/teams/team-b/brief", headers=auth(c, "ORG001")).json()
+    assert again["cached"] is True and again["body_md"] == body

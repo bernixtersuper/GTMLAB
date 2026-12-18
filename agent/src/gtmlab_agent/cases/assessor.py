@@ -1,12 +1,15 @@
 """Advisory assessment of a case resolution (spec 002 FR-09, same rules as 001 FR-07).
 
 The result goes to `case_assessment`, which only staff roles can read (ADR-0004). It never changes
-a resolution or a ruling. Failures are logged and leave the juror without a suggestion.
+a resolution or a ruling. Failures are logged; a juror who later finds no assessment starts one
+more try (`backfill`, #183).
 """
 
+import asyncio
 import json
 import logging
 import re
+import time
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -140,6 +143,62 @@ async def assess_resolution(
                 (res["team_id"], team_text(res)[:500]),
             )
     return out.model_dump()
+
+
+# One assessment at a time per resolution, and a failed one is not retried from a read for a
+# while (one ECS task, so process memory is enough). Holds the tasks so they are not collected.
+BACKFILL_COOLDOWN_S = 120.0
+_running: set[str] = set()
+_last_try: dict[str, float] = {}
+_tasks: set[asyncio.Task[Any]] = set()
+
+
+def assessing(resolution_id: str) -> bool:
+    return resolution_id in _running
+
+
+def _claim(resolution_id: str) -> bool:
+    """Synchronous, so two requests on the event loop can never both claim one resolution."""
+    if resolution_id in _running:
+        return False
+    _running.add(resolution_id)
+    _last_try[resolution_id] = time.monotonic()
+    return True
+
+
+async def _assess_claimed(
+    pool: Pool, gateway: Gateway, resolution_id: str
+) -> dict[str, Any] | None:
+    try:
+        async with scoped_tx(pool, SYSTEM_CTX) as conn:
+            if await latest_assessment(conn, resolution_id) is not None:
+                return None
+        return await assess_resolution(pool, gateway, resolution_id)
+    finally:
+        _running.discard(resolution_id)
+
+
+async def assess_once(pool: Pool, gateway: Gateway, resolution_id: str) -> dict[str, Any] | None:
+    """`assess_resolution` unless one is already running for this resolution or it already has
+    an assessment. The submit path and the backfill both go through here."""
+    if not _claim(resolution_id):
+        return None
+    return await _assess_claimed(pool, gateway, resolution_id)
+
+
+def backfill(pool: Pool, gateway: Gateway, resolution_id: str) -> bool:
+    """Start one more assessment in the background for a resolution a juror found without one
+    (#183). Returns whether one is running now. The caller checked that the resolution exists."""
+    if resolution_id in _running:
+        return True
+    last = _last_try.get(resolution_id)
+    if last is not None and time.monotonic() - last < BACKFILL_COOLDOWN_S:
+        return False
+    _claim(resolution_id)
+    task = asyncio.create_task(_assess_claimed(pool, gateway, resolution_id))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return True
 
 
 async def latest_assessment(conn: Any, resolution_id: str) -> dict[str, Any] | None:

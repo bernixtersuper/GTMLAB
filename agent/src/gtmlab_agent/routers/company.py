@@ -19,7 +19,7 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.bodylimit import MAX_DECK_BYTES
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.cases import wording
-from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
+from gtmlab_agent.cases.assessor import assess_once, backfill, latest_assessment
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
@@ -95,7 +95,7 @@ async def resolve(
     except company.InsufficientCash as e:
         raise _no_cash(e) from e
     # FR-09: advisory assessment after the response; skipped silently if the agent is off
-    background.add_task(assess_resolution, app.state.pool, app.state.gateway, out["id"])
+    background.add_task(assess_once, app.state.pool, app.state.gateway, out["id"])
     return out
 
 
@@ -439,18 +439,32 @@ async def team_decisions(team_id: str, ctx: Staff, request: Request) -> list[dic
 
 
 CASE_ASSESSMENT_OFF = f"{AI_PAUSED_NOTE} Sugerencia no disponible: decidí con la evidencia."
+CASE_ASSESSMENT_PENDING = (
+    "La sugerencia de la IA se está generando. Volvé a abrir el caso en un minuto para verla."
+)
 
 
 @router.get("/jury/case-resolutions/{resolution_id}/assessment")
 async def resolution_assessment(
     resolution_id: str, ctx: Publisher, request: Request
 ) -> dict[str, Any] | None:
-    """AI suggestion for a resolution, or null (FR-09). Jurors and organizers only, never teams."""
-    async with scoped_tx(request.app.state.pool, ctx) as conn:
+    """AI suggestion for a resolution, or null (FR-09). Jurors and organizers only, never teams.
+    A resolution without one (the call was throttled, #183) gets one more try in the background."""
+    app = request.app
+    async with scoped_tx(app.state.pool, ctx) as conn:
         found = await latest_assessment(conn, resolution_id)
-    if found is None and not await request.app.state.gateway.agent_enabled():
+        exists = found is not None or bool(
+            await (
+                await conn.execute(
+                    "select 1 from case_resolution where id::text = %s", (resolution_id,)
+                )
+            ).fetchone()
+        )
+    if found is None and not await app.state.gateway.agent_enabled():
         # the jury rules without it; the web shows the note instead of an empty card (#162)
         return {"available": False, "note": CASE_ASSESSMENT_OFF}
+    if found is None and exists and backfill(app.state.pool, app.state.gateway, resolution_id):
+        return {"available": False, "note": CASE_ASSESSMENT_PENDING}
     return found
 
 

@@ -115,7 +115,13 @@ async def test_002_fr09_malformed_output_not_stored_and_text_is_untrusted(client
     bad = Gateway(pool, FakeLLM(lambda m: text_reply('{"nope": 1}')), spend_cap_usd=Decimal(1000))
     await bad.set_agent_enabled(True, by="test")
     assert await assess_resolution(pool, bad, res["id"]) is None
-    assert client.get(url(res), headers=auth(client, "JURY01")).json() is None
+    async with pool.connection() as conn:
+        n = await (
+            await conn.execute(
+                "select count(*) n from case_assessment where resolution_id = %s", (res["id"],)
+            )
+        ).fetchone()
+    assert n["n"] == 0
     fake = fake_for(GOOD)
     g = Gateway(pool, fake, spend_cap_usd=Decimal(1000))
     assert await assess_resolution(pool, g, res["id"]) is not None

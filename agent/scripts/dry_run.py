@@ -2,6 +2,7 @@
 
     make dry-run                          # or: cd agent && uv run python scripts/dry_run.py
     make dry-run ARGS="--keep --seed 7"
+    make dry-run ARGS="--backend bedrock"   # real model, real spend (see below)
 
 It creates a fresh database (`gtmlab_dryrun` on the shared Postgres at :5433), starts the API on
 its own port (8199) with the fake LLM and a fake event clock, and plays one compressed night
@@ -22,8 +23,16 @@ the jury total, engine ranking, p95 per endpoint); a failed assertion is recorde
 on, so one run finds as many problems as it can. The exit code is 1 when anything failed. The
 database is dropped at the end unless `--keep`.
 
-Nothing leaves the machine: the API runs with `GTMLAB_LLM_BACKEND=fake` and a guard that refuses
-any connection to a non-loopback address.
+By default nothing leaves the machine: the API runs with `GTMLAB_LLM_BACKEND=fake` and a guard that
+refuses any connection to a non-loopback address.
+
+`--backend bedrock` plays the same night against the real model, with the production settings (the
+models and region of infra/variables.tf: Sonnet 4.6 fast, Opus 4.6 smart, sa-east-1) and local AWS
+credentials. THIS SPENDS REAL MONEY: expect a few USD for one run. The guard then also lets the API
+resolve and reach the Bedrock runtime and STS endpoints, and still refuses everything else. The
+in-app spend cap is raised so the run is never paused. Every call through the LLM gateway is timed
+and checked (structured output, non-empty, voseo), and the report adds a per-feature table with the
+total from the app's own spend accounting.
 """
 
 import argparse
@@ -43,6 +52,7 @@ import threading
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +66,11 @@ ADMIN_DSN = os.environ.get(
     "TEST_ADMIN_DATABASE_URL", "postgresql://gtmlab:gtmlab@localhost:5433/postgres"
 )
 JWT_SECRET = "dry-run-secret-not-for-prod-0000000"
+PROD_REGION = "sa-east-1"
+PROD_MODEL_FAST = "global.anthropic.claude-sonnet-4-6"  # infra/variables.tf model_fast
+PROD_MODEL_SMART = "global.anthropic.claude-opus-4-6-v1"  # infra/variables.tf model_smart
+SPEND_CAP_USD = 100000  # GTMLAB_SPEND_CAP_USD (and its max): the run must never be paused
+HTTP_TIMEOUT_S = 300  # Opus with thinking can take a minute on a brief
 TZ = "-03:00"
 CLOCKS = {
     "P1": f"2026-12-18T20:35:00{TZ}",
@@ -117,16 +132,99 @@ def _fake_script(messages: list[dict[str, Any]], tools: list[dict[str, Any]] | N
     return dev_fake(messages, tools)  # type: ignore[arg-type]
 
 
-def serve(port: int) -> None:
-    """The API as the dry run runs it: fake backend, loopback connections only."""
+# Hosts the API may reach with `--backend bedrock`: the Bedrock runtime and STS, nothing else.
+BEDROCK_HOSTS = re.compile(
+    r"^(bedrock-runtime(-fips)?\.[a-z0-9-]+\.amazonaws\.com|sts(-fips)?(\.[a-z0-9-]+)?\.amazonaws\.com)$"
+)
+# Free-text roles whose output a person reads in Spanish (voseo check). The structured ones
+# (classifier, survey_options, assessor) are JSON, checked on their shape.
+TEXT_ROLES = ("brief", "jury_qa", "market_chat", "influencer", "case_wording")
+JSON_ROLES = ("classifier", "survey_options", "assessor")
+LLM_ROLES = (*TEXT_ROLES, *JSON_ROLES)
+# Tuteo forms that voseo replaces (tenés, podés, querés, sos...). "estás" and "tu" are also voseo.
+TUTEO = re.compile(
+    r"\b(tú|tienes|puedes|quieres|piensas|necesitas|debes|sabes|eres|haces|vienes|decides|"
+    r"prefieres|crees|pagas tú|dime|cuéntame|revisa tus)\b",
+    re.I,
+)
+VOSEO = re.compile(r"\b(vos|tenés|podés|querés|pensás|necesitás|sabés|sos|hacés|elegí|fijate|mirá|decidí)\b", re.I)  # fmt: skip
+
+
+def _guard_network(allow_bedrock: bool) -> None:
+    """Refuse every non-loopback connection; with `allow_bedrock`, let BEDROCK_HOSTS through."""
     real_connect = socket.socket.connect
+    real_getaddrinfo = socket.getaddrinfo
+    allowed: set[str] = set()
+
+    def is_loopback(host: str) -> bool:
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return host == "localhost"
+
+    def getaddrinfo(host: Any, *a: Any, **kw: Any) -> Any:
+        if isinstance(host, bytes):
+            host = host.decode()
+        if host is None or is_loopback(host):
+            return real_getaddrinfo(host, *a, **kw)
+        if allow_bedrock and BEDROCK_HOSTS.match(str(host)):
+            infos = real_getaddrinfo(host, *a, **kw)
+            allowed.update(i[4][0] for i in infos)
+            return infos
+        try:  # an IP literal goes through to connect(), which decides
+            ipaddress.ip_address(host)
+            return real_getaddrinfo(host, *a, **kw)
+        except ValueError:
+            raise RuntimeError(f"dry run: refusing non-local connection to {host}") from None
 
     def guarded(self: socket.socket, address: Any) -> Any:
-        if isinstance(address, tuple) and not ipaddress.ip_address(address[0]).is_loopback:
+        if isinstance(address, tuple) and not is_loopback(address[0]) and address[0] not in allowed:
             raise RuntimeError(f"dry run: refusing non-local connection to {address[0]}")
         return real_connect(self, address)
 
+    socket.getaddrinfo = getaddrinfo  # type: ignore[assignment]
     socket.socket.connect = guarded  # type: ignore[method-assign]
+
+
+def _record_llm_calls(path: str) -> None:
+    """Wrap `Gateway.complete`: one JSON line per call with role, latency, outcome and the text."""
+    from gtmlab_agent.llm.gateway import Gateway
+
+    real = Gateway.complete
+    lock = threading.Lock()
+
+    def write(row: dict[str, Any]) -> None:
+        with lock, open(path, "a") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    async def timed(self: Any, *, role: str, **kw: Any) -> Any:
+        t0 = time.perf_counter()
+        row: dict[str, Any] = {"role": role, "team": getattr(kw.get("ctx"), "team_id", None)}
+        row["structured"] = bool(kw.get("output_format"))
+        try:
+            r = await real(self, role=role, **kw)
+        except BaseException as e:
+            row |= {"ms": (time.perf_counter() - t0) * 1000, "ok": False, "error": repr(e)[:300]}
+            raise
+        else:
+            row |= {
+                "ms": (time.perf_counter() - t0) * 1000,
+                "ok": True,
+                "stop": r.stop_reason,
+                "text": r.text[:4000],
+                "usd": str(r.usd),
+            }
+            return r
+        finally:
+            write(row)
+
+    Gateway.complete = timed  # type: ignore[method-assign]
+
+
+def serve(port: int, backend: str = "fake") -> None:
+    """The API as the dry run runs it: fake backend and loopback only, or Bedrock and the AWS
+    endpoints it needs."""
+    _guard_network(allow_bedrock=backend == "bedrock")
 
     import uvicorn
 
@@ -135,8 +233,10 @@ def serve(port: int) -> None:
     from gtmlab_agent.settings import Settings
 
     settings = Settings()  # type: ignore[call-arg]
-    assert settings.llm_backend == "fake", "the dry run never uses Bedrock"
-    app = create_app(settings, backend=FakeLLM(_fake_script))
+    assert settings.llm_backend == backend, f"expected the {backend} backend"
+    if os.environ.get("GTMLAB_DRYRUN_LLM_LOG"):
+        _record_llm_calls(os.environ["GTMLAB_DRYRUN_LLM_LOG"])
+    app = create_app(settings, backend=FakeLLM(_fake_script) if backend == "fake" else None)
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 
@@ -201,6 +301,35 @@ class Recorder:
             self.notes.append(f"[{self.phase}] {text}")
 
 
+# Endpoints that wait for the model with `--backend bedrock` (survey options, influencer wording,
+# classifier on launch, case wording on read, brief, SSE answers). They get the AI limit instead.
+AI_ENDPOINTS = {
+    "GET /jury/teams/{id}/brief",
+    "POST /surveys",
+    "POST /influencers/approaches",
+    "POST /launches",
+    "GET /cases",
+}
+
+
+def _strings(v: Any) -> list[str]:
+    if isinstance(v, str):
+        return [v]
+    if isinstance(v, dict):
+        return [x for i in v.values() for x in _strings(i)]
+    if isinstance(v, list):
+        return [x for i in v for x in _strings(i)]
+    return []
+
+
+def _sse_text(data: str) -> str:
+    try:
+        v = json.loads(data)
+    except ValueError:
+        return data
+    return v if isinstance(v, str) else ""
+
+
 def pctl(values: list[float], q: float) -> float:
     s = sorted(values)
     return s[min(len(s) - 1, max(0, int(round(q * len(s) + 0.5)) - 1))] if s else 0.0
@@ -212,7 +341,7 @@ class Actor:
     def __init__(self, base: str, rec: Recorder, code: str, label: str):
         self.rec, self.label, self.code = rec, label, code
         self.base = base
-        self.http = httpx.Client(base_url=base, timeout=120)
+        self.http = httpx.Client(base_url=base, timeout=HTTP_TIMEOUT_S)
         self.token = ""
         self.team_id: str | None = None
         self.login()
@@ -247,7 +376,7 @@ class Actor:
                 httpx.RemoteProtocolError,
             ):  # a kept-alive socket the server closed
                 self.http.close()
-                self.http = httpx.Client(base_url=self.base, timeout=120)
+                self.http = httpx.Client(base_url=self.base, timeout=HTTP_TIMEOUT_S)
                 r = self.http.request(method, path, json=json, content=content, headers=h)
         except (httpx.HTTPError, httpx.InvalidURL) as e:
             self.rec.fail("request-error", f"{self.label} {method} {path}: {e!r}")
@@ -371,11 +500,17 @@ class Night:
         self.db = args.db
         self.dsn = ADMIN_DSN.rsplit("/", 1)[0] + "/" + self.db
         self.uploads = tempfile.mkdtemp(prefix="gtmlab-dryrun-")
+        self.bedrock = args.backend == "bedrock"
+        self.llm_log = Path(tempfile.gettempdir()) / f"gtmlab-dryrun-{args.port}-llm.jsonl"
         self.server: subprocess.Popen[bytes] | None = None
         self.log_path = Path(tempfile.gettempdir()) / f"gtmlab-dryrun-{args.port}.log"
         ideas = yaml.safe_load((HERE / "calibration_ideas.yaml").read_text())["ideas"]
         self.teams = make_teams(args.seed, ideas, self.rec)
         self.staff: dict[str, Actor] = {}
+        self.ai_rows: dict[str, list[dict[str, Any]]] = {}
+        self.ai_db: dict[str, tuple[int, Decimal]] = {}
+        self.spend: dict[str, Any] = {}
+        self.voseo_seen: dict[str, int] = defaultdict(int)
         self.snapshots: list[dict[str, set[str]]] = []
         self.sheet: dict[str, dict[str, dict[str, int]]] = {}  # juror -> team -> criterion -> score
         self.weights: dict[str, float] = {}
@@ -408,18 +543,41 @@ class Night:
             "GTMLAB_DATABASE_URL": self.dsn,
             "GTMLAB_ENV": "local",
             "GTMLAB_JWT_SECRET": JWT_SECRET,
-            "GTMLAB_LLM_BACKEND": "fake",
+            "GTMLAB_LLM_BACKEND": self.args.backend,
             "GTMLAB_CLOCK_START": CLOCKS[phase],
             "GTMLAB_UPLOAD_DIR": self.uploads,
             "GTMLAB_CORS_ORIGINS": '["http://localhost:3199"]',
+            "GTMLAB_DRYRUN_LLM_LOG": str(self.llm_log),
         }
-        for var in ("AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
-            env.pop(var, None)
+        if self.bedrock:
+            # What infra/agent.tf sets in the task (variables.tf defaults; terraform.tfvars only
+            # sets llm_backend), except the spend cap: raised so the run is never paused.
+            env |= {
+                "GTMLAB_AWS_REGION": PROD_REGION,
+                "GTMLAB_MODEL_FAST": PROD_MODEL_FAST,
+                "GTMLAB_MODEL_SMART": PROD_MODEL_SMART,
+                "GTMLAB_SPEND_CAP_USD": str(SPEND_CAP_USD),
+                "GTMLAB_SPEND_CAP_MAX_USD": str(SPEND_CAP_USD),
+                # Off in prod by default (Settings); on here so the case wording role is exercised
+                "GTMLAB_CASE_WORDING_LLM": "true",
+            }
+            env.pop("AWS_BEARER_TOKEN_BEDROCK", None)  # it would override the credential chain
+        else:
+            for var in ("AWS_PROFILE", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+                env.pop(var, None)
         log = open(self.log_path, "ab")  # noqa: SIM115 (kept open for the child)
         log.write(f"\n=== {phase} clock {CLOCKS[phase]} ===\n".encode())
         log.flush()
         self.server = subprocess.Popen(
-            [sys.executable, str(Path(__file__).resolve()), "serve", "--port", str(self.args.port)],
+            [
+                sys.executable,
+                str(Path(__file__).resolve()),
+                "serve",
+                "--port",
+                str(self.args.port),
+                "--backend",
+                self.args.backend,
+            ],
             env=env,
             stdout=log,
             stderr=subprocess.STDOUT,
@@ -1291,14 +1449,11 @@ class Night:
         brief = j1.get(f"/jury/teams/{self.teams[0].id}/brief")
         self.rec.check("brief-served", brief.status_code == 200, brief.text[:150])
         j1.get(f"/jury/teams/{self.teams[0].id}/thread")
-        with j1.http.stream(
-            "POST",
-            f"/jury/teams/{self.teams[0].id}/ask",
-            json={"question": "¿Qué decisiones tomaron?"},
-            headers={"Authorization": f"Bearer {j1.token}"},
-        ) as r:
-            body = "".join(r.iter_text())
-        self.rec.check("jury-ask-streams", r.status_code == 200 and "event:" in body, body[:200])
+        ev = self.stream(j1, f"/jury/teams/{self.teams[0].id}/ask", "¿Qué decisiones tomaron?")
+        self.rec.check(
+            "jury-ask-streams", ev["status"] == 200 and "event:" in ev["raw"], ev["raw"][:200]
+        )
+        self.check_sse("jury-ask", ev)
         # juror scores, from what the jury read
         self.score_everyone(companies)
         # a mentor cannot score; a team cannot read scores
@@ -1308,6 +1463,80 @@ class Night:
         self.rec.check("mentor-cannot-score", r.status_code == 403)
         r = self.teams[0].actor.get("/organizer/scores", expect=(403,))
         self.rec.check("team-cannot-read-board", r.status_code == 403)
+
+    def stream(self, who: Actor, path: str, question: str) -> dict[str, Any]:
+        """POST a question and read the SSE answer to the end (token, tool_*, error, done)."""
+        raw: list[str] = []
+        events: list[tuple[str, str]] = []
+        status, first_ms = 0, 0.0
+        t0 = time.perf_counter()
+        try:
+            with who.http.stream(
+                "POST",
+                path,
+                json={"question": question},
+                headers={"Authorization": f"Bearer {who.token}"},
+            ) as r:
+                status = r.status_code
+                event = ""
+                for line in r.iter_lines():
+                    raw.append(line)
+                    if line.startswith("event:"):
+                        event = line.split(":", 1)[1].strip()
+                    elif line.startswith("data:"):
+                        events.append((event, line.split(":", 1)[1].strip()))
+                        if event == "token" and not first_ms:
+                            first_ms = (time.perf_counter() - t0) * 1000
+        except httpx.HTTPError as e:
+            self.rec.fail("request-error", f"{who.label} POST {path}: {e!r}")
+        ms = (time.perf_counter() - t0) * 1000
+        self.rec.timing(endpoint("POST", path) + " (SSE)", status, ms)
+        if first_ms:
+            self.rec.timing(endpoint("POST", path) + " (SSE first token)", status, first_ms)
+        if status >= 500:
+            self.rec.fail("no-5xx", f"{status} on POST {path}")
+        text = "".join(_sse_text(d) for e, d in events if e == "token")
+        return {"status": status, "events": events, "text": text, "ms": ms, "raw": "\n".join(raw)}
+
+    def check_sse(self, name: str, ev: dict[str, Any]) -> None:
+        """An AI answer streamed to the end: 200, tokens, no error event, a final `done`."""
+        kinds = [e for e, _ in ev["events"]]
+        self.rec.check(
+            f"{name}-sse-completes",
+            ev["status"] == 200 and kinds[-1:] == ["done"] and "error" not in kinds,
+            f"status {ev['status']}, events {kinds[-6:]}, {ev['raw'][-300:]}",
+        )
+        if not self.bedrock:
+            return
+        self.rec.check(f"{name}-answer-not-empty", len(ev["text"].strip()) > 20, ev["text"][:200])
+
+    def ai_extras(self) -> None:
+        """The AI features the night above does not reach: the second juror's brief and question,
+        and the consultor chat (organizer and mentor). Real model only: the fake answers are canned."""
+        if not self.bedrock:
+            return
+        j1, j2, org, mentor = (self.staff[k] for k in ("j1", "j2", "org", "mentor"))
+        good = next(t for t in self.teams if t.tier == "good")
+        ghost = next(t for t in self.teams if t.tier == "ghost")
+        for who, team in ((j2, good), (j2, ghost)):
+            r = who.get(f"/jury/teams/{team.id}/brief")
+            self.rec.check("brief-served", r.status_code == 200, r.text[:150])
+        ev = self.stream(j2, f"/jury/teams/{good.id}/ask", "¿Cuál fue su mejor decisión y por qué?")
+        self.check_sse("jury-ask", ev)
+        ev = self.stream(j1, f"/jury/teams/{ghost.id}/ask", "¿Qué hicieron durante la noche?")
+        self.check_sse("jury-ask", ev)
+        for who, name in ((org, "organizer"), (mentor, "mentor")):
+            ev = self.stream(
+                who,
+                "/organizer/market/chat",
+                "¿Cuántas personas de 18 a 25 años hay en el mercado y qué zonas concentran más?",
+            )
+            self.check_sse(f"market-chat-{name}", ev)
+        for t in (good, next(t for t in self.teams if t.tier == "bad")):
+            r = org.get(f"/organizer/teams/{t.id}/classification")
+            self.rec.check(
+                "classification-served", r.status_code == 200 and bool(org.j(r)), r.text[:150]
+            )
 
     def score_everyone(self, companies: dict[str, Any]) -> None:
         j1, j2 = self.staff["j1"], self.staff["j2"]
@@ -1452,6 +1681,7 @@ class Night:
         self.unlock_step()
         self.gallery_flow()
         self.jury()
+        self.ai_extras()
         self.close_and_tiebreak()
         self.isolation_sweep()
         self.snapshot()
@@ -1776,6 +2006,93 @@ class Night:
             "ghost-ranks-last", ghost["rank"] == len(rows), f"ghost rank {ghost['rank']}"
         )
 
+    # ---- AI features: latency, outcome, content checks, spend ----
+
+    def ai_report(self) -> None:
+        """Read what the gateway wrapper logged, check every call, and read the spend from the
+        app's own accounting (`GET /organizer/agent`, the sum of `llm_call.usd`)."""
+        rows = [json.loads(ln) for ln in self.llm_log.read_text().splitlines() if ln.strip()]
+        by: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for r in rows:
+            by[r["role"]].append(r)
+        self.ai_rows = by
+        for role, calls in by.items():
+            for c in calls:
+                where = f"{role} (team {c['team']})"
+                if not c["ok"]:
+                    self.rec.check("ai-call-succeeds", False, f"{where}: {c['error']}")
+                    continue
+                self.rec.check("ai-call-succeeds", True)
+                if not self.bedrock:
+                    continue
+                text = c["text"].strip()
+                self.rec.check("ai-output-not-empty", bool(text), f"{where}: empty")
+                self.rec.check(
+                    "ai-stop-reason",
+                    c["stop"] in ("end_turn", "tool_use", "stop_sequence"),
+                    f"{where}: stopped with {c['stop']}",
+                )
+                strings = [text]
+                if role in JSON_ROLES:
+                    try:
+                        doc = json.loads(text)
+                        ok = isinstance(doc, dict) and bool(doc)
+                        if role == "assessor" and ok:
+                            ok = isinstance(doc.get("rationale"), str) and isinstance(
+                                doc.get("injection_suspected"), bool
+                            )
+                            strings = _strings(doc)
+                        else:
+                            strings = []
+                    except ValueError:
+                        ok = False
+                    self.rec.check("ai-structured-valid", ok, f"{where}: {text[:200]}")
+                bad = [m.group(0) for s_ in strings if (m := TUTEO.search(s_))]
+                self.rec.check("ai-voseo", not bad, f"{where}: tuteo {bad[:3]} in {text[:240]!r}")
+                if any(VOSEO.search(s_) for s_ in strings):
+                    self.voseo_seen[role] += 1
+        if self.bedrock:
+            for role in LLM_ROLES:
+                self.rec.check(
+                    f"ai-feature-exercised:{role}",
+                    bool(by.get(role)),
+                    f"no call to the {role} role during the night",
+                )
+        org = self.staff["org"]
+        st = org.j(org.get("/organizer/agent")) or {}
+        with self.admin() as c:
+            db = {
+                r[0]: (r[1], r[2])
+                for r in c.execute(
+                    "select role, count(*), coalesce(sum(usd), 0) from llm_call group by role"
+                )
+            }
+        self.ai_db = db
+        self.spend = st
+        db_total = sum((v[1] for v in db.values()), Decimal(0))
+        self.rec.check(
+            "ai-spend-accounting-agrees",
+            Decimal(str(st.get("spent_usd", "-1"))) == db_total,
+            f"organizer/agent says {st.get('spent_usd')}, llm_call sums to {db_total}",
+        )
+        self.rec.check(
+            "ai-not-paused",
+            bool(st.get("enabled")) and not st.get("over_cap"),
+            f"the agent was paused: {st}",
+        )
+        ok_calls = sum(1 for r in rows if r["ok"])
+        self.rec.check(
+            "ai-every-call-metered",
+            ok_calls == sum(v[0] for v in db.values()),
+            f"{ok_calls} successful gateway calls vs {sum(v[0] for v in db.values())} llm_call rows",
+        )
+
+    def limit_for(self, ep: str, p95_limit: float) -> float:
+        """The p95 limit of an endpoint: the AI limit for those that wait for the real model."""
+        if self.bedrock and (ep in AI_ENDPOINTS or ep.endswith("(SSE)")):
+            return float(self.args.ai_p95_limit_ms)
+        return p95_limit
+
     def timings_table(self) -> list[tuple[str, int, float, float, float]]:
         out = []
         for ep, vals in self.rec.timings.items():
@@ -1822,11 +2139,46 @@ def render(night: Night, res: dict[str, Any], p95_limit: float, wall: float) -> 
         ]
     lines += ["", "## Response times (ms), slowest p95 first", "", "| endpoint | calls | p50 | p95 | max |", "|---|---|---|---|---|"]  # fmt: skip
     for ep, n, p50, p95, mx in night.timings_table():
-        mark = " ⚠" if p95 > p95_limit else ""
+        mark = " ⚠" if p95 > night.limit_for(ep, p95_limit) else ""
         lines.append(f"| `{ep}` | {n} | {p50:.0f} | {p95:.0f}{mark} | {mx:.0f} |")
     calls = sum(len(v) for v in rec.timings.values())
     five = sum(n for by in rec.statuses.values() for s, n in by.items() if s >= 500)
     lines += ["", f"{calls} calls, {five} answered 5xx.", ""]
+    lines += ["## AI features (LLM gateway)", ""]
+    lines += [f"Backend `{night.args.backend}`."]
+    if night.bedrock:
+        lines += [
+            f"Models: fast `{PROD_MODEL_FAST}`, smart `{PROD_MODEL_SMART}`, region {PROD_REGION}."
+            " Case wording is switched on for the run (off by default in prod).",
+        ]
+    lines += ["", "| feature (role) | calls | p50 ms | p95 ms | max ms | failures | USD |", "|---|---|---|---|---|---|---|"]  # fmt: skip
+    for role in sorted(set(night.ai_rows) | set(LLM_ROLES)):
+        calls = night.ai_rows.get(role, [])
+        ms = [c["ms"] for c in calls]
+        failed = sum(1 for c in calls if not c["ok"])
+        usd = night.ai_db.get(role, (0, Decimal(0)))[1]
+        lines.append(
+            f"| {role} | {len(calls)} | {pctl(ms, 0.5):.0f} | {pctl(ms, 0.95):.0f} | {max(ms, default=0):.0f}"
+            f" | {failed} | {usd:.4f} |"
+        )
+    allms = [c["ms"] for cs in night.ai_rows.values() for c in cs]
+    total_calls = sum(len(cs) for cs in night.ai_rows.values())
+    lines += [
+        f"| **all** | {total_calls} | {pctl(allms, 0.5):.0f} | {pctl(allms, 0.95):.0f} | {max(allms, default=0):.0f}"
+        f" | {sum(1 for cs in night.ai_rows.values() for c in cs if not c['ok'])}"
+        f" | {sum((v[1] for v in night.ai_db.values()), Decimal(0)):.4f} |",
+        "",
+    ]
+    st = night.spend
+    lines += [
+        f"**Total spend (app's own accounting, `GET /organizer/agent`): USD {st.get('spent_usd', '?')}**"
+        f" against a cap of USD {st.get('cap_usd', '?')}; agent enabled: {st.get('enabled')}.",
+        "",
+        "Outputs with a voseo marker (vos, tenés, podés, ...), by role: "
+        + (", ".join(f"{k} {v}" for k, v in sorted(night.voseo_seen.items())) or "none")
+        + ". SSE timings (total and first token) are in the response-times table above.",
+        "",
+    ]
     lines += [
         "## Checks",
         "",
@@ -1858,24 +2210,43 @@ def render(night: Night, res: dict[str, Any], p95_limit: float, wall: float) -> 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument(
+        "--backend",
+        choices=("fake", "bedrock"),
+        default="fake",
+        help="fake (default): offline. bedrock: real model and real spend, prod settings",
+    )
     ap.add_argument("--seed", type=int, default=20261218)
     ap.add_argument("--port", type=int, default=8199)
     ap.add_argument("--db", default="gtmlab_dryrun")
     ap.add_argument("--keep", action="store_true", help="keep the database and uploads at the end")
     ap.add_argument("--p95-limit-ms", type=float, default=2000.0)
+    ap.add_argument(
+        "--ai-p95-limit-ms",
+        type=float,
+        default=60000.0,
+        help="p95 limit for endpoints that wait for the model (bedrock only)",
+    )
     ap.add_argument("--report", default="dry-run-report.md")
     if len(sys.argv) > 1 and sys.argv[1] == "serve":
         sp = argparse.ArgumentParser()
         sp.add_argument("cmd")
         sp.add_argument("--port", type=int, required=True)
-        serve(sp.parse_args().port)
+        sp.add_argument("--backend", choices=("fake", "bedrock"), default="fake")
+        sa = sp.parse_args()
+        serve(sa.port, sa.backend)
         return 0
     args = ap.parse_args()
     night = Night(args)
     t0 = time.time()
     atexit.register(night.stop)
     night.log_path.write_bytes(b"")  # one log per run; the restarts between phases append
-    print(f"Dry run: db {args.db}, API :{args.port}, seed {args.seed}")
+    night.llm_log.write_bytes(b"")
+    print(f"Dry run: db {args.db}, API :{args.port}, seed {args.seed}, backend {args.backend}")
+    if night.bedrock:
+        print(
+            f"  REAL Bedrock calls ({PROD_MODEL_FAST}, {PROD_MODEL_SMART}, {PROD_REGION}): spends money"
+        )
     ok = False
     try:
         night.create_db()
@@ -1900,8 +2271,13 @@ def main() -> int:
         res = night.results()
         night.engine_vs_jury(res["rows"])
         night.check_board()
-        slow = [(ep, p95) for ep, _, _, p95, _ in night.timings_table() if p95 > args.p95_limit_ms]
-        night.rec.check("p95-under-limit", not slow, f"over {args.p95_limit_ms:.0f} ms: {slow}")
+        night.ai_report()
+        slow = [
+            (ep, p95)
+            for ep, _, _, p95, _ in night.timings_table()
+            if p95 > night.limit_for(ep, args.p95_limit_ms)
+        ]
+        night.rec.check("p95-under-limit", not slow, f"over the limit: {slow}")
         night.stop()
         night.server_log_findings()
         report = render(night, res, args.p95_limit_ms, time.time() - t0)

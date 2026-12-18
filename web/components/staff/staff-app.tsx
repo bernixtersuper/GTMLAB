@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, ApiError, getSession, setSession, type Session } from "@/lib/api";
 import { useResource, type JuryTeam, type Vertical } from "@/lib/jury";
 import { ROLE_ES, type AchievementsOverview, type StaffTeam } from "@/lib/staff";
+import { AccountsPanel } from "./accounts";
 import { AgentPanel } from "./agent";
 import { AlliancesPanel } from "./alliances";
 import { DiarioPanel } from "./diario";
@@ -104,11 +105,11 @@ export function StaffApp() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b bg-background">
+      <header className="safe-top sticky top-0 z-30 border-b bg-background">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 lg:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="num text-sm font-semibold tracking-widest text-brand">GTM LAB</span>
-            <span className="font-heading font-semibold">Staff</span>
+            <span className="num text-sm font-semibold tracking-widest whitespace-nowrap text-brand">GTM LAB</span>
+            <span className="font-heading font-semibold max-[359px]:hidden">Staff</span>
             <span className="hidden h-6 w-px bg-border sm:block" />
             <span className="hidden min-w-0 truncate text-muted-foreground sm:inline">{session?.name}</span>
             <Pill tone={isOrganizer ? "accent" : "neutral"}>{ROLE_ES[session?.role ?? ""] ?? session?.role}</Pill>
@@ -123,7 +124,7 @@ export function StaffApp() {
       <main className="mx-auto max-w-7xl px-4 py-6 lg:px-6">
         <Tabs value={tab} onValueChange={setTab} className="gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="max-w-full overflow-x-auto">
+            <div className="scroll-hint max-w-full overflow-x-auto [--hint-bg:var(--background)]">
             <TabsList className="gap-1 border border-section/25 bg-section/10 group-data-horizontal/tabs:h-[3.25rem]">
               <TabsTrigger value="equipos" className={STAFF_TAB}>Equipos</TabsTrigger>
               <TabsTrigger value="puntajes" className={STAFF_TAB}>Puntajes</TabsTrigger>
@@ -132,6 +133,7 @@ export function StaffApp() {
               <TabsTrigger value="alianzas" className={STAFF_TAB}>Alianzas</TabsTrigger>
               <TabsTrigger value="logros" className={STAFF_TAB}>Logros</TabsTrigger>
               <TabsTrigger value="mensajes" className={STAFF_TAB}>Mensajes</TabsTrigger>
+              {isOrganizer && <TabsTrigger value="cuentas" className={STAFF_TAB}>Cuentas</TabsTrigger>}
               {isOrganizer && <TabsTrigger value="agente" className={STAFF_TAB}>Agente</TabsTrigger>}
             </TabsList>
             </div>
@@ -218,6 +220,12 @@ export function StaffApp() {
             </div>
             <MessagesPanel teams={teams ?? []} isOrganizer={isOrganizer} />
           </TabsContent>
+
+          {isOrganizer && (
+            <TabsContent value="cuentas">
+              <AccountsPanel verticalNames={verticalNames} />
+            </TabsContent>
+          )}
 
           {isOrganizer && (
             <TabsContent value="agente" className="space-y-4">

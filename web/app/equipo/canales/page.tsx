@@ -27,7 +27,7 @@ function Performance({ launches }: { launches: Launch[] }) {
   const cac = (r: (typeof rows)[number]) =>
     r.channel === WORD_OF_MOUTH || r.spend_usd === 0 ? "Gratis" : r.buyers > 0 ? usd(r.cac) : "-";
   return (
-    <Panel className="overflow-x-auto p-0">
+    <Panel className="scroll-hint overflow-x-auto p-0">
       <Table>
         <TableHeader>
           <TableRow>
@@ -82,7 +82,7 @@ function Roster({ cat, zones }: { cat: ChannelCatalogue; zones: string[] }) {
                   {i.interest_label_es}, {num(i.followers)} seguidores, {i.zones == null ? "todo el país" : i.zones.join(", ")}
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-sm">
+              <div className="flex items-center gap-3 text-sm max-sm:flex-wrap">
                 {off && <Pill tone="warning">Fuera de tus zonas</Pill>}
                 {dealOf(i.id) ? (
                   <Pill tone="success">Acuerdo: {usd(dealOf(i.id)?.price_usd ?? 0)}</Pill>

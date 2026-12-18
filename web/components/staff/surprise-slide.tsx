@@ -205,7 +205,7 @@ function SlideBody({ s }: { s: SurpriseSlide }) {
 
       <section>
         <h2 className="text-sm font-semibold text-muted-foreground">Antes y después</h2>
-        <div className="overflow-x-auto">
+        <div className="scroll-hint overflow-x-auto">
         <table className="mt-1 w-full border-collapse">
           <thead>
             <tr className="text-left text-sm text-muted-foreground">

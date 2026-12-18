@@ -17,3 +17,7 @@ Enforcement doesn't rely on estimates:
 
 - **Claude Opus 5.5 everywhere:** best quality, but about 4× Sonnet and 40× Haiku per token. It doesn't fit the cap together with infrastructure and development.
 - **Sonnet 5.5 everywhere:** fits the event alone (about USD 25), but leaves little room for development, evals and the dry run.
+
+## Update 2026-12-17: the cap is a runtime setting (#162)
+
+The owner asked what happens if the event needs to exceed the cap ("we cannot leave the competition paused"). `GTMLAB_SPEND_CAP_USD` now only seeds `app_flag.spend_cap_usd` on first boot. An organizer raises it from the panel with a reason, no redeploy, audited, up to `GTMLAB_SPEND_CAP_MAX_USD` (400). The gateway reads the effective cap (cached for 5 seconds). The panel warns at 80% and 95%, and the 95% crossing sends one staff message to organizers only. When the agent is off, every LLM-backed feature shows the fallback and a voseo note; the game never pauses. Runbook: `infra/RUNBOOK-003.md`, "Si se llega al tope".

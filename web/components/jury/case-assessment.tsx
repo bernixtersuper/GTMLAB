@@ -4,6 +4,8 @@ import { Sparkles } from "lucide-react";
 import { useApi } from "@/lib/api";
 
 type CaseAssessment = {
+  available?: false;
+  note?: string;
   strengths: string[];
   gaps: string[];
   rationale: string;
@@ -14,6 +16,13 @@ type CaseAssessment = {
 export function CaseAssessmentNote({ resolutionId }: { resolutionId: string }) {
   const { data } = useApi<CaseAssessment | null>(`/jury/case-resolutions/${encodeURIComponent(resolutionId)}/assessment`);
   if (!data) return null;
+  if (data.available === false)
+    return (
+      <p className="mt-3 flex items-center gap-1.5 rounded-lg border border-dashed bg-surface-2 p-3 text-sm text-muted-foreground">
+        <Sparkles className="size-4 shrink-0" aria-hidden />
+        {data.note}
+      </p>
+    );
   return (
     <div className="mt-3 rounded-lg border border-dashed bg-surface-2 p-3 text-sm">
       <p className="flex items-center gap-1.5 font-medium text-muted-foreground">

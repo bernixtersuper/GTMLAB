@@ -1,4 +1,4 @@
-.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-snapshot cloud-verify rollback
+.PHONY: setup dev up down db test lint fmt seed seed-demo web market calibrate dry-run eval infra-init infra-plan infra-first-deploy deploy cloud-seed cloud-organizer-code cloud-snapshot cloud-verify cloud-reset reset-local rollback
 
 setup:         ## one-time: Python and Node dependencies
 	cd agent && uv sync
@@ -15,7 +15,7 @@ db:            ## just Postgres, for tests and `make dev`
 
 # make dev CLOCK=2026-12-18T22:05:00-03:00 starts the server clock there (review the night early)
 dev: db        ## agent service with reload, against the compose Postgres
-	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
+	cd agent && $(if $(CLOCK),GTMLAB_CLOCK_START=$(CLOCK) )GTMLAB_ENV=local GTMLAB_JWT_SECRET=local-dev-secret-not-for-prod-0000000 uv run uvicorn gtmlab_agent.app:create_app --factory --reload --port 8000 --timeout-graceful-shutdown 10
 
 test: db       ## never reaches the network or Bedrock (pytest-socket)
 	cd agent && uv run pytest
@@ -47,6 +47,13 @@ fmt:
 seed:          ## dev teams and staff codes into the compose database
 	docker compose exec -T db psql -U gtmlab -d gtmlab < agent/scripts/seed_dev.sql
 
+# Same wipe as cloud-reset (gtmlab_agent.reset), on the compose DB. It empties your local teams and runs,
+# so it needs CONFIRM=wipe-event-data too; LOCAL_DB picks another database (default gtmlab).
+LOCAL_DB ?= gtmlab
+reset-local: db ## wipe event data of the local DB, keep schema, migrations and personas
+	@test "$(CONFIRM)" = "wipe-event-data" || (echo "refused: make reset-local CONFIRM=wipe-event-data [LOCAL_DB=$(LOCAL_DB)]"; exit 2)
+	cd agent && GTMLAB_DATABASE_URL=postgresql://gtmlab:gtmlab@localhost:5433/$(LOCAL_DB) uv run python -m gtmlab_agent.reset
+
 seed-demo:     ## scripted demo team DEMO01 (spec 002 FR-28); needs the service running
 	cd agent && uv run python scripts/seed_demo_team.py
 
@@ -67,17 +74,23 @@ infra-first-deploy: ## ECR first, push an image, then everything else
 	$(TF) apply -target=aws_ecr_repository.agent
 	infra/scripts/deploy.sh
 
-deploy:        ## build + push the agent image and roll the service (ARGS='-var desired_count=2' passes through)
+deploy:        ## build + push the agent image and roll the service (ARGS='-var image_tag=... ' passes through; keep desired_count=1)
 	infra/scripts/deploy.sh $(ARGS)
 
 cloud-seed:    ## demo teams/staff with random codes (printed once)
 	infra/scripts/seed.sh
+
+cloud-organizer-code: ## create or rotate the organizer code (printed once, kept in Secrets Manager)
+	infra/scripts/rotate-organizer-code.sh
 
 cloud-snapshot: ## manual RDS snapshot before a deploy with new migrations (rollback point)
 	infra/scripts/snapshot.sh $(NAME)
 
 cloud-verify:  ## post-deploy: market loaded + one dry-run launch through the engine (team-ensayo)
 	infra/scripts/verify.sh
+
+cloud-reset:   ## after the rehearsal: snapshot, wipe event data, restart, reseed, verify (CONFIRM=wipe-event-data)
+	infra/scripts/reset-event-data.sh
 
 rollback:      ## roll the service back: make rollback TAG=<image tag>
 	@test -n "$(TAG)" || (echo "usage: make rollback TAG=<image tag>"; exit 2)

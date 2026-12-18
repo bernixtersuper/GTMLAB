@@ -1,10 +1,11 @@
 "use client";
 
-import { Power, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { Power, RefreshCw, TrendingUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Failed, Panel, Stat } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,40 @@ export function AgentPanel() {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reloading, setReloading] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+  const [reason, setReason] = useState("");
+  const [raising, setRaising] = useState(false);
+  const warned = useRef<string | null>(null);
+  const { reload: refresh } = r;
+
+  // The meter moves while the panel is open: refresh it, and toast once per cap at 95%.
+  useEffect(() => {
+    const t = setInterval(refresh, 30_000);
+    return () => clearInterval(t);
+  }, [refresh]);
+  const critical = r.data?.critical && !r.data.over_cap ? r.data.cap_usd : null;
+  useEffect(() => {
+    if (critical && warned.current !== critical) {
+      warned.current = critical;
+      toast.warning(`El gasto de IA llegó al 95% del tope (USD ${Number(critical)}). Subí el tope para que la IA no se pause.`);
+    }
+  }, [critical]);
+
+  async function raise(target: number) {
+    if (!r.data) return;
+    setRaising(true);
+    try {
+      await post("/organizer/agent/cap", { cap_usd: target, reason: reason.trim() });
+      toast.success(`Subiste el tope a USD ${target}.${r.data.enabled ? "" : " Ahora podés prender la IA."}`);
+      setCustom("");
+      setReason("");
+      r.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo subir el tope.");
+    } finally {
+      setRaising(false);
+    }
+  }
 
   async function toggle() {
     if (!r.data) return;
@@ -78,15 +113,75 @@ export function AgentPanel() {
                 tone={r.data.warning ? "warning" : undefined}
               />
             </div>
-            {r.data.warning && (
-              <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
-                El gasto llegó al 80% del tope (USD {Number(r.data.cap_usd)}). Al llegar al tope, el agente se pausa solo.
+            {r.data.over_cap ? (
+              <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">
+                El gasto llegó al tope (USD {Number(r.data.cap_usd)}) y la IA se pausó. El juego sigue. Subí el tope para volver a prenderla.
               </p>
-            )}
+            ) : r.data.critical ? (
+              <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">
+                El gasto llegó al 95% del tope (USD {Number(r.data.cap_usd)}). Subí el tope ahora, si no la IA se pausa sola.
+              </p>
+            ) : r.data.warning ? (
+              <p role="alert" className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-warning">
+                El gasto llegó al 80% del tope (USD {Number(r.data.cap_usd)}). Al llegar al tope, la IA se pausa sola.
+              </p>
+            ) : null}
             <p className="text-muted-foreground">
-              Pausado, el chat del jurado y los resúmenes nuevos dejan de funcionar. Los resúmenes ya generados, los logros y las
-              líneas de tiempo siguen disponibles.
+              Pausada, el chat del jurado, los resúmenes nuevos, las sugerencias y el chat de mercado dejan de funcionar. El clasificador,
+              las encuestas, los influencers y los casos usan su texto de siempre. El juego sigue.
             </p>
+            <div className="space-y-3 rounded-lg border p-3" data-testid="raise-cap">
+              <p className="flex items-center gap-1.5 font-medium">
+                <TrendingUp className="size-4" aria-hidden />
+                Subir tope
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Sin deploy, queda registrado. Máximo: USD {Number(r.data.max_cap_usd)}.
+              </p>
+              <Input
+                aria-label="Motivo"
+                placeholder="Motivo (obligatorio)"
+                value={reason}
+                maxLength={280}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                {[50, 100].map((n) => {
+                  const target = Number(r.data!.cap_usd) + n;
+                  return (
+                    <Button
+                      key={n}
+                      variant="outline"
+                      disabled={raising || reason.trim().length < 3 || target > Number(r.data!.max_cap_usd)}
+                      onClick={() => raise(target)}
+                    >
+                      +{n}
+                    </Button>
+                  );
+                })}
+                <Input
+                  aria-label="Tope nuevo en USD"
+                  type="number"
+                  inputMode="numeric"
+                  min={Number(r.data.cap_usd) + 1}
+                  max={Number(r.data.max_cap_usd)}
+                  placeholder="USD"
+                  className="w-28"
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                />
+                <Button
+                  disabled={
+                    raising ||
+                    reason.trim().length < 3 ||
+                    !(Number(custom) > Number(r.data.cap_usd) && Number(custom) <= Number(r.data.max_cap_usd))
+                  }
+                  onClick={() => raise(Number(custom))}
+                >
+                  Subir a ese valor
+                </Button>
+              </div>
+            </div>
             <Button variant={r.data.enabled ? "destructive" : "default"} onClick={() => setConfirm(true)}>
               <Power />
               {r.data.enabled ? "Pausar el agente" : "Prender el agente"}

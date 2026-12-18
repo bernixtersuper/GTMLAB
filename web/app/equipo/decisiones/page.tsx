@@ -234,7 +234,7 @@ function HypothesisRow({ h, launches, onChanged }: { h: Hypothesis; launches: La
           title={h.riskiest ? "Apuesta principal" : "Marcar como apuesta principal"}
           className={cn(
             "mt-1 shrink-0 rounded p-0.5 transition-opacity",
-            h.riskiest ? "text-foreground" : "text-faint opacity-0 group-hover:opacity-100 focus:opacity-100",
+            h.riskiest ? "text-foreground" : "text-faint opacity-0 group-hover:opacity-100 focus:opacity-100 pointer-coarse:opacity-100",
           )}
         >
           <Star className="size-4" fill={h.riskiest ? "currentColor" : "none"} />
@@ -244,7 +244,7 @@ function HypothesisRow({ h, launches, onChanged }: { h: Hypothesis; launches: La
           {h.riskiest && <p className="mt-0.5 text-sm text-muted-foreground">Apuesta principal</p>}
           {h.note && <p className="mt-1 text-sm text-muted-foreground">{h.note}</p>}
         </div>
-        <div className="ml-8 flex shrink-0 rounded-md border p-0.5 sm:ml-0">
+        <div className="ml-8 flex shrink-0 rounded-md border p-0.5 max-[359px]:ml-0 sm:ml-0">
           {STATUS.map((s) => (
             <button
               key={s.key}

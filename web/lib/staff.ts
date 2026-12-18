@@ -57,7 +57,18 @@ export type AchievementsOverview = {
   }[];
 };
 
-export type AgentStatus = { enabled: boolean; spent_usd: string; cap_usd: string; warning: boolean };
+export type AgentStatus = {
+  enabled: boolean;
+  spent_usd: string;
+  cap_usd: string;
+  /** Hard ceiling of the runtime override (GTMLAB_SPEND_CAP_MAX_USD). */
+  max_cap_usd: string;
+  /** 80% of the cap. */
+  warning: boolean;
+  /** 95% of the cap. */
+  critical: boolean;
+  over_cap: boolean;
+};
 
 /** Body of `POST /staff/messages` (routers/event.py MessageIn). `targets: null` = every team. */
 export type StaffMessageIn = {
@@ -198,7 +209,8 @@ export const FACTOR_MAX = 1.5;
 export type MarketEvent = {
   id: number;
   kind: "budget_shift";
-  params: { factor: number };
+  /** Withdrawals carry no factor (`{}`): the engine drops the withdrawn event (#170). */
+  params: { factor?: number };
   headline_es: string;
   body_es: string;
   published_by: string;
@@ -209,10 +221,6 @@ export type MarketEvent = {
 };
 
 export type MarketEventIn = { kind: "budget_shift"; params: { factor: number }; headline_es: string; body_es: string };
-
-/** Product of the factors in force now: events that aren't withdrawals and weren't withdrawn (engine/events.py). */
-export const factorInForce = (events: MarketEvent[]) =>
-  events.filter((e) => e.withdraws == null && e.withdrawn_by == null).reduce((f, e) => f * e.params.factor, 1);
 
 /** Same wording as the backend's `pct_change_es`: 'bajó un 15 %', 'subió un 12,5 %', 'no cambió'. */
 export function pctChangeEs(factor: number): string {
@@ -255,3 +263,53 @@ export const MESSAGE_LINKS: { value: string; label: string }[] = [
   { value: "/equipo/demo", label: "Pitch" },
   { value: "/equipo/logros", label: "Logros" },
 ];
+
+/** `GET /organizer/staff` item (#157). Never carries a code. */
+export type StaffAccount = {
+  id: string;
+  role: "juror" | "mentor";
+  name: string;
+  code_hint: string | null;
+  created_at: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+  status: "active" | "disabled";
+};
+
+/** `GET /organizer/teams/accounts` item (#157). Only the last two characters of the code. */
+export type TeamAccount = {
+  id: string;
+  name: string;
+  vertical_id: string | null;
+  code_hint: string | null;
+  last_login_at: string | null;
+  disabled_at: string | null;
+  status: "active" | "disabled";
+};
+
+/** `GET /organizer/security`: failed logins (no codes are stored). */
+export type SecurityStatus = {
+  failed_logins_1h: number;
+  failed_logins_24h: number;
+  organizer_failed_24h: number;
+  last_failed_at: string | null;
+  organizer_alert: boolean;
+  failed_logins_1m: number;
+  flood_alert: boolean;
+};
+
+/** A code the API returns once, after creating or rotating an account. */
+export type IssuedCode = { title: string; name: string; code: string };
+
+/** `GET /organizer/trusted-networks`: venue networks with looser login limits. */
+export type TrustedNetworks = {
+  networks: {
+    id: number | null;
+    cidr: string;
+    label: string | null;
+    source: "db" | "env";
+    failed_5m: number;
+  }[];
+  my_ip: string;
+  my_ip_trusted: boolean;
+};

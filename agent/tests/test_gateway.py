@@ -72,11 +72,18 @@ async def test_nfr07_spend_status_warns_at_80_percent(fresh):
     assert (await g.spend_status())["warning"] is False
     await g.complete(role="classifier", ctx=None, system="s", messages=USER)  # 1M in at 3/MTok = 3
     s = await g.spend_status()
-    assert s == {"spent_usd": "3.000000", "cap_usd": "10", "warning": False}
+    assert s == {
+        "spent_usd": "3.000000",
+        "cap_usd": "10",
+        "max_cap_usd": "400",
+        "warning": False,
+        "critical": False,
+        "over_cap": False,
+    }
     async with fresh.connection() as conn:
         await conn.execute("update llm_call set usd = 8")
     s = await g.spend_status()
-    assert s["warning"] is True and s["cap_usd"] == "10" and g.cap_usd == Decimal("10")
+    assert s["warning"] is True and s["cap_usd"] == "10" and await g.cap_usd() == Decimal("10")
 
 
 async def test_nfr07_kill_switch_trips_at_cap(fresh):

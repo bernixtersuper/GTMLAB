@@ -156,6 +156,8 @@ resource "aws_ecs_task_definition" "agent" {
     stopTimeout  = 30 # SIGTERM to SIGKILL; above uvicorn's --timeout-graceful-shutdown (10 s)
     portMappings = [{ containerPort = 8000, protocol = "tcp" }]
     environment = [
+      { name = "GTMLAB_ENV", value = "production" }, # refuses the public dev codes
+      { name = "GTMLAB_TRUSTED_NETWORKS", value = var.trusted_networks },
       { name = "GTMLAB_LLM_BACKEND", value = var.llm_backend },
       { name = "GTMLAB_AWS_REGION", value = var.region },
       { name = "GTMLAB_MODEL_FAST", value = var.model_fast },

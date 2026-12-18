@@ -10,12 +10,13 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from gtmlab_agent import company
 from gtmlab_agent.auth import require
+from gtmlab_agent.bodylimit import MAX_DECK_BYTES
 from gtmlab_agent.cases import service as cases
 from gtmlab_agent.cases import wording
 from gtmlab_agent.cases.assessor import assess_resolution, latest_assessment
@@ -24,6 +25,7 @@ from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
 from gtmlab_agent.engine import channels
 from gtmlab_agent.engine import config as market_config
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE
 
 router = APIRouter()
 
@@ -31,8 +33,6 @@ TeamCtx = Annotated[Ctx, require("team")]
 Staff = Annotated[Ctx, require("juror", "mentor", "organizer")]
 Publisher = Annotated[Ctx, require("juror", "organizer")]
 Organizer = Annotated[Ctx, require("organizer")]
-
-MAX_DECK_BYTES = 20 * 1024 * 1024
 
 # Product copy for decision summaries (NFR-08); keys match company.FORM_FIELDS
 FIELD_ES = {
@@ -122,7 +122,9 @@ class FormIn(BaseModel):
 
 
 @router.post("/form", status_code=201)
-async def save_form(body: FormIn, ctx: TeamCtx, request: Request) -> dict[str, Any]:
+async def save_form(
+    body: FormIn, ctx: TeamCtx, request: Request, response: Response
+) -> dict[str, Any]:
     app = request.app
     assert ctx.team_id
     changes = company.clean_fields(body.fields)
@@ -133,6 +135,10 @@ async def save_form(body: FormIn, ctx: TeamCtx, request: Request) -> dict[str, A
             await company.ensure_started(conn, ctx.team_id, app.state.game)
             decision_id = None
             cur = await company.current_form(conn, ctx.team_id)
+            if cur["version"] > 0 and {**cur["fields"], **changes} == cur["fields"]:
+                # nothing changes: no new version, no decision (the log records real changes)
+                response.status_code = 200
+                return {"version": cur["version"], "decision_id": None, "unchanged": True}
             if body.rationale and cur["version"] > 0:  # a change with a reason is a decision
                 row = await (
                     await conn.execute(
@@ -432,13 +438,20 @@ async def team_decisions(team_id: str, ctx: Staff, request: Request) -> list[dic
     return await list_decisions(request.app.state.pool, ctx, team_id)
 
 
+CASE_ASSESSMENT_OFF = f"{AI_PAUSED_NOTE} Sugerencia no disponible: decidí con la evidencia."
+
+
 @router.get("/jury/case-resolutions/{resolution_id}/assessment")
 async def resolution_assessment(
     resolution_id: str, ctx: Publisher, request: Request
 ) -> dict[str, Any] | None:
     """AI suggestion for a resolution, or null (FR-09). Jurors and organizers only, never teams."""
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        return await latest_assessment(conn, resolution_id)
+        found = await latest_assessment(conn, resolution_id)
+    if found is None and not await request.app.state.gateway.agent_enabled():
+        # the jury rules without it; the web shows the note instead of an empty card (#162)
+        return {"available": False, "note": CASE_ASSESSMENT_OFF}
+    return found
 
 
 @router.get("/jury/teams/{team_id}/deck")

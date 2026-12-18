@@ -1,12 +1,12 @@
 # ADR-0007: alerts at USD 50 / 80 / 100. The account also runs other projects, so the budget only
 # counts resources tagged project=gtmlab. That tag must be activated as a cost allocation tag
-# (scripts/bootstrap-state.sh does it; AWS takes up to 24 h to start filtering by it).
+# (scripts/activate-cost-tag.sh does it, not bootstrap-state.sh; AWS takes up to 24 h to start filtering by it).
 
 resource "aws_budgets_budget" "gtmlab" {
   count        = var.budget_email == "" ? 0 : 1
   name         = "gtmlab-usd-100"
   budget_type  = "COST"
-  limit_amount = "100"
+  limit_amount = tostring(var.budget_limit_usd)
   limit_unit   = "USD"
   time_unit    = "ANNUALLY"
 

@@ -8,13 +8,13 @@ The handoff below is from 1 Dec and the rest of this file keeps that date. Since
 
 - Specs: [`docs/specs/README.md`](specs/README.md) has the status of 001 to 006 checked against `main`.
 - Web is on Vercel and the USD 100 cap is gone ([ADR-0010](adr/0010-vercel-web-aws-agent-and-github-actions-cd.md)). Blocker 3 below (no web front end) and the Engine schema one are closed.
-- Open items:
-  - [#66](https://github.com/bernixtersuper/GTMLAB/issues/66): Bedrock model access and the 003 eval suites (blocker 1 below is still true until it closes).
+- Open items (state of `main`, 17 Dec):
+  - [#43](https://github.com/bernixtersuper/GTMLAB/issues/43): deploy 003 to AWS ([`infra/RUNBOOK-003.md`](../infra/RUNBOOK-003.md)). Includes ADR-0010 check 3 (task role invoking Bedrock).
+  - [#42](https://github.com/bernixtersuper/GTMLAB/issues/42): UI/UX pass, still to do on a real phone against the Vercel production URL.
   - [#68](https://github.com/bernixtersuper/GTMLAB/issues/68): dry run and code freeze.
   - [#69](https://github.com/bernixtersuper/GTMLAB/issues/69): AWS teardown and data retention after the event.
-  - [#109](https://github.com/bernixtersuper/GTMLAB/pull/109) (open PR for issue [#105](https://github.com/bernixtersuper/GTMLAB/issues/105)): rewrite the jury rubric around human work.
-  - [#127](https://github.com/bernixtersuper/GTMLAB/issues/127): staff and jury polish.
-  - [#135](https://github.com/bernixtersuper/GTMLAB/issues/135): close SSE streams on shutdown so reloads and deploys don't hang (PR [#136](https://github.com/bernixtersuper/GTMLAB/pull/136) open).
+  - [#105](https://github.com/bernixtersuper/GTMLAB/issues/105) with PR [#109](https://github.com/bernixtersuper/GTMLAB/pull/109): rewrite the jury rubric around human work.
+- Closed on `main`: #66 (Bedrock access and evals), #7 and #8 (backend and frontend epics of 003), #127 (staff and jury polish), #135 (close SSE streams on shutdown, PR #136).
 
 ## What runs where
 
@@ -22,8 +22,8 @@ The handoff below is from 1 Dec and the rest of this file keeps that date. Since
 | --- | --- | --- |
 | How | `make up` (Docker: Postgres + agent, fake LLM), `make seed` | `make deploy` (build arm64 image, push, `terraform apply`) |
 | API | http://localhost:8000 (`/docs` for Swagger) | https://d1nkxzw33fi89k.cloudfront.net (`/docs` for Swagger) |
-| Login codes | `agent/scripts/seed_dev.sql` (teams `EQ1A2B`…, staff `JUR001`, `MEN001`, `ORG001`) | Random. Read them with `aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/demo-codes --query SecretString --output text`; `make cloud-seed` rotates them |
-| Model | fake | **fake** until Bedrock access is fixed (see blocker 1) |
+| Login codes | `agent/scripts/seed_dev.sql` (teams `EQ1A2B`…, staff `JUR001`, `MEN001`, `ORG001`) | Random 8-character codes, stored hashed and shown once (Cuentas tab, or `make cloud-seed`, which rotates them). The organizer code is 20 characters, created by `make cloud-organizer-code` and kept in `gtmlab/organizer-code` |
+| Model | fake | **bedrock** by default (`variables.tf`): Sonnet 4.6 fast, Opus 4.6 smart. The 1 Dec stack on AWS still runs fake until the next deploy |
 
 Try it: `POST /auth/login {"code": "<code>"}` → bearer token → `POST /coach/chat {"message": "¿qué tengo que entregar?"}` (SSE), `GET /checkpoints`, `POST /decisions`, `POST /submissions`. Jurors: `GET /jury/teams`, `/jury/teams/{id}/timeline|submissions|brief`. Organizers: `/organizer/agent|teams|flags`. Full contract: design.md §4.3b.
 
@@ -40,7 +40,9 @@ T-02 to T-08 and T-11 to T-18 from `plan.md`, built and tested offline (97 tests
 
 ## Blockers (in priority order)
 
-1. **Bedrock access for Claude 5.5.** The account owner must open the Bedrock console in sa-east-1 → Model catalog → any Anthropic model → submit the **Anthropic use case form** (company, website, use case). On 2026-12-01 InvokeModel answered "use case details have not been submitted" and "anthropic.claude-haiku-5-5 is not available for this account" (also Sonnet 5.5). Check with `aws bedrock get-use-case-for-model-access --region sa-east-1`. Then:
+1. **Bedrock access (historical, 1 Dec; resolved 17 Dec).** Defaults are now Sonnet 4.6 fast and Opus 4.6 smart (ADR-0011, #153); 5.5 is not enabled (AWS Sales only) and Bedrock rejects `temperature` (#154). `llm_backend` defaults to `bedrock`. Original text:
+
+   **Bedrock access for Claude 5.5.** The account owner must open the Bedrock console in sa-east-1 → Model catalog → any Anthropic model → submit the **Anthropic use case form** (company, website, use case). On 2026-12-01 InvokeModel answered "use case details have not been submitted" and "anthropic.claude-haiku-5-5 is not available for this account" (also Sonnet 5.5). Check with `aws bedrock get-use-case-for-model-access --region sa-east-1`. Then:
    - `cd agent && uv run python scripts/bedrock_smoke.py` (cost < USD 0.01): checks both models with effort and with a structured-output schema on InvokeModel (T-01 verified these on mantle, not here);
    - set `llm_backend = "bedrock"` in `infra/terraform.tfvars` and run `make deploy`;
    - run the evals with a stated budget (full run ≈ USD 0.15) and paste results in a PR.
@@ -56,9 +58,9 @@ T-02 to T-08 and T-11 to T-18 from `plan.md`, built and tested offline (97 tests
 
 ## Cost and AWS hygiene
 
-- Infra is about **USD 2.45/day** (≈ USD 47 through the 20 Dec teardown) against the USD 100 cap. To pause: `terraform -chdir=infra apply -var desired_count=0` and `aws rds stop-db-instance --region sa-east-1 --db-instance-identifier gtmlab`.
+- Infra is about **USD 2.45/day** (≈ USD 47 through the 20 Dec teardown) against the old USD 100 cap (now an AWS budget alert; the in-app kill switch is USD 150, see RUNBOOK-003). To pause: `terraform -chdir=infra apply -var desired_count=0` and `aws rds stop-db-instance --region sa-east-1 --db-instance-identifier gtmlab`.
 - The account also runs another project (`crave`) in us-east-1. Don't touch it. Everything of ours is named `gtmlab*` and tagged `project=gtmlab`.
 - The local AWS CLI defaults to us-east-1; always pass `--region sa-east-1` (the scripts do).
 - Run `infra/scripts/activate-cost-tag.sh` after 2 Dec so the budget can filter by tag (AWS needs ~24 h to see the tag).
-- Terraform state: `s3://gtmlab-tfstate-979627728565-sae1`. `make infra-init` on a new machine; `infra/terraform.tfvars` is gitignored (`budget_email`, `llm_backend`).
+- Terraform state: `s3://gtmlab-tfstate-979627728565-sae1`. `make infra-init` on a new machine; `infra/terraform.tfvars` is gitignored (`budget_email`, `budget_limit_usd`, `extra_cors_origins`).
 - Teardown (T-23): see `infra/README.md`.

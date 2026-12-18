@@ -8,7 +8,7 @@ Supersedes the Next.js hosting part of ADR-0006 and ADR-0008 (Amplify) and the U
 | Agent API (FastAPI, LangGraph) | ECS Fargate behind the internal ALB and CloudFront (`infra/agent.tf`, `infra/edge.tf`), sa-east-1 (ADR-0009) |
 | Database | RDS Postgres 16 (`infra/data.tf`) |
 | Secrets | Secrets Manager |
-| Bedrock | The ECS task role. Only `InvokeModel*` on the Haiku 5.5 and Sonnet 5.5 global inference profiles, with the three-part policy from the AWS docs. No keys anywhere. |
+| Bedrock | The ECS task role. Only `InvokeModel*` on the global inference profiles of the models in `var.models` (defaults: Sonnet 4.6 fast, Opus 4.6 smart, ADR-0011; the 5.5 profiles stay granted but are not enabled), with the three-part policy from the AWS docs. No keys anywhere. |
 | Agent CD | `.github/workflows/deploy.yml`, role `gtmlab-github-deploy` through GitHub OIDC |
 
 The agent stays on AWS because it needs a long-running container (SSE streams, `BackgroundTasks`, migrations and market load at boot, an advisory lock), and because the ECS task role gives it Bedrock access without long-lived credentials.
@@ -30,13 +30,13 @@ The agent stays on AWS because it needs a long-running container (SSE streams, `
 
 ## Bedrock model access (#66)
 
-Access is a per-account step, not Terraform: submit Anthropic's use case form in the Bedrock console for sa-east-1 and make sure Haiku 5.5 and Sonnet 5.5 are available. It is checked in three places, none of which spends meaningful money:
+Access is a per-account step, not Terraform: submit Anthropic's use case form in the Bedrock console for sa-east-1 and make sure the models in use are available (Sonnet 4.6 and Opus 4.6 today; 5.5 needs AWS Sales and is not enabled, ADR-0011). It is checked in three places, none of which spends meaningful money:
 
 1. `aws bedrock get-use-case-for-model-access --region sa-east-1` returns the submitted form instead of "You have not filled out the request form".
 2. `cd agent && uv run python scripts/bedrock_smoke.py` makes one cheap call per model from the owner's credentials (< USD 0.01).
 3. After the first deploy with `llm_backend=bedrock`, one coach turn in the app, then `aws logs tail /gtmlab/agent` shows no `AccessDeniedException`. This is the only check that exercises the task role itself.
 
-Until all three pass the stack runs with `llm_backend=fake`, as today.
+`llm_backend` defaults to `bedrock` in `variables.tf`, so the first `make deploy` turns Bedrock on unless `infra/terraform.tfvars` overrides it. Checks 1 and 2 and the evals pass on Sonnet 4.6 and Opus 4.6 (#66, #154); Bedrock rejects `temperature`, which the adapter no longer sends. Check 3 needs the deployed task role, so it waits for the deploy (#43). If it fails, `-var llm_backend=fake` is the fallback.
 
 ## Considered options
 

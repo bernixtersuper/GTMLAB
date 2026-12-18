@@ -2,11 +2,12 @@
 classifier (spec 003 FR-18), which goes through the gateway and falls back to keywords."""
 
 import asyncio
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from gtmlab_agent import classify, classify_llm, verticals
 from gtmlab_agent.auth import require
@@ -37,8 +38,38 @@ async def agent_status(ctx: Organizer, request: Request) -> dict[str, Any]:
 
 @router.post("/agent")
 async def set_agent(body: AgentSwitch, ctx: Organizer, request: Request) -> dict[str, bool]:
-    await request.app.state.gateway.set_agent_enabled(body.enabled, by=ctx.actor_id)
+    gw = request.app.state.gateway
+    if body.enabled and (await gw.spend_status())["over_cap"]:
+        # it would trip again on the next call: say so instead of a switch that flips back
+        raise HTTPException(409, "El gasto ya llegó al tope. Subí el tope y después prendé la IA.")
+    await gw.set_agent_enabled(body.enabled, by=ctx.actor_id)
     return {"enabled": body.enabled}
+
+
+class CapRaise(BaseModel):
+    cap_usd: Decimal = Field(gt=0, max_digits=8, decimal_places=2)
+    reason: str = Field(min_length=3, max_length=280)
+
+
+@router.post("/agent/cap")
+async def raise_cap(body: CapRaise, ctx: Organizer, request: Request) -> dict[str, Any]:
+    """Raise the spend cap at runtime, no redeploy (#162). Organizer only, audited with a reason,
+    never above `GTMLAB_SPEND_CAP_MAX_USD`. It does not turn the agent on; the organizer does."""
+    gw = request.app.state.gateway
+    current = await gw.cap_usd()
+    if body.cap_usd > gw.max_cap_usd:
+        raise HTTPException(
+            422, f"El tope máximo es USD {gw.max_cap_usd:.0f}. Para pasarlo hace falta un deploy."
+        )
+    if body.cap_usd <= current:
+        raise HTTPException(
+            422, f"El tope nuevo tiene que ser mayor al actual (USD {current:.0f})."
+        )
+    try:
+        await gw.raise_cap(body.cap_usd, by=ctx.actor_id, reason=body.reason.strip())
+    except ValueError as e:  # another organizer raised it first
+        raise HTTPException(409, "El tope cambió mientras tanto. Recargá el panel.") from e
+    return {"enabled": await gw.agent_enabled(), **await gw.spend_status()}
 
 
 @router.post("/checkpoints/reload")

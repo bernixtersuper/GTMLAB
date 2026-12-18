@@ -1,6 +1,6 @@
 # GTM Lab
 
-Code and documentation for the GTM Lab — a go-to-market simulator built for Tech Trek Picanthon (2026-12-19). Teams pick an ICP, run launches across channels, and get traction data back, so judges can evaluate validation and unit economics instead of just the pitch.
+Code and documentation for the GTM Lab — a go-to-market simulator built for Tech Trek, Picanthon y Talo (18–19 Dec 2026). Teams pick an ICP, run launches across channels, and get traction data back, so judges can evaluate validation and unit economics instead of just the pitch.
 
 ## Run it locally
 

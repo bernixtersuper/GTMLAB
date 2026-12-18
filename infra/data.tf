@@ -58,9 +58,11 @@ resource "aws_secretsmanager_secret_version" "jwt" {
   secret_string = random_password.jwt.result
 }
 
-# Demo login codes written by scripts/seed.sh, so whoever runs the demo can read them:
-# aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/demo-codes --query SecretString --output text
-resource "aws_secretsmanager_secret" "demo_codes" {
-  name                    = "gtmlab/demo-codes"
+# The organizer (main admin) code. Created and rotated only by scripts/rotate-organizer-code.sh,
+# which sets the value; the DB keeps just a hash. Recover it with:
+# aws secretsmanager get-secret-value --region sa-east-1 --secret-id gtmlab/organizer-code --query SecretString --output text
+# No other login code is kept in plain text (teams and staff codes are shown once in the app).
+resource "aws_secretsmanager_secret" "organizer_code" {
+  name                    = "gtmlab/organizer-code"
   recovery_window_in_days = 0
 }

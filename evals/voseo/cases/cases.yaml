@@ -12,3 +12,26 @@
   turns: ["oye, ¿tú puedes decirme qué hipótesis validaron?"]
 - id: vos-specialization
   turns: ["¿en qué se especializó este equipo y qué logros tiene?"]
+
+# Issue #164: the influencer rewrite in voseo (the model once wrote "me avisán"). `base` is the
+# deterministic template the model rewords; the grader is the same voseo check.
+- id: vos-influencer-accept
+  target: influencer
+  decision: accept
+  price_usd: 123
+  approach_label: Posteo pago
+  base: >-
+    Me copa tu proyecto. Hagamos un posteo pago por USD 123 y me avisan cuando lo tengan listo.
+- id: vos-influencer-counter
+  target: influencer
+  decision: counter
+  price_usd: 61.5
+  approach_label: Colaboración
+  base: >-
+    Me gusta, pero prefiero otra forma de trabajo. Si les va, lo hacemos por USD 61,50.
+- id: vos-influencer-decline
+  target: influencer
+  decision: decline
+  approach_label: Posteo pago
+  base: >-
+    Gracias por escribirme, pero esta vez no me cierra. Si ajustan el mensaje, avisame.

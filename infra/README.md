@@ -7,7 +7,7 @@ browser ──HTTPS──▶ CloudFront (*.cloudfront.net) ──VPC origin─�
                                                                     │
                                      Fargate ARM64 task (public subnet, public IP for egress, no NAT)
                                        ├──▶ RDS Postgres 16 db.t4g.micro (private subnets, not public)
-                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Opus 4.6, Haiku/Sonnet 5.5 only; ADR-0011)
+                                       └──▶ bedrock-runtime sa-east-1, global.* inference profiles (task role: Haiku 4.5, Sonnet 4.6, Opus 4.6, Haiku/Sonnet 5.5; ADR-0011)
 ```
 
 ## Cost (sa-east-1 on-demand from the Pricing API, 2026-12-01; quoted before creation per CLAUDE.md)
@@ -48,7 +48,7 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 ## Operations
 
 - **Pause the agent (keep forms):** organizer panel kill switch, or `-var llm_backend=fake`.
-- **Event night:** `make deploy ARGS='-var desired_count=2'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
+- **Event night:** stay at `desired_count=1` (login limits and uploads are per task; RUNBOOK-003). If you do change it, use `make deploy ARGS='-var desired_count=N'`. A bare `terraform apply -var ...` resets `image_tag` to `latest`, which doesn't exist in ECR.
 - **Logs:** `aws logs tail /gtmlab/agent --follow`.
 - **Teardown (20 Dec, T-23):** set `deletion_protection = false` on the DB and apply, then `terraform -chdir=infra destroy`. RDS leaves a final snapshot `gtmlab-final`.
 
@@ -68,10 +68,14 @@ After that, every push to `main` that passes the `agent` workflow deploys itself
 
 ## Models (ADR-0011)
 
-The task gets `GTMLAB_MODEL_FAST` (default `global.anthropic.claude-haiku-4-5-20251001-v1:0`) and `GTMLAB_MODEL_SMART` (default `global.anthropic.claude-sonnet-4-6`) from the Terraform variables `model_fast` and `model_smart`. The task role may invoke the 4.x and 5.5 profiles (`var.models`; a precondition fails the plan if a chosen model isn't in that list). Switch to 5.5 once AWS Sales enables it for the account:
+The task gets `GTMLAB_MODEL_FAST` (default `global.anthropic.claude-sonnet-4-6`) and `GTMLAB_MODEL_SMART` (default `global.anthropic.claude-opus-4-6-v1`) from the Terraform variables `model_fast` and `model_smart`. The task role may invoke the 4.x and 5.5 profiles (`var.models`; a precondition fails the plan if a chosen model isn't in that list). 5.5 is not enabled for the account (AWS Sales only), and Bedrock rejects `temperature` (#154), so the adapter never sends it. The in-app spend kill switch is `spend_cap_usd` (USD 150, warning at 80%). If AWS Sales enables 5.5, switch with:
 
 ```sh
 make deploy ARGS='-var model_fast=global.anthropic.claude-haiku-5-5 -var model_smart=global.anthropic.claude-sonnet-5-5'
 ```
 
 Any other ID also needs a row in `agent/src/gtmlab_agent/llm/pricing.py`, or the task fails at boot.
+
+## Reset event data (after the rehearsal)
+
+`make cloud-reset CONFIRM=wipe-event-data` snapshots the DB (`gtmlab-pre-reset-*`), truncates the event tables with a one-off ECS task, restarts the service on the same image, reseeds and verifies. No Terraform. It keeps the schema and the personas, clears the spend meter (`llm_call`), and refuses in the account/name checks or on or after the event start (2026-12-18T18:00-03:00) unless `FORCE_DURING_EVENT=1`. Details: [`RUNBOOK-003.md`](RUNBOOK-003.md#reset-after-the-rehearsal).

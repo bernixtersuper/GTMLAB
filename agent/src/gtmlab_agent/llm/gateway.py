@@ -5,15 +5,19 @@ off, logs every call with its USD cost to `llm_call`, and trips the switch at th
 """
 
 import json
+import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
 from gtmlab_agent.context import Ctx
-from gtmlab_agent.db import Pool
+from gtmlab_agent.db import Pool, scoped_tx
 from gtmlab_agent.llm import pricing
 from gtmlab_agent.llm.types import Backend, Effort, LLMResult, Message, OnDelta
+
+log = logging.getLogger(__name__)
 
 LLMRole = Literal[
     "assessor",
@@ -63,6 +67,14 @@ ROLES: dict[LLMRole, RoleConfig] = {
 # Haiku 5.5 bills the whole request at 5x above 100k input tokens (design §7). Conservative guess:
 # ~3 characters per token for Spanish text and JSON.
 WARN_RATIO = Decimal("0.8")  # the organizer panel warns at this share of the spend cap
+CRITICAL_RATIO = Decimal("0.95")  # banner turns red, toast and an organizers-only staff message
+CAP_FLAG = "spend_cap_usd"  # effective cap, editable at runtime (#162)
+CRITICAL_FLAG = "spend_warned_95"  # the cap value the 95% message was already sent for
+CAP_CACHE_S = 5.0
+ORGANIZERS_ONLY = ["__organizers__"]  # staff_message.targets no team can match (migration 035)
+
+# One sentence for every LLM-backed feature that falls back while the agent is off (#162).
+AI_PAUSED_NOTE = "La IA está pausada por la organización; el juego sigue."
 MAX_PROMPT_TOKENS = 90_000
 CHARS_PER_TOKEN = 3
 
@@ -88,11 +100,16 @@ class Gateway:
         *,
         spend_cap_usd: Decimal,
         meter_since: datetime | None = None,
+        max_cap_usd: Decimal = Decimal("400"),
+        cap_cache_s: float = CAP_CACHE_S,
     ):
         self._pool = pool
         self._backend = backend
-        self._cap = spend_cap_usd
+        self._cap = spend_cap_usd  # the env value: seed and fallback when the flag is missing
         self._since = meter_since
+        self._max_cap = max_cap_usd
+        self._cache_s = cap_cache_s
+        self._cached: tuple[float, Decimal] | None = None
 
     async def agent_enabled(self) -> bool:
         async with self._pool.connection() as conn:
@@ -121,17 +138,107 @@ class Gateway:
         return Decimal(row["s"]) if row else Decimal(0)
 
     @property
-    def cap_usd(self) -> Decimal:
-        return self._cap
+    def max_cap_usd(self) -> Decimal:
+        return self._max_cap
+
+    async def seed_cap(self) -> None:
+        """First boot: store the env cap in `app_flag`. Later boots keep the organizer's value."""
+        async with self._pool.connection() as conn:
+            await conn.execute(
+                "insert into app_flag (key, value, updated_by) values (%s, %s::jsonb, 'boot')"
+                " on conflict (key) do nothing",
+                (CAP_FLAG, json.dumps(str(self._cap))),
+            )
+
+    async def cap_usd(self) -> Decimal:
+        """The effective cap: the `app_flag` value, cached for a few seconds."""
+        now = time.monotonic()
+        if self._cached and now - self._cached[0] < self._cache_s:
+            return self._cached[1]
+        async with self._pool.connection() as conn:
+            row = await (
+                await conn.execute("select value from app_flag where key = %s", (CAP_FLAG,))
+            ).fetchone()
+        try:
+            cap = Decimal(str(row["value"])) if row else self._cap
+        except ArithmeticError:
+            cap = self._cap
+        self._cached = (now, cap)
+        return cap
+
+    async def raise_cap(self, new_cap: Decimal, *, by: str, reason: str) -> tuple[Decimal, Decimal]:
+        """Raise the cap, audited, in one transaction. Returns (old, new). The caller validated the
+        range; the row lock makes two organizers raising at once apply one after the other."""
+        async with self._pool.connection() as conn, conn.transaction():
+            await conn.execute(
+                "insert into app_flag (key, value, updated_by) values (%s, %s::jsonb, 'boot')"
+                " on conflict (key) do nothing",
+                (CAP_FLAG, json.dumps(str(self._cap))),
+            )
+            row = await (
+                await conn.execute(
+                    "select value from app_flag where key = %s for update", (CAP_FLAG,)
+                )
+            ).fetchone()
+            assert row
+            old = Decimal(str(row["value"]))
+            if not old < new_cap <= self._max_cap:
+                raise ValueError("cap out of range")
+            await conn.execute(
+                "update app_flag set value = %s::jsonb, updated_at = now(), updated_by = %s"
+                " where key = %s",
+                (json.dumps(str(new_cap)), by, CAP_FLAG),
+            )
+            await conn.execute(
+                "insert into audit_event (actor_role, actor_id, kind, input)"
+                " values ('organizer', %s, 'spend_cap_raised', %s::jsonb)",
+                (by, json.dumps({"from": str(old), "to": str(new_cap), "reason": reason})),
+            )
+        self._cached = None
+        return old, new_cap
 
     async def spend_status(self) -> dict[str, Any]:
-        """Spend against the cap for the organizer panel. `warning` turns on at 80% of the cap."""
+        """Spend against the effective cap for the organizer panel. `warning` turns on at 80% of
+        the cap, `critical` at 95%."""
         spent = await self.spent_usd()
+        cap = await self.cap_usd()
         return {
             "spent_usd": str(spent),
-            "cap_usd": str(self._cap),
-            "warning": spent >= self._cap * WARN_RATIO,
+            "cap_usd": str(cap),
+            "max_cap_usd": str(self._max_cap),
+            "warning": spent >= cap * WARN_RATIO,
+            "critical": spent >= cap * CRITICAL_RATIO,
+            "over_cap": spent >= cap,
         }
+
+    async def _warn_organizers(self, spent: Decimal, cap: Decimal) -> None:
+        """One staff message to organizers when spend crosses 95% of this cap value."""
+        async with self._pool.connection() as conn:
+            fresh = await conn.execute(
+                "insert into app_flag (key, value, updated_by) values (%s, %s::jsonb, 'spend')"
+                " on conflict (key) do update set value = excluded.value, updated_at = now()"
+                " where app_flag.value is distinct from excluded.value returning key",
+                (CRITICAL_FLAG, json.dumps(str(cap))),
+            )
+            if fresh.rowcount == 0:
+                return
+        pct = int(spent * 100 / cap)
+        body = (
+            f"El gasto de IA llegó al {pct}% del tope (USD {spent:.2f} de USD {cap:.0f}). "
+            "Subí el tope desde el panel del organizador o la IA se pausa sola; el juego sigue."
+        )
+        ctx = Ctx(role="organizer", team_id=None, actor_id="spend_cap")
+        try:
+            async with scoped_tx(self._pool, ctx) as conn:
+                await conn.execute(
+                    "insert into staff_message (body, level, targets, sent_by, sent_by_role)"
+                    " values (%s, 'urgent', %s, 'spend_cap', 'organizer')",
+                    (body, ORGANIZERS_ONLY),
+                )
+        except Exception:
+            async with self._pool.connection() as conn:  # re-arm: the next call tries again
+                await conn.execute("delete from app_flag where key = %s", (CRITICAL_FLAG,))
+            raise
 
     async def complete(
         self,
@@ -182,8 +289,14 @@ class Gateway:
             result.content = [{"type": "text", "text": REFUSAL_TEXT}]
             if on_delta:
                 on_delta(REFUSAL_TEXT)
-        if await self.spent_usd() >= self._cap:
+        spent, cap = await self.spent_usd(), await self.cap_usd()
+        if spent >= cap:
             await self.set_agent_enabled(False, by="spend_cap")
+        if spent >= cap * CRITICAL_RATIO:
+            try:
+                await self._warn_organizers(spent, cap)
+            except Exception:  # the call already succeeded and is logged; never fail it for this
+                log.exception("could not send the 95% spend warning")
         return result
 
     async def _log(

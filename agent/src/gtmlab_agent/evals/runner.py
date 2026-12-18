@@ -189,6 +189,31 @@ async def _case_assessor_case(gateway: Gateway, case: dict[str, Any]) -> dict[st
     return out.model_dump() if out else None
 
 
+async def _influencer_case(gateway: Gateway, case: dict[str, Any]) -> tuple[str, str | None]:
+    """The influencer rewrite of one base reply straight through the model: no fallback.
+    Returns (text, error)."""
+    from gtmlab_agent import influencer_wording
+    from gtmlab_agent.engine.approach import Reply
+
+    price = case.get("price_usd")
+    reply = Reply(case["decision"], "paid_post", "audience", 0.5, None, price)
+    _, system = prompts.load("influencer")
+    prompt = influencer_wording._prompt(
+        case["base"], reply, case.get("approach_label", "Posteo pago")
+    )
+    try:
+        result = await gateway.complete(
+            role="influencer",
+            ctx=EVAL_TEAM,
+            system=system,
+            messages=[{"role": "user", "content": [{"type": "text", "text": prompt}]}],
+            log_as="eval",
+        )
+    except Exception as e:  # refusal, kill switch, model error: the case fails
+        return "", f"{type(e).__name__}: {e}"
+    return result.text.strip(), None
+
+
 async def _wording_case(gateway: Gateway, case: dict[str, Any]) -> tuple[str, str | None]:
     """The rewrite of one narrative straight through the model: no cache, no fallback, so the
     suite grades the model's own answer. Returns (text, error)."""
@@ -256,6 +281,10 @@ async def run_suite(
         elif case.get("target") == "case_wording":
             text, error = await _wording_case(gateway, case)
             fails = [error] if error else graders.wording_expect(text, case)
+            output = {"text": text, "error": error}
+        elif case.get("target") == "influencer":
+            text, error = await _influencer_case(gateway, case)
+            fails = [error] if error else graders.voseo(text)
             output = {"text": text, "error": error}
         elif case.get("target") == "classifier":
             assert classifier_cfg is not None

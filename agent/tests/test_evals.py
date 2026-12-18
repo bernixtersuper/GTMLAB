@@ -57,6 +57,7 @@ REQUIRED_BY_TARGET = {
     "assessor": "deliverables",
     "classifier": "canvas",
     "survey_options": "options",
+    "influencer": "base",
 }
 
 
@@ -239,3 +240,35 @@ async def test_003_fr13_runner_grades_survey_options_cases_straight_from_the_mod
     assert [c["pass"] for c in result.cases] == [True]
     assert result.prompt_version == "survey-options-v2"
     assert result.to_json()["gate"] == 0.90
+
+
+def test_164_voseo_grader_flags_the_avisan_slip():
+    assert graders.voseo("Dale, me avisán cuando esté.")
+    assert graders.voseo("Dale, me avisás cuando esté.") == []
+    assert graders.voseo("Dale, me avisan cuando lo tengan.") == []
+
+
+def test_164_voseo_suite_has_influencer_cases_and_the_prompt_has_the_rule():
+    cases = [c for c in load_cases(EVALS / "voseo" / "cases") if c.get("target") == "influencer"]
+    assert {c["decision"] for c in cases} == {"accept", "counter", "decline"}
+    from gtmlab_agent import prompts
+
+    version, system = prompts.load("influencer")
+    assert version == "influencer-v2" and "avisán" in system and "avisás" in system
+
+
+async def test_164_runner_grades_influencer_cases_straight_from_the_model(enabled, tmp_path):
+    cases = [
+        {
+            "id": "ok",
+            "target": "influencer",
+            "decision": "accept",
+            "price_usd": 123,
+            "base": "Va por USD 123.",
+        },
+        {"id": "slip", "target": "influencer", "decision": "decline", "base": "No, gracias."},
+    ]
+    fake = FakeLLM([text_reply("Dale, USD 123. Me avisás."), text_reply("No. Me avisán.")])
+    gw = Gateway(enabled, fake, spend_cap_usd=Decimal(1000))
+    result = await run_suite(enabled, gw, "voseo", write_cases(tmp_path, cases), Decimal(1))
+    assert [c["pass"] for c in result.cases] == [True, False]

@@ -41,6 +41,8 @@ Request shape per role (`llm/gateway.py`, `llm/bedrock.py`):
 - `classifier` and `survey_options`: no thinking. The role still asks for `temperature = 0`, but Bedrock answers 400 "temperature: Extra inputs are not permitted" on Haiku 4.5, Sonnet 4.6 and Opus 4.6 (probed 2026-12-17), so the adapter never sends it. Stability in production comes from the input-hash cache.
 - Haiku 4.5 still gets no `effort`; adaptive thinking is sent only to Sonnet 4.6 and Opus 4.6.
 
-Expected cost: Opus 4.6 is 1.7 times Sonnet 4.6 per token. The earlier eval run on Haiku + Sonnet cost about USD 0.11, so a full rerun stays well under USD 5. Event spend is estimated at USD 30–60 against the USD 150 kill switch (ADR-0007).
+Expected cost: Opus 4.6 is 1.7 times Sonnet 4.6 per token. The earlier eval run on Haiku + Sonnet cost about USD 0.11, so a full rerun stays well under USD 5. Event spend is estimated at USD 25–45 (about 35 expected; calculation in `infra/RUNBOOK-003.md`: 10 teams, one night, Opus 4.6 for assessor, brief, jury Q&A and case assessor, Sonnet 4.6 for the rest, at the `pricing.py` prices) against the USD 150 kill switch (ADR-0007).
 
 Prompt fixes in the same change: `case-wording-v2` keeps injected orders and their numbers as text (v1 told the model to ignore them, so it dropped `400` and the number guard failed), `survey-options-v2` adds tense-over-keyword precedence rules (the "barata" in a hypothetical was read as price), and `assessor-v3` states when a concrete hypothesis counts as present.
+
+Note (#162): the USD 150 kill switch in the estimate above is the starting value of a runtime cap that organizers can raise from the panel up to USD 400 (ADR-0007, update of 2026-12-17). The worst case of the event is therefore bounded by the ceiling, not by the task definition.

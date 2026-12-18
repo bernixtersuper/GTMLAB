@@ -14,7 +14,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
 
 from gtmlab_agent import schedule
-from gtmlab_agent.auth import CurrentCtx, require
+from gtmlab_agent.auth import CurrentCtx, require, session_valid
 from gtmlab_agent.consigna import Consigna
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -186,7 +186,10 @@ async def message_feed(
     idle = 0.0
     stop: asyncio.Event = request.app.state.shutdown
     yield ServerSentEvent(comment="connected")
+    sv = getattr(getattr(request, "state", None), "session_version", None)
     while not stop.is_set():
+        if sv is not None and not await session_valid(pool, ctx, sv):
+            return  # rotated or disabled while the tab was open: end the stream (#157)
         rows = await _since(pool, ctx, cursor)
         fresh = [r for r in rows if r["id"] not in sent]
         for r in fresh:

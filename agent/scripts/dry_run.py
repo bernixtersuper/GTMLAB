@@ -406,6 +406,7 @@ class Night:
         env = {
             **os.environ,
             "GTMLAB_DATABASE_URL": self.dsn,
+            "GTMLAB_ENV": "local",
             "GTMLAB_JWT_SECRET": JWT_SECRET,
             "GTMLAB_LLM_BACKEND": "fake",
             "GTMLAB_CLOCK_START": CLOCKS[phase],

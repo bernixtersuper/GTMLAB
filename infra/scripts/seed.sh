@@ -1,31 +1,40 @@
 #!/usr/bin/env bash
 # Seed the cloud DB with demo teams and staff. Codes are random per run (the repo's seed_dev.sql codes
-# are public, so they never go to the cloud), printed here and stored in Secrets Manager
-# (gtmlab/demo-codes); rerunning rotates them. Runs as a one-off Fargate task
-# with the service's network and secrets, since RDS has no public endpoint.
+# are public, so they never go to the cloud) and printed once here. Codes are generated and hashed
+# on this machine: the task gets only hashes (lib-codes.sh), so no plain code reaches ECS, CloudTrail
+# or CloudWatch, and the DB stores hashes. Rerunning rotates them and revokes the old sessions. The
+# organizer is not seeded here: its long code comes from rotate-organizer-code.sh. Runs as a one-off
+# Fargate task with the service's network and secrets, since RDS has no public endpoint.
 set -euo pipefail
 export AWS_PAGER=""
-cd "$(dirname "$0")/.."
+HERE=$(cd "$(dirname "$0")" && pwd)
+cd "$HERE/.."
 export AWS_REGION=$(terraform output -raw region) # the CLI default may be another region
-# finite read: `tr </dev/urandom | head` dies of SIGPIPE under pipefail
-code() { head -c 512 /dev/urandom | LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' | cut -c1-6; }
+# shellcheck source=lib-codes.sh
+source "$HERE/lib-codes.sh"
+load_pepper
 
-SQL="insert into team (id, code, name) values"
+ROWS_T=()
+ROWS_S=()
 LINES=()
-for i in $(seq 1 10); do  # 10 teams (spec 004 FR-14)
-  c=$(code); SQL+=" ('team-$i','$c','Equipo $i'),"; LINES+=("Equipo $i: $c")
-done
+add_team() { # id name
+  local c h; c=$(gen_code); h=$(hash_code "$c")
+  ROWS_T+=("('$1','$h','${c: -2}','$2')"); LINES+=("$2: $c")
+}
+for i in $(seq 1 10); do add_team "team-$i" "Equipo $i"; done  # 10 teams (spec 004 FR-14)
 # the 11th team is for the dry run (`make cloud-verify`); its data stays, so real teams never use it
-c=$(code); SQL+=" ('team-ensayo','$c','Equipo Ensayo'),"; LINES+=("Equipo Ensayo: $c")
-SQL="${SQL%,} on conflict (id) do update set code = excluded.code; insert into staff (id, role, code, name) values"
-for s in "juror-1 juror Jurado 1" "juror-2 juror Jurado 2" "mentor-1 mentor Mentor 1" "org-1 organizer Organización 1"; do
-  read -r id role name <<<"$s"; c=$(code); SQL+=" ('$id','$role','$c','$name'),"; LINES+=("$name ($role): $c")
+add_team team-ensayo "Equipo Ensayo"
+for s in "juror-1 juror Jurado 1" "juror-2 juror Jurado 2" "mentor-1 mentor Mentor 1"; do
+  read -r id role name <<<"$s"; c=$(gen_code); h=$(hash_code "$c")
+  ROWS_S+=("('$id','$role','$h','${c: -2}','$name')"); LINES+=("$name ($role): $c")
 done
-SQL="${SQL%,} on conflict (id) do update set code = excluded.code;"
+join() { local IFS=,; echo "$*"; }
+SQL="insert into team (id, code_hash, code_hint, name) values $(join "${ROWS_T[@]}") on conflict (id) do update set code_hash = excluded.code_hash, code_hint = excluded.code_hint, code = null, session_version = team.session_version + 1;"
+SQL+=" insert into staff (id, role, code_hash, code_hint, name) values $(join "${ROWS_S[@]}") on conflict (id) do update set code_hash = excluded.code_hash, code_hint = excluded.code_hint, code = null, session_version = staff.session_version + 1;"
 
 NET=$(terraform output -json task_network)
 OVERRIDES=$(jq -n --arg sql "$SQL" '{containerOverrides:[{name:"agent",
-  command:["python","-c","import os,psycopg; psycopg.connect(os.environ[\"GTMLAB_DATABASE_URL\"],autocommit=True).execute(os.environ[\"SEED_SQL\"]); print(\"seeded\")"],
+  command:["python","-m","gtmlab_agent.admin_cli","seed-sql"],
   environment:[{name:"SEED_SQL",value:$sql}]}]}')
 NETCFG=$(jq -n --argjson n "$NET" '{awsvpcConfiguration:{subnets:$n.subnets,securityGroups:$n.security_groups,assignPublicIp:"ENABLED"}}')
 CLUSTER=$(terraform output -raw cluster)
@@ -35,7 +44,6 @@ TASK=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE \
 aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK"
 EXIT=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$TASK" --query 'tasks[0].containers[0].exitCode' --output text)
 [ "$EXIT" = "0" ] || { echo "seed task failed (exit $EXIT); see CloudWatch /gtmlab/agent"; exit 1; }
-aws secretsmanager put-secret-value --secret-id "$(terraform output -raw demo_codes_secret)" \
-  --secret-string "$(printf '%s\n' "${LINES[@]}")" >/dev/null
-echo "Seeded. Login codes (a rerun rotates them; also stored in secret gtmlab/demo-codes):"
+echo "Seeded. Login codes (shown once; a rerun rotates them):"
 printf '  %s\n' "${LINES[@]}"
+echo "Organizer: run infra/scripts/rotate-organizer-code.sh (make cloud-organizer-code)."

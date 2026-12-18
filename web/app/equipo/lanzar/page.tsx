@@ -378,7 +378,7 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
     );
 
   return (
-    <div className="space-y-10 pb-28">
+    <div className="space-y-10 pb-28 max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <WindowCard w={w} />
       {blockedPanel}
       {skipped > 0 && !blocked && (
@@ -403,7 +403,7 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
       </Section>
 
       {/* Sticky cost preview: total vs cash, always in reach on the phone */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 max-lg:pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 lg:px-6">
           <div className="min-w-0 flex-1 leading-tight">
             <p className={cn("num text-lg font-semibold", short && "text-danger")}>

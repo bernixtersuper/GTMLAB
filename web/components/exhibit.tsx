@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useApi } from "@/lib/api";
 import { num, usd } from "@/lib/format";
@@ -19,14 +20,14 @@ const TIP = {
   cursor: { fill: "rgb(255 255 255 / 0.04)" },
 };
 
-function Frame({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+function Frame({ title, note, height, children }: { title: string; note?: string; height?: number; children: React.ReactNode }) {
   return (
     <figure className="rounded-xl border border-t-2 border-t-section bg-background p-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-section">Evidencia: {title}</span>
         {note && <span className="text-sm text-muted-foreground">{note}</span>}
       </figcaption>
-      <div className="mt-3 h-56">{children}</div>
+      <div className={height ? "mt-3" : "mt-3 h-56"} style={height ? { height } : undefined}>{children}</div>
     </figure>
   );
 }
@@ -66,23 +67,93 @@ function ZoneConversion({ c, launches }: { c: Case; launches: Launch[] }) {
   );
 }
 
-/** CAC by channel, horizontal bars. */
-export function ChannelChart({ rows }: { rows: ChannelRow[] }) {
+const ROW_PX = 48;
+const CHANNEL_AXIS_PX = 32;
+
+/** Height the channel chart needs so that two-line labels never touch the next row's. */
+export const channelChartHeight = (rows: number) => Math.max(rows, 1) * ROW_PX + CHANNEL_AXIS_PX;
+
+/** Greedy word wrap to `lines` lines of `max` chars; the last line is cut with an ellipsis. */
+function wrapLabel(text: string, max: number, lines = 2): string[] {
+  const out: string[] = [];
+  let rest = text.trim();
+  while (rest && out.length < lines) {
+    if (rest.length <= max) {
+      out.push(rest);
+      rest = "";
+      break;
+    }
+    let cut = rest.lastIndexOf(" ", max);
+    if (cut <= 0) cut = max;
+    out.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest) {
+    const last = out[out.length - 1];
+    out[out.length - 1] = `${last.length >= max ? last.slice(0, max - 1) : last}…`;
+  }
+  return out;
+}
+
+function ChannelTick({ x, y, payload, chars, fontSize }: { x?: number; y?: number; payload?: { value: string }; chars: number; fontSize: number }) {
+  const full = String(payload?.value ?? "");
+  const lines = wrapLabel(full, chars);
+  const lh = fontSize * 1.2;
   return (
+    <text x={x} y={y} textAnchor="end" {...AXIS} fontSize={fontSize}>
+      <title>{full}</title>
+      {lines.map((ln, i) => (
+        <tspan key={i} x={x} dy={i === 0 ? ((1 - lines.length) * lh) / 2 + fontSize * 0.35 : lh}>
+          {ln}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/** CAC by channel, horizontal bars. Sizes itself from the row count; the parent must give it `channelChartHeight(rows.length)`. */
+export function ChannelChart({ rows }: { rows: ChannelRow[] }) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 480px)");
+    const on = () => setNarrow(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const fontSize = narrow ? 11 : 13;
+  const width = narrow ? 104 : 170;
+  const chars = Math.floor(width / (fontSize * 0.62));
+  return (
+    <div style={{ height: channelChartHeight(rows.length) }}>
       <ResponsiveContainer>
-        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 56, left: 8, bottom: 0 }}>
+        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: narrow ? 72 : 80, left: 0, bottom: 0 }}>
           <CartesianGrid horizontal={false} stroke={GRID} />
           <XAxis type="number" tick={AXIS} axisLine={false} tickLine={false} />
-          <YAxis type="category" dataKey="channel" tick={AXIS} axisLine={false} tickLine={false} width={140} />
+          <YAxis
+            type="category"
+            dataKey="channel"
+            axisLine={false}
+            tickLine={false}
+            width={width}
+            interval={0}
+            tick={<ChannelTick chars={chars} fontSize={fontSize} />}
+          />
           <Tooltip
             {...TIP}
             formatter={(v, _n, p) => [`${usd(Number(v))}, ${num(p.payload.buyers)} compradores con ${usd(p.payload.spend_usd)}`, "CAC"]}
           />
           <Bar dataKey="cac" fill="var(--section)" radius={[0, 6, 6, 0]} maxBarSize={28} isAnimationActive={false}>
-            <LabelList dataKey="cac" position="right" formatter={(v) => usd(Number(v))} style={{ ...AXIS, fill: "var(--foreground)" }} />
+            <LabelList
+              dataKey="cac"
+              position="right"
+              formatter={(v) => usd(Number(v))}
+              style={{ ...AXIS, fontSize, fill: "var(--foreground)", whiteSpace: "nowrap" }}
+            />
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+    </div>
   );
 }
 
@@ -91,7 +162,7 @@ function ChannelCac({ launches }: { launches: Launch[] }) {
   const rows = l?.traction.by_channel ?? [];
   if (!rows.length) return null;
   return (
-    <Frame title={`CAC por canal, lanzamiento ${l.launch_no}`}>
+    <Frame title={`CAC por canal, lanzamiento ${l.launch_no}`} height={channelChartHeight(rows.length)}>
       <ChannelChart rows={rows} />
     </Frame>
   );

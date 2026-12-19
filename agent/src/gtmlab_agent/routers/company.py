@@ -11,10 +11,9 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import company
+from gtmlab_agent import company, uploads
 from gtmlab_agent.auth import require
 from gtmlab_agent.bodylimit import MAX_DECK_BYTES
 from gtmlab_agent.cases import service as cases
@@ -340,34 +339,37 @@ async def save_workspace(body: WorkspaceIn, ctx: TeamCtx, request: Request) -> d
 
 @router.post("/workspace/deck", status_code=201)
 async def upload_deck(ctx: TeamCtx, request: Request) -> dict[str, int]:
-    """Raw PDF body (Content-Type: application/pdf), ≤ 20 MB (FR-18). Local disk for now."""
+    """Raw PDF body (Content-Type: application/pdf), ≤ 20 MB (FR-18). Stored in Postgres
+    (`upload_blob`, 039): the task's disk doesn't survive a deploy."""
     assert ctx.team_id
     data = await request.body()
     if len(data) > MAX_DECK_BYTES:
         raise HTTPException(413, "El deck pesa más de 20 MB.")
     if not data.startswith(b"%PDF"):
         raise HTTPException(415, "Subí el deck en PDF.")
-    folder = Path(request.app.state.settings.upload_dir) / ctx.team_id
-    name = f"deck-{uuid.uuid4().hex[:8]}.pdf"
-    await asyncio.to_thread(folder.mkdir, parents=True, exist_ok=True)
-    await asyncio.to_thread((folder / name).write_bytes, data)
+    path = f"{ctx.team_id}/deck-{uuid.uuid4().hex[:8]}.pdf"
     async with scoped_tx(request.app.state.pool, ctx) as conn:
-        v = await company.save_workspace(conn, ctx.team_id, None, f"{ctx.team_id}/{name}")
+        await uploads.save(conn, ctx.team_id, path, data)
+        v = await company.save_workspace(conn, ctx.team_id, None, path)
     return {"version": v}
 
 
-async def _deck(request: Request, ctx: Ctx, team_id: str) -> FileResponse:
+DECK_LOST_ES = "No encontramos el archivo del deck. Volvé a subirlo."
+
+
+async def _deck(request: Request, ctx: Ctx, team_id: str) -> Response:
     async with scoped_tx(request.app.state.pool, ctx) as conn:
         ws = await company.workspace(conn, team_id)
-    if not ws.get("deck_path"):
-        raise HTTPException(404, "Todavía no hay deck.")
-    return FileResponse(
-        Path(request.app.state.settings.upload_dir) / ws["deck_path"], media_type="application/pdf"
-    )
+        if not ws.get("deck_path"):
+            raise HTTPException(404, "Todavía no hay deck.")
+        data = await uploads.load(conn, ws["deck_path"], request.app.state.settings.upload_dir)
+    if data is None:  # stored on a task's disk before 039 and lost in a deploy
+        raise HTTPException(404, DECK_LOST_ES)
+    return Response(data, media_type=uploads.PDF)
 
 
 @router.get("/workspace/deck")
-async def my_deck(ctx: TeamCtx, request: Request) -> FileResponse:
+async def my_deck(ctx: TeamCtx, request: Request) -> Response:
     assert ctx.team_id
     return await _deck(request, ctx, ctx.team_id)
 
@@ -469,7 +471,7 @@ async def resolution_assessment(
 
 
 @router.get("/jury/teams/{team_id}/deck")
-async def team_deck(team_id: str, ctx: Staff, request: Request) -> FileResponse:
+async def team_deck(team_id: str, ctx: Staff, request: Request) -> Response:
     return await _deck(request, ctx, team_id)
 
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Wallet } from "lucide-react";
 import { Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -44,6 +44,7 @@ export function TeamsTable({
   onOpen,
   onVertical,
   onGrant,
+  onCash,
 }: {
   teams: StaffTeam[];
   verticals: Record<string, Vertical>;
@@ -53,6 +54,7 @@ export function TeamsTable({
   onOpen: (t: StaffTeam) => void;
   onVertical: (t: StaffTeam) => void;
   onGrant?: (t: StaffTeam) => void;
+  onCash?: (t: StaffTeam) => void;
 }) {
   const has = (k: keyof StaffTeam) => teams.some((t) => t[k] != null);
   return (
@@ -66,6 +68,7 @@ export function TeamsTable({
             <TableHead>Especialización</TableHead>
             {has("open_cases") && <TableHead className="text-right">Casos abiertos</TableHead>}
             {has("launches_done") && <TableHead className="text-right">Lanzamientos</TableHead>}
+            {has("cash_usd") && <TableHead className="text-right">Caja</TableHead>}
             {has("checkpoints") && <TableHead>Checkpoints</TableHead>}
             {has("open_flags") && <TableHead className="text-right">Avisos</TableHead>}
             {has("spent_usd") && <TableHead className="text-right">Gasto LLM</TableHead>}
@@ -138,6 +141,27 @@ export function TeamsTable({
                           }}
                         >
                           <Plus />
+                        </Button>
+                      )}
+                    </span>
+                  </TableCell>
+                )}
+                {has("cash_usd") && (
+                  <TableCell className="text-right">
+                    <span className="inline-flex items-center justify-end gap-1">
+                      <span className="num">{usd(t.cash_usd ?? 0)}</span>
+                      {canWrite && onCash && (
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Ajustar la caja de ${t.name}`}
+                          title="Ajustar la caja"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onCash(t);
+                          }}
+                        >
+                          <Wallet />
                         </Button>
                       )}
                     </span>

@@ -44,6 +44,8 @@ export type StaffTeam = {
   /** Organizer panel only: launches run and extra launches granted (#195). */
   launches_done?: number;
   extra_launches?: number;
+  /** Organizer panel only: the team's cash balance (#196). */
+  cash_usd?: number;
 };
 
 /** `GET /organizer/achievements` (design §4). */

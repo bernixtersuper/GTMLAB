@@ -5,14 +5,13 @@ has the gallery open; staff always. Closed-gallery attempts are written to `audi
 """
 
 import re
-from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import company, gallery, verticals
+from gtmlab_agent import company, gallery, uploads, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -115,21 +114,21 @@ async def unreact(key: str, reaction: str, ctx: Anyone, request: Request) -> dic
 
 
 @router.get("/gallery/teams/{team_id}/deck")
-async def deck(team_id: str, ctx: Anyone, request: Request) -> FileResponse:
+async def deck(team_id: str, ctx: Anyone, request: Request) -> Response:
     """The deck snapshot the team published, never its latest draft."""
     await _gate(request, ctx, "deck")
     async with scoped_tx(request.app.state.pool, SYSTEM) as conn:
         entry = await gallery.current_entry(conn, team_id)
-    if (
-        not entry
-        or not entry["deck_path"]
-        or not re.fullmatch(r"[\w-]+/deck-\w+\.pdf", entry["deck_path"])
-    ):
+        if (
+            not entry
+            or not entry["deck_path"]
+            or not re.fullmatch(r"[\w-]+/deck-\w+\.pdf", entry["deck_path"])
+        ):
+            raise HTTPException(404, NOT_LISTED)
+        data = await uploads.load(conn, entry["deck_path"], request.app.state.settings.upload_dir)
+    if data is None:
         raise HTTPException(404, NOT_LISTED)
-    path = Path(request.app.state.settings.upload_dir) / entry["deck_path"]
-    if not path.is_file():
-        raise HTTPException(404, NOT_LISTED)
-    return FileResponse(path, media_type="application/pdf")
+    return Response(data, media_type=uploads.PDF)
 
 
 # ---- a team's own publication ----

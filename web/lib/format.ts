@@ -67,6 +67,7 @@ export const CASH_ES: Record<string, string> = {
   expansion: "Expansión",
   revenue: "Ingresos",
   other: "Otros",
+  adjustment: "Ajuste de la organización",
 };
 
 export const FIELD_ES: Record<string, string> = {

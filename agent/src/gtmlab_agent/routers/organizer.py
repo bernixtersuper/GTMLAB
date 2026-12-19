@@ -4,7 +4,7 @@ classifier (spec 003 FR-18), which goes through the gateway and falls back to ke
 import asyncio
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from gtmlab_agent import classify, classify_llm, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
-from gtmlab_agent.company import current_form, launches, lock_team
+from gtmlab_agent.company import balance, current_form, launches, lock_team
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
@@ -100,7 +100,9 @@ async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
                     as spent_usd,
                   (select count(*)::int from launch x where x.team_id = t.id) as launches_done,
                   (select coalesce(sum(extra), 0)::int from launch_grant g where g.team_id = t.id)
-                    as extra_launches
+                    as extra_launches,
+                  (select coalesce(sum(amount_usd), 0) from cash_entry c where c.team_id = t.id)
+                    as cash_usd
                 from team t order by length(t.id), t.id
                 """
             )
@@ -117,6 +119,7 @@ async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
                     "unlocked_count": summary[t["id"]]["unlocked_count"],
                     "last_activity": t["last_activity"].isoformat() if t["last_activity"] else None,
                     "spent_usd": str(t["spent_usd"]),
+                    "cash_usd": float(t["cash_usd"]),
                     "checkpoints": [
                         {k: cp[k] for k in ("id", "status", "late", "minutes_left")} for cp in cps
                     ],
@@ -174,6 +177,46 @@ async def grant_launch(
         total = await granted(conn, team_id)
     assert row is not None
     return _grant_view(row) | {"extra_launches": total}
+
+
+class CashAdjustIn(BaseModel):
+    mode: Literal["add", "remove", "set"]
+    amount_usd: Decimal = Field(ge=0, le=1_000_000, max_digits=12, decimal_places=2)
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@router.post("/teams/{team_id}/cash", status_code=201)
+async def adjust_cash(
+    team_id: str, body: CashAdjustIn, ctx: Organizer, request: Request
+) -> dict[str, Any]:
+    """Add cash, remove it, or set the balance, with a reason. One more ledger line in category
+    `adjustment` (039); setting the balance writes the difference. The ledger stays append-only."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        team = await (await conn.execute("select 1 from team where id = %s", (team_id,))).fetchone()
+        if team is None:
+            raise HTTPException(404, "No encontramos ese equipo.")
+        await lock_team(conn, team_id)
+        before = await balance(conn, team_id)
+        if body.mode == "add":
+            delta = body.amount_usd
+        elif body.mode == "remove":
+            delta = -body.amount_usd
+        else:
+            delta = body.amount_usd - before
+        if delta == 0:
+            raise HTTPException(422, "Ese ajuste no cambia la caja.")
+        await conn.execute(
+            "insert into cash_entry (team_id, amount_usd, category, reason, ref)"
+            " values (%s, %s, 'adjustment', %s, %s)",
+            (
+                team_id,
+                delta,
+                f"Ajuste de la organización: {body.reason.strip()}",
+                f"by:{ctx.actor_id}",
+            ),
+        )
+        after = await balance(conn, team_id)
+    return {"team_id": team_id, "delta_usd": float(delta), "cash_usd": float(after)}
 
 
 @router.get("/teams/{team_id}/surprise-slide")

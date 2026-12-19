@@ -3,6 +3,7 @@
 import json
 import uuid
 from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 import pytest
@@ -159,6 +160,11 @@ def settings() -> Iterator[Settings]:
 @pytest.fixture(scope="module")
 def c(settings):
     with TestClient(create_app(settings, backend=FakeLLM([]))) as cl:
+        # pinned inside the night: on the real clock, cases start to show once their trigger
+        # time passes and the "cases" step stops being trivially done
+        cl.app.state.clock = lambda: datetime(
+            2026, 12, 18, 21, 0, tzinfo=timezone(timedelta(hours=-3))
+        )
         yield cl
 
 

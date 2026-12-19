@@ -238,7 +238,7 @@ async def test_003_fr13_runner_grades_survey_options_cases_straight_from_the_mod
         enabled, gw, "survey_options", write_cases(tmp_path, cases), Decimal(1)
     )
     assert [c["pass"] for c in result.cases] == [True]
-    assert result.prompt_version == "survey-options-v2"
+    assert result.prompt_version == "survey-options-v3"
     assert result.to_json()["gate"] == 0.90
 
 

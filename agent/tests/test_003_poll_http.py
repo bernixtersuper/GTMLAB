@@ -380,6 +380,7 @@ def test_003_fr13_http_a_twin_survey_stored_before_the_fix_is_answered_again_for
     def before_the_fix(*a, **kw):
         out = poll.run_poll(*a, **kw)
         out.pop("twin_rates")
+        out.pop("engine")
         return out
 
     monkeypatch.setattr(surveys, "run_poll", before_the_fix)
@@ -400,3 +401,5 @@ def test_003_fr13_http_a_twin_survey_stored_before_the_fix_is_answered_again_for
     assert third.status_code == 200 and third.json()["id"] == body["id"]
     assert ask(c, h, wording="Otra más").status_code == 409  # the cap still holds
     assert c.get("/surveys/options", headers=h).json()["used"] == 3  # the redo isn't a 4th
+    flags = {x["id"]: x["recalculable"] for x in c.get("/surveys", headers=h).json()}
+    assert flags[old.json()["id"]] is True and flags[body["id"]] is False

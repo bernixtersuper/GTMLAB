@@ -374,3 +374,48 @@ def test_003_fr13_options_that_do_not_collide_are_untouched(personas, mcfg, pcfg
     assert twin_keep_rates([PAST, HYP, Option("Nada", "no_need")], "a") == [None, None, None]
     same_cat_other_interest = [PAST, Option("Leo libros", "past_behaviour", "lectura")]
     assert twin_keep_rates(same_cat_other_interest, "a") == [None, None]
+
+
+# ---- engine 3: "no lo necesita" and channels the market doesn't model ----
+
+
+def test_003_fr13_no_need_is_the_complement_of_the_interest_it_denies(personas, mcfg, pcfg, actx):
+    """'No invierto' used to need no interest at all in the vertical (~1% in la plata): 0%."""
+    yes = Option("Ya pago clases de inglés", "past_behaviour", "idiomas")
+    no = Option("No me interesa aprender inglés", "no_need", "idiomas")
+    r = run(
+        personas,
+        mcfg,
+        pcfg,
+        actx,
+        [Option("Me interesa el inglés", "current_interest", "idiomas"), no],
+    )
+    interest, none = r["options"]
+    assert interest["yes"] + none["yes"] == 100
+    assert none["pct"] > 20
+    unanchored = run(personas, mcfg, pcfg, actx, [yes, Option("No lo necesito", "no_need")])
+    assert unanchored["options"][1]["pct"] > 20  # the product's interests (idiomas) decide
+
+
+def test_003_fr13_a_channel_the_market_does_not_model_is_not_zero(personas, mcfg, pcfg, actx):
+    x = Option("Si la veo recomendada en X por alguien que sigo", "channel_preference")
+    ig = Option("Por Instagram", "channel_preference", None, "instagram")
+    r = run(personas, mcfg, pcfg, actx, [x, ig])
+    any_channel, instagram = r["options"]
+    assert any_channel["pct"] > 0 and instagram["pct"] > 0
+
+
+def test_003_fr13_affected_by_fix_flags_old_results_the_fix_changes(pcfg):
+    from gtmlab_agent.engine.poll import ENGINE_VERSION, affected_by_fix
+
+    old: dict = {"version": 2}
+    twins = [Option("A", "past_behaviour"), Option("B", "past_behaviour")]
+    assert affected_by_fix(old, twins, pcfg)
+    assert affected_by_fix({"twin_rates": [0.5, 0.6]}, [PAST, Option("No", "no_need")], pcfg)
+    assert affected_by_fix(old, [PAST, Option("Por X", "channel_preference")], pcfg)
+    assert not affected_by_fix(old, [PAST, HYP], pcfg)
+    assert not affected_by_fix(
+        old, [PAST, Option("IG", "channel_preference", None, "instagram")], pcfg
+    )
+    current = {"engine": ENGINE_VERSION, "twin_rates": [None, None]}
+    assert not affected_by_fix(current, [PAST, Option("No", "no_need")], pcfg)

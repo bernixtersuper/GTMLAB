@@ -14,7 +14,7 @@
   repeat: 2
   expect:
     categories: [[past_behaviour], [hypothetical_intent], [no_need]]
-    interests: [[idiomas], [idiomas], [""]]
+    interests: [[idiomas], [idiomas], ["", idiomas]]
 - id: price-and-switching
   target: survey_options
   vertical: a
@@ -73,3 +73,29 @@
     - "Pagué un curso online el mes pasado"
   expect:
     categories: [null, [past_behaviour]]
+# Engine 3: options that used to come back 0% (screenshots from the event, 18 Dec).
+- id: negative-option-carries-the-interest-it-denies
+  target: survey_options
+  vertical: b
+  wording: "¿Qué te haría probar una app de inversión nueva?"
+  options:
+    - "Ya uso una app que invierte por mí"
+    - "No invierto"
+    - "Nunca compré acciones ni cripto"
+  repeat: 2
+  expect:
+    categories: [[past_behaviour], [no_need], [no_need]]
+    interests: [[inversiones], [inversiones], [inversiones, cripto]]
+- id: channels-the-market-does-not-model
+  target: survey_options
+  vertical: b
+  wording: "Cuando pensás en invertir, ¿cómo te enterás de qué comprar?"
+  options:
+    - "Si la veo recomendada en X (twitter) por alguien que sigo"
+    - "Me entero por las redes"
+    - "Por TikTok"
+  repeat: 2
+  expect:
+    categories: [[channel_preference], [channel_preference], [channel_preference]]
+    interests: [[inversiones], null, null]
+    channels: [[""], [instagram, tiktok], [tiktok]]

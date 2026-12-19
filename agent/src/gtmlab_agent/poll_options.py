@@ -218,14 +218,19 @@ class LLMOptionClassifier:
 # ---- cached classify ----
 
 
-def input_hash(vertical: str, options: list[str], pcfg: PollConfig) -> str:
-    """The cache key: what the classification depends on. The wording is context for the model
-    only, so the same options in the same vertical share a row."""
+def input_hash(vertical: str, options: list[str], pcfg: PollConfig, wording: str = "") -> str:
+    """The cache key: what the classification depends on. Since survey-options-v3 the wording
+    picks the interest of options that don't name one, and the prompt version and model are part
+    of the key, so a new prompt or model reads options afresh (stored surveys keep theirs)."""
+    version, _ = prompts.load("survey_options")
     canonical = json.dumps(
         {
             "vertical": vertical,
             "options": [normalize(o) for o in options],
             "categories": [c.id for c in pcfg.categories],
+            "wording": normalize(wording),
+            "prompt": version,
+            "model": ROLES["survey_options"].model,
         },
         sort_keys=True,
         ensure_ascii=False,
@@ -255,7 +260,7 @@ async def classify_options(
 ) -> tuple[list[OptionClass], str]:
     """The options' categories and who made them ('llm' or 'keywords'), through the cache.
     Runs as `system`: the cache isn't team data. Concurrent callers converge on the first row."""
-    h = input_hash(vertical, options, pcfg)
+    h = input_hash(vertical, options, pcfg, wording)
     select = "select output, method from option_classification where input_hash = %s"
     async with scoped_tx(pool, SYSTEM) as conn:
         row = await (await conn.execute(select, (h,))).fetchone()

@@ -92,6 +92,8 @@ class RoleConfig:
 # Owner decision, 17 Dec: reasoning quality over cost. Smart roles run at high effort and pure
 # classification at temperature 0 (ADR-0011). 18 Dec, during the event: the fast roles moved from
 # medium to high effort too (answers read thin), with room in max_tokens; `eval` stays at medium.
+# Survey options run on the smart model: low volume, cached, and a wrong reading costs a team a
+# survey. The canvas classifier stays fast: it feeds launches, so it doesn't move mid-event.
 ROLES: dict[LLMRole, RoleConfig] = {
     # tool loop: no thinking blocks
     "jury_qa": RoleConfig(pricing.SMART, "high", 1500, retry=INTERACTIVE),
@@ -105,7 +107,7 @@ ROLES: dict[LLMRole, RoleConfig] = {
     # spec 002 FR-14: one short reply wording per approach, stored with the reply
     "influencer": RoleConfig(pricing.FAST, "high", 600),
     # spec 003 FR-13: one structured answer per survey (its options), cached by input hash
-    "survey_options": RoleConfig(pricing.FAST, "high", 800, temperature=0.0),
+    "survey_options": RoleConfig(pricing.SMART, "high", 800, temperature=0.0),
     # spec 002 FR-07: short rewrite of one case narrative, cached by input hash
     "case_wording": RoleConfig(pricing.FAST, "high", 1200),
     "eval": RoleConfig(pricing.FAST, "medium", 1500),

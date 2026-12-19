@@ -133,9 +133,9 @@ def test_003_fr18_schema_enums_are_closed_to_the_vertical_and_config(cfg):
     assert set(s["required"]) == set(props)
 
 
-def test_003_fr18_classifier_role_is_fast_medium_effort_at_temperature_zero():
+def test_003_fr18_classifier_role_is_fast_high_effort_at_temperature_zero():
     role = ROLES["classifier"]
-    assert role.model == pricing.FAST and role.effort == "medium"
+    assert role.model == pricing.FAST and role.effort == "high"
     assert role.temperature == 0.0 and not role.thinking
 
 

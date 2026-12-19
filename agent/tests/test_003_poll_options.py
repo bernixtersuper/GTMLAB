@@ -98,9 +98,9 @@ def test_003_fr13_schema_enums_are_closed_to_config_vertical_and_channels(pcfg, 
     assert set(item["channel"]["enum"]) == {c.id for c in mcfg.channels} | {""}
 
 
-def test_003_fr13_option_role_is_fast_medium_effort_at_temperature_zero():
+def test_003_fr13_option_role_is_fast_high_effort_at_temperature_zero():
     assert ROLES["survey_options"].model == pricing.FAST
-    assert ROLES["survey_options"].effort == "medium"
+    assert ROLES["survey_options"].effort == "high"
     assert ROLES["survey_options"].temperature == 0.0 and not ROLES["survey_options"].thinking
 
 

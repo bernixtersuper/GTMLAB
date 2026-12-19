@@ -269,20 +269,27 @@ async def team_exists(pool: Pool, team_id: str) -> bool:
     return row is not None
 
 
+RETRY_SUFFIX = ":retry"  # cache key of a brief regenerated because the cached one was empty
+EMPTY_ES = "El resumen salió vacío. Escribí el resumen completo con sus citas."
+
+
 async def get_or_create_brief(pool: Pool, gateway: Gateway, team_id: str) -> dict[str, Any]:
     ctx = _system_ctx(team_id)
     rows = await brief_rows(pool, ctx, team_id)
     digest = input_hash(rows)
     async with scoped_tx(pool, ctx) as conn:
-        cached = await (
+        found = await (
             await conn.execute(
-                "select body_md, citations, generated_at from team_brief"
-                " where team_id = %s and input_hash = %s",
-                (team_id, digest),
+                "select input_hash, body_md, citations, generated_at from team_brief"
+                " where team_id = %s and input_hash in (%s, %s)",
+                (team_id, digest, digest + RETRY_SUFFIX),
             )
-        ).fetchone()
-    if cached:
-        return _out(cached, cached=True)
+        ).fetchall()
+    usable = [r for r in found if _content_lines(r["body_md"])]
+    if usable:
+        return _out(usable[0], cached=True)
+    if found:  # an empty brief was cached before the empty check: store the retry beside it
+        digest += RETRY_SUFFIX
 
     allowed = {cite_key(r) for r in rows}
     _, system = prompts.load("brief")
@@ -293,7 +300,7 @@ async def get_or_create_brief(pool: Pool, gateway: Gateway, team_id: str) -> dic
     for attempt in range(2):  # the first try plus one regeneration (design §5.2)
         result = await gateway.complete(role="brief", ctx=ctx, system=system, messages=messages)
         text = result.text.strip()
-        problems = check(text, allowed)
+        problems = check(text, allowed) or ([] if _content_lines(text) else [EMPTY_ES])
         if not problems:
             return await _store(pool, ctx, team_id, digest, text)
         if attempt == 0:

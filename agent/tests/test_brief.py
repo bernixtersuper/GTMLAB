@@ -266,3 +266,70 @@ def test_184_fr13_after_the_regeneration_uncited_sentences_are_dropped_not_502(m
     # a second juror reads the same stored brief
     again = c.get("/jury/teams/team-b/brief", headers=auth(c, "ORG001")).json()
     assert again["cached"] is True and again["body_md"] == body
+
+
+def test_brief_quota_exhausted_is_unavailable_not_a_500(make, monkeypatch):
+    """Bedrock's daily token quota ran out during the event: after the retries the brief says
+    it isn't available (200), like a paused agent, instead of a 500 without CORS headers."""
+    from gtmlab_agent.llm import gateway
+    from gtmlab_agent.llm.fake import FakeThrottle
+
+    async def no_sleep(_s: float) -> None:
+        return None
+
+    monkeypatch.setattr(gateway.asyncio, "sleep", no_sleep)
+    c, _ = make([FakeThrottle("Too many tokens per day")] * 5)
+    new_decision(c)
+    r = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01"))
+    assert r.status_code == 200, r.text
+    assert r.json()["available"] is False and "saturada" in r.json()["note"]
+
+
+def test_an_empty_brief_is_regenerated_not_cached(make):
+    """During the event a model returned an empty brief, which passed the citation check and was
+    cached: jurors saw a blank summary. An empty answer now counts as a failed try."""
+    calls = {"n": 0}
+
+    def empty_then_cited(messages, **_kw):
+        calls["n"] += 1
+        return text_reply("") if calls["n"] == 1 else cited_brief(messages)
+
+    c, fake = make(empty_then_cited)
+    new_decision(c)
+    r = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01"))
+    assert r.status_code == 200, r.text
+    assert r.json()["body_md"].strip() and r.json()["citations"]
+
+
+def test_a_cached_empty_brief_is_regenerated_beside_it(make, settings):
+    import psycopg
+
+    from gtmlab_agent.db import make_pool
+    from gtmlab_agent.jury.brief import brief_rows, input_hash
+
+    c, _ = make(cited_brief)
+    new_decision(c)
+
+    async def digest():
+        pool = make_pool(settings.database_url)
+        await pool.open()
+        try:
+            from gtmlab_agent.jury.brief import _system_ctx
+
+            return input_hash(await brief_rows(pool, _system_ctx("team-b"), "team-b"))
+        finally:
+            await pool.close()
+
+    import asyncio
+
+    h = asyncio.run(digest())
+    with psycopg.connect(settings.database_url) as conn:  # what the event left behind
+        conn.execute(
+            "insert into team_brief (team_id, input_hash, body_md, citations)"
+            " values ('team-b', %s, '', '[]')",
+            (h,),
+        )
+    r = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01"))
+    assert r.status_code == 200 and r.json()["body_md"].strip()
+    again = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01")).json()
+    assert again["cached"] is True and again["body_md"] == r.json()["body_md"]

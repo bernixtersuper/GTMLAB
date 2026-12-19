@@ -37,7 +37,9 @@ class Window:
 
     Window `n` runs from the close of window `n-1` (or the start of the night) to
     `cierre-l{n}`. Unused launches stack: inside window `n` the team may launch while it has
-    done fewer than `n` launches, so a missed window's launch carries over to the later ones."""
+    done fewer than `n` launches, so a missed window's launch carries over to the later ones.
+    `extra` launches an organizer granted (`launch_grant`, 038) add to both bars: fewer than
+    `n + extra` in window `n`, `MAX_LAUNCHES + extra` in total. Nothing after the last close."""
 
     launches_done: int
     window_no: int | None  # the window `now` is in; None after the last close or with no schedule
@@ -46,6 +48,18 @@ class Window:
     next_opens_at: datetime | None  # when the following window opens (= `closes_at`), if any
     next_launch_no: int | None  # None once the three launches are done
     last_close: datetime | None = None  # close of the last window, for the message after it
+    extra: int = 0  # launches an organizer granted on top of the three
+
+    @property
+    def max_launches(self) -> int:
+        return MAX_LAUNCHES + self.extra
+
+    @property
+    def available(self) -> int:
+        """Launches the team can run now, in this window."""
+        if self.window_no is None or self.next_launch_no is None:
+            return 0
+        return max(0, min(self.window_no + self.extra, self.max_launches) - self.launches_done)
 
     @property
     def open(self) -> bool:
@@ -58,7 +72,7 @@ class Window:
     def refusal(self) -> str | None:
         """Why the team can't launch now, or None when it can."""
         if self.next_launch_no is None:
-            return f"Ya hiciste los {MAX_LAUNCHES} lanzamientos."
+            return f"Ya hiciste los {self.max_launches} lanzamientos."
         if self.window_no is None or self.closes_at is None:
             if self.last_close is None:
                 return "El cronograma no tiene cierres de lanzamiento. Avisale a la organización."
@@ -79,19 +93,23 @@ def window_of(closes: list[datetime], at: datetime) -> int | None:
 
 
 def window(
-    closes: list[datetime], windows_used: Collection[int], now: datetime, done: int | None = None
+    closes: list[datetime],
+    windows_used: Collection[int],
+    now: datetime,
+    done: int | None = None,
+    extra: int = 0,
 ) -> Window:
-    """Pure: the team's position at `now`, given the close times (sorted) and the windows its
-    launches ran in."""
+    """Pure: the team's position at `now`, given the close times (sorted), the windows its
+    launches ran in and the launches an organizer granted."""
     closes = sorted(closes)[:MAX_LAUNCHES]
     done = len(windows_used) if done is None else done
     w = window_of(closes, now)
-    nxt = None if done >= MAX_LAUNCHES else done + 1
+    nxt = None if done >= MAX_LAUNCHES + extra else done + 1
     if w is None:
-        return Window(done, None, None, False, None, nxt, closes[-1] if closes else None)
+        return Window(done, None, None, False, None, nxt, closes[-1] if closes else None, extra)
     opens = closes[w - 1] if w < len(closes) else None  # window w+1 starts when w closes
-    # stacked launches: window w allows up to w launches in total (all windows so far)
-    return Window(done, w, closes[w - 1], done >= w, opens, nxt, closes[-1])
+    # stacked launches: window w allows up to w (+ granted) launches in total
+    return Window(done, w, closes[w - 1], done >= w + extra, opens, nxt, closes[-1], extra)
 
 
 async def closes_list(conn: Conn, game: Game) -> list[datetime]:
@@ -122,10 +140,21 @@ async def launches_done(conn: Conn, team_id: str) -> int:
     return int(row["n"]) if row else 0
 
 
+async def granted(conn: Conn, team_id: str) -> int:
+    """Extra launches organizers granted the team (038)."""
+    row = await (
+        await conn.execute(
+            "select coalesce(sum(extra), 0)::int as n from launch_grant where team_id = %s",
+            (team_id,),
+        )
+    ).fetchone()
+    return int(row["n"]) if row else 0
+
+
 async def team_window(conn: Conn, team_id: str, game: Game, now: datetime) -> Window:
     closes = await closes_list(conn, game)
     used = await launch_windows(conn, team_id, closes)
-    return window(closes, used, now)
+    return window(closes, used, now, extra=await granted(conn, team_id))
 
 
 # ---- seams ----

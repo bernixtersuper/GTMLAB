@@ -85,7 +85,10 @@ def _window_view(w: launches.Window, cash_usd: float) -> dict[str, Any]:
         "next_opens_at": w.next_opens_at.isoformat() if w.next_opens_at else None,
         "cash_usd": cash_usd,
         "launches_done": w.launches_done,
-        "max_launches": launches.MAX_LAUNCHES,
+        "max_launches": w.max_launches,
+        "windows": launches.MAX_LAUNCHES,
+        "extra_launches": w.extra,
+        "available": w.available,
     }
 
 

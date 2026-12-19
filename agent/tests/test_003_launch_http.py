@@ -40,6 +40,8 @@ TEAMS = [
     ("la-m", "LAM104", "Lanza M (tras cierre-l3)"),
     ("la-n", "LAN105", "Lanza N (cronograma movido)"),
     ("la-o", "LAO106", "Lanza O (acumula ventanas)"),
+    ("la-p", "LAP107", "Lanza P (chance extra)"),
+    ("la-q", "LAQ108", "Lanza Q (chance extra tras cierre)"),
 ]
 
 CANVAS = {
@@ -228,6 +230,9 @@ def test_003_fr17_window_before_any_launch(c):
         "cash_usd": 10000.0,
         "launches_done": 0,
         "max_launches": 3,
+        "windows": 3,
+        "extra_launches": 0,
+        "available": 1,
     }
 
 
@@ -609,3 +614,80 @@ def test_003_fr17_survey_hypothetical_uses_the_team_vertical(c):
     cripto = c.post("/surveys", headers=auth(c, "LAH888"), json=body)
     assert cripto.status_code == 201, cripto.text
     assert cripto.json()["yes"] == 0
+
+
+# ---- extra launches granted by an organizer (038) ----
+
+
+def test_003_fr17_granted_launches_add_to_the_window_and_the_total():
+    w = window(CLOSES, [1], ba(18, "22:00"), extra=1)  # lost launch 1 to a bug: one more now
+    assert (w.can_launch, w.available, w.next_launch_no, w.max_launches) == (True, 1, 2, 4)
+    w = window(CLOSES, [1, 1], ba(18, "22:00"), extra=1)
+    assert not w.can_launch and w.available == 0
+    full = window(CLOSES, [1, 2, 3], ba(19, "03:00"), extra=1)  # a 4th in window 3
+    assert (full.can_launch, full.next_launch_no, full.available) == (True, 4, 1)
+    done = window(CLOSES, [1, 2, 3, 3], ba(19, "03:00"), extra=1)
+    assert done.next_launch_no is None and done.refusal() == "Ya hiciste los 4 lanzamientos."
+    late = window(CLOSES, [1], ba(19, "05:00"), extra=2)  # never after the last close
+    assert not late.can_launch and late.available == 0
+
+
+SMALL = {"instagram_usd": 100, "tiktok_usd": 0, "influencers": [], "events": []}
+
+
+def test_003_fr17_organizer_grants_a_launch_and_the_team_uses_it(c, settings):
+    h = ready(c, "LAP107")
+    assert launch(c, h, SMALL).status_code == 201
+    assert launch(c, h, SMALL).status_code == 409  # window 1 used
+    org = auth(c, "ORG001")
+    assert (
+        c.post("/organizer/teams/la-p/launch-grants", headers=h, json={"reason": "bug"}).status_code
+        == 403
+    )
+    bad = c.post("/organizer/teams/la-p/launch-grants", headers=org, json={"reason": ""})
+    assert bad.status_code == 422
+    assert (
+        c.post(
+            "/organizer/teams/nadie/launch-grants", headers=org, json={"reason": "bug de vertical"}
+        ).status_code
+        == 404
+    )
+    g = c.post(
+        "/organizer/teams/la-p/launch-grants",
+        headers=org,
+        json={"reason": "Perdió el lanzamiento 1 por la vertical mal tomada"},
+    )
+    assert g.status_code == 201, g.text
+    assert g.json()["extra"] == 1 and g.json()["extra_launches"] == 1
+    assert g.json()["granted_by"] == "org-1"
+    w = c.get("/launches/window", headers=h).json()
+    assert (w["can_launch"], w["available"], w["max_launches"], w["windows"]) == (True, 1, 4, 3)
+    assert w["extra_launches"] == 1
+    assert launch(c, h, SMALL).json()["launch_no"] == 2
+    assert launch(c, h, SMALL).status_code == 409  # the grant is used up in this window
+    at(c, 19, "03:00")
+    try:
+        assert launch(c, h, SMALL).json()["launch_no"] == 3
+        assert launch(c, h, SMALL).json()["launch_no"] == 4  # the 4th exists thanks to the grant
+        assert launch(c, h, SMALL).json()["detail"] == "Ya hiciste los 4 lanzamientos."
+    finally:
+        at(c, 18, "21:00")
+    listed = c.get("/organizer/teams/la-p/launch-grants", headers=org).json()
+    assert [x["reason"] for x in listed] == ["Perdió el lanzamiento 1 por la vertical mal tomada"]
+    panel = {t["id"]: t for t in c.get("/organizer/teams", headers=org).json()}
+    assert (panel["la-p"]["extra_launches"], panel["la-p"]["launches_done"]) == (1, 4)
+    with pytest.raises(psycopg.errors.RaiseException):  # append-only
+        with psycopg.connect(settings.database_url) as conn:
+            conn.execute("delete from launch_grant")
+
+
+def test_003_fr17_a_grant_never_opens_a_launch_after_the_last_close(c):
+    h = ready(c, "LAQ108")
+    org = auth(c, "ORG001")
+    c.post("/organizer/teams/la-q/launch-grants", headers=org, json={"reason": "bug", "extra": 2})
+    at(c, 19, "05:00")
+    try:
+        r = launch(c, h, SMALL)
+        assert r.status_code == 409 and "cerró" in r.json()["detail"]
+    finally:
+        at(c, 18, "21:00")

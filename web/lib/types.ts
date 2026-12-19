@@ -170,7 +170,14 @@ export type LaunchWindow = {
   next_opens_at: string | null;
   cash_usd: number;
   launches_done: number;
+  /** Total launches the team may run: 3 plus the ones an organizer granted. */
   max_launches: number;
+  /** Launch windows in the schedule (3). Missing on servers from before #195. */
+  windows?: number;
+  /** Extra launches an organizer granted (a launch lost to a bug). */
+  extra_launches?: number;
+  /** Launches the team can run now, in this window. */
+  available?: number;
 };
 
 /** `GET /channels` (spec 003 design §2.4, §4). */

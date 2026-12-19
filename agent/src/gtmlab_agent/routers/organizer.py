@@ -12,10 +12,11 @@ from pydantic import BaseModel, Field
 from gtmlab_agent import classify, classify_llm, verticals
 from gtmlab_agent.auth import require
 from gtmlab_agent.checkpoints import list_for_team
-from gtmlab_agent.company import current_form, launches
+from gtmlab_agent.company import current_form, launches, lock_team
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
 from gtmlab_agent.decisions import list_decisions
+from gtmlab_agent.launches import granted
 from gtmlab_agent.routers.strategy import team_summaries
 from gtmlab_agent.surprise import Slide, pick
 
@@ -96,7 +97,10 @@ async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
                   (select count(*) from flag f where f.team_id = t.id and f.reviewed_by is null)
                     as open_flags,
                   (select coalesce(sum(usd), 0) from llm_call l where l.team_id = t.id)
-                    as spent_usd
+                    as spent_usd,
+                  (select count(*)::int from launch x where x.team_id = t.id) as launches_done,
+                  (select coalesce(sum(extra), 0)::int from launch_grant g where g.team_id = t.id)
+                    as extra_launches
                 from team t order by length(t.id), t.id
                 """
             )
@@ -119,6 +123,57 @@ async def panel(ctx: StaffReader, request: Request) -> list[dict[str, Any]]:
                 }
             )
     return out
+
+
+class LaunchGrantIn(BaseModel):
+    extra: int = Field(default=1, ge=1, le=3)
+    reason: str = Field(min_length=3, max_length=500)
+
+
+def _grant_view(r: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": r["id"],
+        "team_id": r["team_id"],
+        "extra": r["extra"],
+        "reason": r["reason"],
+        "granted_by": r["granted_by"],
+        "created_at": r["created_at"].isoformat(),
+    }
+
+
+@router.get("/teams/{team_id}/launch-grants")
+async def launch_grants(team_id: str, ctx: Staff, request: Request) -> list[dict[str, Any]]:
+    """The extra launch chances organizers gave this team, newest first."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        rows = await (
+            await conn.execute(
+                "select * from launch_grant where team_id = %s order by id desc", (team_id,)
+            )
+        ).fetchall()
+    return [_grant_view(r) for r in rows]
+
+
+@router.post("/teams/{team_id}/launch-grants", status_code=201)
+async def grant_launch(
+    team_id: str, body: LaunchGrantIn, ctx: Organizer, request: Request
+) -> dict[str, Any]:
+    """Give a team extra launch chances (a launch lost to a bug), with a reason. It adds to the
+    window bar and the total; it never opens a launch after the last close. Append-only."""
+    async with scoped_tx(request.app.state.pool, ctx) as conn:
+        team = await (await conn.execute("select 1 from team where id = %s", (team_id,))).fetchone()
+        if team is None:
+            raise HTTPException(404, "No encontramos ese equipo.")
+        await lock_team(conn, team_id)
+        row = await (
+            await conn.execute(
+                "insert into launch_grant (team_id, extra, reason, granted_by)"
+                " values (%s, %s, %s, %s) returning *",
+                (team_id, body.extra, body.reason.strip(), ctx.actor_id),
+            )
+        ).fetchone()
+        total = await granted(conn, team_id)
+    assert row is not None
+    return _grant_view(row) | {"extra_launches": total}
 
 
 @router.get("/teams/{team_id}/surprise-slide")

@@ -354,7 +354,7 @@ function Launches({ launches }: { launches: Launch[] | null }) {
         </Link>
       </div>
       <div className="mt-4 flex h-20 items-end gap-2">
-        {[1, 2, 3].map((n) => {
+        {Array.from({ length: Math.max(3, last.launch_no) }, (_, k) => k + 1).map((n) => {
           const l = launches.find((x) => x.launch_no === n);
           return (
             <div key={n} className="flex flex-1 flex-col items-center gap-1">

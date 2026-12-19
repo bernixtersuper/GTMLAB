@@ -103,6 +103,88 @@ export function VerticalDialog({
   );
 }
 
+/** POST /organizer/teams/{team_id}/launch-grants (#195): extra launch chances, with a reason. */
+export function LaunchGrantDialog({
+  team,
+  onClose,
+  onDone,
+}: {
+  team: { id: string; name: string; launches_done?: number; extra_launches?: number } | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [extra, setExtra] = useState("1");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const can = reason.trim().length >= 3 && !busy;
+  const total = 3 + (team?.extra_launches ?? 0);
+
+  async function submit() {
+    if (!team || !can) return;
+    setBusy(true);
+    try {
+      await post(`/organizer/teams/${encodeURIComponent(team.id)}/launch-grants`, { extra: Number(extra), reason: reason.trim() });
+      toast.success(`Le diste ${extra === "1" ? "una chance" : `${extra} chances`} de lanzamiento a ${team.name}.`);
+      onDone();
+      onClose();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo dar la chance.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={!!team} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Dar chances de lanzamiento</DialogTitle>
+          <DialogDescription>
+            {team?.name}: hizo {team?.launches_done ?? 0} de {total} lanzamientos. La chance se puede usar en la ventana actual y suma
+            al total. Nunca abre un lanzamiento después del último cierre. Queda registrada con tu nombre y el motivo, y no se
+            puede deshacer.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="extra">Chances</Label>
+            <Select value={extra} onValueChange={setExtra}>
+              <SelectTrigger id="extra" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {["1", "2", "3"].map((n) => (
+                  <SelectItem key={n} value={n}>
+                    {n === "1" ? "1 chance" : `${n} chances`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="grant-reason">Motivo</Label>
+            <Textarea
+              id="grant-reason"
+              value={reason}
+              maxLength={500}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Ej.: perdió el lanzamiento 1 porque la vertical quedó mal tomada"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button onClick={submit} disabled={!can}>
+            {busy ? "Guardando…" : "Dar chance"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** Award or revoke a staff node (FR-07). Returns the new tree from the server. */
 export function AwardDialog({
   teamId,

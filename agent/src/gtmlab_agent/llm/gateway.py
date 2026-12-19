@@ -89,24 +89,25 @@ class RoleConfig:
     retry: RetryPolicy = WAITING
 
 
-# Owner decision, 17 Dec: reasoning quality over cost. Smart roles run at high effort, fast roles
-# at medium, and pure classification at temperature 0 (ADR-0011).
+# Owner decision, 17 Dec: reasoning quality over cost. Smart roles run at high effort and pure
+# classification at temperature 0 (ADR-0011). 18 Dec, during the event: the fast roles moved from
+# medium to high effort too (answers read thin), with room in max_tokens; `eval` stays at medium.
 ROLES: dict[LLMRole, RoleConfig] = {
     # tool loop: no thinking blocks
     "jury_qa": RoleConfig(pricing.SMART, "high", 1500, retry=INTERACTIVE),
-    "market_chat": RoleConfig(pricing.FAST, "medium", 1500, retry=INTERACTIVE),
+    "market_chat": RoleConfig(pricing.FAST, "high", 2000, retry=INTERACTIVE),
     # max_tokens covers the thinking tokens as well as the answer
     # runs after the response (FR-07, 002 FR-09): it can wait out the quota window
     "assessor": RoleConfig(pricing.SMART, "high", 8000, thinking=True, retry=BACKGROUND),
     "brief": RoleConfig(pricing.SMART, "high", 8000, thinking=True),
     # spec 003 FR-18: one short structured answer per canvas, cached by input hash
-    "classifier": RoleConfig(pricing.FAST, "medium", 600, temperature=0.0),
+    "classifier": RoleConfig(pricing.FAST, "high", 900, temperature=0.0),
     # spec 002 FR-14: one short reply wording per approach, stored with the reply
-    "influencer": RoleConfig(pricing.FAST, "medium", 400),
+    "influencer": RoleConfig(pricing.FAST, "high", 600),
     # spec 003 FR-13: one structured answer per survey (its options), cached by input hash
-    "survey_options": RoleConfig(pricing.FAST, "medium", 500, temperature=0.0),
+    "survey_options": RoleConfig(pricing.FAST, "high", 800, temperature=0.0),
     # spec 002 FR-07: short rewrite of one case narrative, cached by input hash
-    "case_wording": RoleConfig(pricing.FAST, "medium", 800),
+    "case_wording": RoleConfig(pricing.FAST, "high", 1200),
     "eval": RoleConfig(pricing.FAST, "medium", 1500),
 }
 

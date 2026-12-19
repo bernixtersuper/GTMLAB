@@ -324,3 +324,53 @@ def test_003_fr13_rules_for_price_channel_adopter_and_no_interest(mcfg, pcfg, ac
 def test_003_fr13_run_poll_refuses_an_option_with_an_unknown_category(personas, mcfg, pcfg, actx):
     with pytest.raises(PollError):
         run(personas, mcfg, pcfg, actx, [Option("x", "inventada", None, None), PAST])
+
+
+# ---- options the engine can't tell apart ----
+
+LUNCH = [
+    "Llevo comida que cociné en casa",
+    "Pido delivery (Rappi, PedidosYa)",
+    "Compro algo rápido cerca del trabajo",
+    "Compro viandas saludables",
+    "Como lo que haya entre reuniones o salteo el almuerzo",
+]
+
+
+def test_003_fr13_options_with_the_same_category_interest_and_channel_differ(
+    personas, mcfg, pcfg, actx
+):
+    """Five past-behaviour options with no interest used to come back identical (same bar)."""
+    opts = [Option(t, "past_behaviour") for t in LUNCH]
+    for mode, distinct in (("multiple", 4), ("single", 2)):
+        r = run(personas, mcfg, pcfg, actx, opts, mode=mode)
+        pcts = [o["pct"] for o in r["options"]]
+        assert len(set(pcts)) >= distinct, (mode, pcts)
+        assert all(p > 0 for p in pcts), (mode, pcts)
+
+
+def test_003_fr13_twin_options_only_drop_yes_answers(personas, mcfg, pcfg, actx, monkeypatch):
+    """A twin option never says yes where its rule says no: it keeps a subset of the base yes."""
+    from gtmlab_agent.engine import poll
+
+    opts = [Option(t, "past_behaviour") for t in LUNCH]
+    thinned = run(personas, mcfg, pcfg, actx, opts)["options"]
+    rates = poll.twin_keep_rates(opts, "a")
+    assert all(r is not None and poll.TWIN_KEEP_MIN <= r < poll.TWIN_KEEP_MAX for r in rates)
+    monkeypatch.setattr(poll, "TWIN_KEEP_MIN", 1.0)
+    monkeypatch.setattr(poll, "TWIN_KEEP_MAX", 1.0)
+    base = run(personas, mcfg, pcfg, actx, opts)["options"]
+    assert len({o["yes"] for o in base}) == 1  # without thinning: the identical bars
+    for t, b in zip(thinned, base, strict=True):
+        assert 0 < t["yes"] <= b["yes"]
+        for dim in ("by_archetype", "by_zone", "by_age", "by_nse"):
+            for tb, bb in zip(t[dim], b[dim], strict=True):
+                assert tb["yes"] <= bb["yes"]
+
+
+def test_003_fr13_options_that_do_not_collide_are_untouched(personas, mcfg, pcfg, actx):
+    from gtmlab_agent.engine.poll import twin_keep_rates
+
+    assert twin_keep_rates([PAST, HYP, Option("Nada", "no_need")], "a") == [None, None, None]
+    same_cat_other_interest = [PAST, Option("Leo libros", "past_behaviour", "lectura")]
+    assert twin_keep_rates(same_cat_other_interest, "a") == [None, None]

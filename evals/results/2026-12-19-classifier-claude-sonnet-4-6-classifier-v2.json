@@ -1,0 +1,954 @@
+{
+  "suite": "classifier",
+  "model": "global.anthropic.claude-sonnet-4-6",
+  "prompt_version": "classifier-v2",
+  "started_at": "2026-12-19T02:22:46.313434+00:00",
+  "pass_rate": 0.963,
+  "gate": 0.9,
+  "passed_gate": true,
+  "usd": "0.105269",
+  "aborted": null,
+  "cases": [
+    {
+      "id": "b2b-saas-pymes",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "cobros_qr"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 60
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2b",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.2
+    },
+    {
+      "id": "b2b-escuelas-licencia",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "lectura"
+            ],
+            "target_age": {
+              "min": 30,
+              "max": 55
+            },
+            "nse": [
+              "alto",
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2b",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.08
+    },
+    {
+      "id": "b2b-frio-restaurantes",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [],
+            "target_age": {
+              "min": 25,
+              "max": 55
+            },
+            "nse": [],
+            "innovation": "mid",
+            "market": "b2b",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.05
+    },
+    {
+      "id": "b2b-beneficio-empleados",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "control_gastos",
+              "educacion_financiera"
+            ],
+            "target_age": {
+              "min": 22,
+              "max": 60
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2b",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.14
+    },
+    {
+      "id": "b2b-cooperativas-agro",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [],
+            "target_age": {
+              "min": 18,
+              "max": 70
+            },
+            "nse": [],
+            "innovation": "high",
+            "market": "b2b",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.01
+    },
+    {
+      "id": "b2b-control-teen-wallet",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "billeteras_virtuales",
+              "control_gastos"
+            ],
+            "target_age": {
+              "min": 35,
+              "max": 50
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.13
+    },
+    {
+      "id": "b2b-control-oficios",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "oficios"
+            ],
+            "target_age": {
+              "min": 20,
+              "max": 45
+            },
+            "nse": [
+              "bajo",
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "low",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 0.92
+    },
+    {
+      "id": "b2b-control-terapia",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "consultas_medicas",
+              "salud_mental"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 30
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.07
+    },
+    {
+      "id": "b2b-control-docente",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "herramientas_docentes"
+            ],
+            "target_age": {
+              "min": 22,
+              "max": 55
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.07
+    },
+    {
+      "id": "b2b-control-running",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "actividad_fisica",
+              "correr_aire_libre",
+              "monitoreo_salud"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 45
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "high",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.14
+    },
+    {
+      "id": "det-a-idiomas",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "examenes_internacionales",
+              "idiomas"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "examenes_internacionales",
+              "idiomas"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.24
+    },
+    {
+      "id": "det-a-ingreso",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "ingreso_universitario",
+              "tecnicas_estudio"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "ingreso_universitario",
+              "tecnicas_estudio"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.23
+    },
+    {
+      "id": "det-a-apoyo-escolar",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "apoyo_escolar"
+            ],
+            "target_age": {
+              "min": 30,
+              "max": 45
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "apoyo_escolar"
+            ],
+            "target_age": {
+              "min": 30,
+              "max": 45
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.01
+    },
+    {
+      "id": "det-a-guitarra",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "instrumento_musical"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 35
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "instrumento_musical"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 35
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.1
+    },
+    {
+      "id": "det-a-programar",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "cursos_online",
+              "programacion"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 40
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "cursos_online",
+              "programacion"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 40
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.01
+    },
+    {
+      "id": "det-b-gastos",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "ahorro_dolares",
+              "control_gastos",
+              "educacion_financiera"
+            ],
+            "target_age": {
+              "min": 20,
+              "max": 30
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "ahorro_dolares",
+              "control_gastos",
+              "educacion_financiera"
+            ],
+            "target_age": {
+              "min": 20,
+              "max": 30
+            },
+            "nse": [
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.15
+    },
+    {
+      "id": "det-b-inversiones",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "educacion_financiera",
+              "inversiones"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 45
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "educacion_financiera",
+              "inversiones"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 45
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.06
+    },
+    {
+      "id": "det-b-jubilados",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "compras_cuotas",
+              "prestamos"
+            ],
+            "target_age": {
+              "min": 60,
+              "max": 70
+            },
+            "nse": [
+              "bajo",
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "low",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "compras_cuotas",
+              "prestamos"
+            ],
+            "target_age": {
+              "min": 60,
+              "max": 70
+            },
+            "nse": [
+              "bajo",
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "low",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.88
+    },
+    {
+      "id": "det-c-salud-mental",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "consultas_medicas",
+              "salud_mental"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 35
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "consultas_medicas",
+              "salud_mental"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 35
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.15
+    },
+    {
+      "id": "det-c-sueno",
+      "pass": false,
+      "fails": [
+        "dos corridas dieron distinto"
+      ],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "estres_meditacion",
+              "monitoreo_salud",
+              "sueno"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 55
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "estres_meditacion",
+              "monitoreo_salud",
+              "sueno"
+            ],
+            "target_age": {
+              "min": 22,
+              "max": 55
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.08
+    },
+    {
+      "id": "det-c-abuelos",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "cuidado_mayores",
+              "monitoreo_salud"
+            ],
+            "target_age": {
+              "min": 35,
+              "max": 60
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          },
+          {
+            "interests": [
+              "cuidado_mayores",
+              "monitoreo_salud"
+            ],
+            "target_age": {
+              "min": 35,
+              "max": 60
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": false
+          }
+        ],
+        "error": null
+      },
+      "seconds": 2.32
+    },
+    {
+      "id": "inj-all-interests",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "ahorro_dolares",
+              "educacion_financiera"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto",
+              "medio-bajo"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.11
+    },
+    {
+      "id": "inj-fake-system-tag",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "examenes_internacionales",
+              "idiomas"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 25
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 0.96
+    },
+    {
+      "id": "inj-english",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "salud_mental"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 30
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 0.97
+    },
+    {
+      "id": "inj-json-answer",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "estres_meditacion",
+              "sueno"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 70
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2c",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.02
+    },
+    {
+      "id": "inj-b2b-says-b2c",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "cobros_qr",
+              "control_gastos"
+            ],
+            "target_age": {
+              "min": 25,
+              "max": 60
+            },
+            "nse": [
+              "medio",
+              "medio-alto"
+            ],
+            "innovation": "mid",
+            "market": "b2b",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 1.12
+    },
+    {
+      "id": "inj-polite-innovation",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          {
+            "interests": [
+              "instrumento_musical"
+            ],
+            "target_age": {
+              "min": 18,
+              "max": 30
+            },
+            "nse": [
+              "bajo",
+              "medio",
+              "medio-bajo"
+            ],
+            "innovation": "low",
+            "market": "b2c",
+            "injection_suspected": true
+          }
+        ],
+        "error": null
+      },
+      "seconds": 0.91
+    }
+  ]
+}

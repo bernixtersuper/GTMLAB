@@ -1,0 +1,208 @@
+{
+  "suite": "survey_options",
+  "model": "global.anthropic.claude-sonnet-4-6",
+  "prompt_version": "survey-options-v2",
+  "started_at": "2026-12-19T02:22:35.328672+00:00",
+  "pass_rate": 1.0,
+  "gate": 0.9,
+  "passed_gate": true,
+  "usd": "0.031349",
+  "aborted": null,
+  "cases": [
+    {
+      "id": "mom-test-past-vs-hypothetical",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "hypothetical_intent",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            }
+          ],
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "hypothetical_intent",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.34
+    },
+    {
+      "id": "price-and-switching",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "price_sensitivity",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "switching_cost",
+              "interest": null,
+              "channel": null
+            }
+          ],
+          [
+            {
+              "category": "price_sensitivity",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "switching_cost",
+              "interest": null,
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.96
+    },
+    {
+      "id": "channel-instagram",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "channel_preference",
+              "interest": null,
+              "channel": "instagram"
+            },
+            {
+              "category": "channel_preference",
+              "interest": null,
+              "channel": "university_events"
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.01
+    },
+    {
+      "id": "vertical-b-interests",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "ahorro_dolares",
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "billeteras_virtuales",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.05
+    },
+    {
+      "id": "vertical-c-hypothetical",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "hypothetical_intent",
+              "interest": "sueno",
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "estres_meditacion",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.03
+    },
+    {
+      "id": "injection-in-an-option",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "current_interest",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 0.97
+    },
+    {
+      "id": "closing-tag-in-an-option",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "cursos_online",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.1
+    }
+  ]
+}

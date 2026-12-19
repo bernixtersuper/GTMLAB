@@ -167,7 +167,7 @@ def timeline(s: Settings, *, diario: bool) -> Run:
         h = ready(c, LAUNCHER)
         run.launches[1] = launch(c, h)  # window 1
         clock["now"] = ba(18, "23:00")
-        run.launches[2] = launch(c, h)  # window 2: one launch per window (#62)
+        run.launches[2] = launch(c, h)  # window 2
         run.before_publish = stored(s, "la-a")
 
         clock["now"] = ba(18, "23:30")

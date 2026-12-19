@@ -1,8 +1,8 @@
 """Launches through the market engine (spec 003 FR-17, NFR-03, design §2.5, §2.8).
 
-A team launches at most once per window (window `n` ends at `cierre-l{n}` from the saved
-schedule) and at most three times; launch numbers stay sequential per team, so a team that
-missed window 1 launches 1 in window 2. The window of a launch is stored on its row. `book` writes one engine result in the caller's
+Launches stack: by window `n` (which ends at `cierre-l{n}` from the saved schedule) a team may
+have launched up to `n` times, and at most three in all. A team that missed window 1 can launch
+twice in window 2; launch numbers stay sequential per team. The window of a launch is stored on its row. `book` writes one engine result in the caller's
 transaction: a negative `cash_entry` per spend line, the `launch` row and the revenue entry. The
 caller holds the per-team advisory lock (`company.lock_team`), so the launch count it checked
 can't change underneath it; the `(team_id, launch_no)` primary key backs that up.
@@ -36,13 +36,13 @@ class Window:
     """Where a team stands in the launch windows at one instant.
 
     Window `n` runs from the close of window `n-1` (or the start of the night) to
-    `cierre-l{n}`. A team launches at most once per window, so a missed window costs that
-    window's launch and nothing else."""
+    `cierre-l{n}`. Unused launches stack: inside window `n` the team may launch while it has
+    done fewer than `n` launches, so a missed window's launch carries over to the later ones."""
 
     launches_done: int
     window_no: int | None  # the window `now` is in; None after the last close or with no schedule
     closes_at: datetime | None  # close of that window
-    launched_in_window: bool
+    launched_in_window: bool  # no launch left for this window: `launches_done >= window_no`
     next_opens_at: datetime | None  # when the following window opens (= `closes_at`), if any
     next_launch_no: int | None  # None once the three launches are done
     last_close: datetime | None = None  # close of the last window, for the message after it
@@ -66,7 +66,7 @@ class Window:
             return f"La última ventana de lanzamiento cerró a las {at}."
         if self.launched_in_window:
             at = self.closes_at.astimezone(BUENOS_AIRES).strftime("%H:%M")
-            if self.window_no >= MAX_LAUNCHES:
+            if self.next_opens_at is None:
                 return "Ya lanzaste en esta ventana. No quedan más ventanas."
             return f"Ya lanzaste en esta ventana. La próxima ventana abre a las {at}."
         return None
@@ -90,7 +90,8 @@ def window(
     if w is None:
         return Window(done, None, None, False, None, nxt, closes[-1] if closes else None)
     opens = closes[w - 1] if w < len(closes) else None  # window w+1 starts when w closes
-    return Window(done, w, closes[w - 1], w in windows_used, opens, nxt, closes[-1])
+    # stacked launches: window w allows up to w launches in total (all windows so far)
+    return Window(done, w, closes[w - 1], done >= w, opens, nxt, closes[-1])
 
 
 async def closes_list(conn: Conn, game: Game) -> list[datetime]:

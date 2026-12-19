@@ -39,6 +39,7 @@ TEAMS = [
     ("la-l", "LAL103", "Lanza L (solo ventana 3)"),
     ("la-m", "LAM104", "Lanza M (tras cierre-l3)"),
     ("la-n", "LAN105", "Lanza N (cronograma movido)"),
+    ("la-o", "LAO106", "Lanza O (acumula ventanas)"),
 ]
 
 CANVAS = {
@@ -186,9 +187,16 @@ def test_003_fr17_window_rules():
     assert not window(CLOSES, [1, 2], ba(19, "00:00")).can_launch  # window 2 already used
     last = window(CLOSES, [1, 2], ba(19, "03:00"))
     assert (last.next_launch_no, last.can_launch) == (3, True)
-    in_last = window(CLOSES, [3], ba(19, "03:00"))
+    in_last = window(CLOSES[:2], [1, 2], ba(19, "01:00"))  # a schedule with two closes
     assert in_last.next_opens_at is None
     assert in_last.refusal() == "Ya lanzaste en esta ventana. No quedan más ventanas."
+    # stacked: window n allows n launches in total, so missed windows carry over
+    assert window(CLOSES, [2], ba(19, "00:00")).can_launch  # missed 1, one done in 2
+    assert not window(CLOSES, [2, 2], ba(19, "00:00")).can_launch  # 2 done by window 2
+    assert window(CLOSES, [3], ba(19, "03:00")).can_launch
+    assert window(CLOSES, [3, 3], ba(19, "03:00")).next_launch_no == 3
+    early = window(CLOSES, [1], ba(18, "21:00"))  # window 1 still allows only one
+    assert not early.can_launch and early.launched_in_window
     over = window(CLOSES, [1], ba(19, "05:00"))
     assert (over.window_no, over.open, over.closes_at) == (None, False, None)
     assert over.refusal() == "La última ventana de lanzamiento cerró a las 04:30."
@@ -361,6 +369,33 @@ def test_003_fr17_a_team_that_missed_windows_launches_in_the_later_ones(c, setti
     assert [tuple(r) for r in got] == [(1, 2), (2, 3)]
 
 
+def test_003_fr17_missed_windows_stack_into_later_ones(c, settings):
+    """A team that skipped windows 1 and 2 launches three times in window 3, never a 4th."""
+    h = ready(c, "LAO106", form=CANVAS)
+    at(c, 18, "23:00")  # window 2, nothing done: two launches available
+    try:
+        assert launch(c, h).json()["launch_no"] == 1
+        w = c.get("/launches/window", headers=h).json()
+        assert (w["window_no"], w["can_launch"], w["launched_in_window"]) == (2, True, False)
+        assert launch(c, h).json()["launch_no"] == 2
+        r = launch(c, h)
+        assert r.status_code == 409
+        assert (
+            r.json()["detail"]
+            == "Ya lanzaste en esta ventana. La próxima ventana abre a las 01:30."
+        )
+        at(c, 19, "03:00")  # window 3
+        assert launch(c, h).json()["launch_no"] == 3
+        r = launch(c, h)
+        assert r.status_code == 409 and r.json()["detail"] == "Ya hiciste los 3 lanzamientos."
+    finally:
+        at(c, 18, "21:00")
+    got = rows(
+        settings, "select launch_no, window_no from launch where team_id = 'la-o' order by 1"
+    )
+    assert [tuple(r) for r in got] == [(1, 2), (2, 2), (3, 3)]
+
+
 def test_003_fr17_window_3_alone_is_accepted(c, settings):
     h = ready(c, "LAL103")
     at(c, 19, "01:35")
@@ -406,7 +441,9 @@ def test_003_fr17_window_is_kept_when_staff_move_the_schedule(c, settings):
     try:
         assert rows(settings, "select window_no from launch where team_id = 'la-n'") == [(2,)]
         w = c.get("/launches/window", headers=h).json()
-        assert w["launched_in_window"] is False and w["window_no"] == 1  # a new window 1
+        # now a new window 1, which allows one launch in total: the one already done
+        assert w["launched_in_window"] is True and w["window_no"] == 1
+        assert w["can_launch"] is False
     finally:
         at(c, 18, "21:00")
         r = c.post("/organizer/schedule", headers=org, json={"items": items})
@@ -501,7 +538,7 @@ def test_003_fr17_concurrent_posts_make_one_launch(c, settings):
     h = ready(c, "LAG777")
     with ThreadPoolExecutor(4) as pool:
         codes = sorted(r.status_code for r in pool.map(lambda _: launch(c, h), range(4)))
-    assert codes == [201, 409, 409, 409]  # one launch per window, however many POSTs race
+    assert codes == [201, 409, 409, 409]  # window 1 allows one launch, however many POSTs race
     got = rows(settings, "select launch_no from launch where team_id = 'la-g' order by launch_no")
     assert [r[0] for r in got] == [1]
     revenue = rows(

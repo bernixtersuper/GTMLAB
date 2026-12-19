@@ -152,7 +152,7 @@ export type Launch = {
   warnings?: string[];
 };
 
-/** `GET /launches/window` (spec 003 FR-17, design §2.8): one launch per window, three windows. */
+/** `GET /launches/window` (spec 003 FR-17, design §2.8): three windows; window n allows n launches in total (unused ones stack). */
 export type LaunchWindow = {
   /** The team's next launch number (sequential); null once every launch is done. */
   next_launch_no: number | null;
@@ -164,6 +164,7 @@ export type LaunchWindow = {
   open: boolean;
   /** Open window, launch left, and nothing launched in this window yet. */
   can_launch: boolean;
+  /** No launch left for this window: `launches_done >= window_no`. */
   launched_in_window: boolean;
   /** When the next window opens (the current one's close); null in the last window. */
   next_opens_at: string | null;

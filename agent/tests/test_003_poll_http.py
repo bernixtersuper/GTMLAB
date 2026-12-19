@@ -399,3 +399,4 @@ def test_003_fr13_http_a_twin_survey_stored_before_the_fix_is_answered_again_for
     third = ask(c, h, options=twins, wording="¿Qué almorzás?")  # now a plain repeat
     assert third.status_code == 200 and third.json()["id"] == body["id"]
     assert ask(c, h, wording="Otra más").status_code == 409  # the cap still holds
+    assert c.get("/surveys/options", headers=h).json()["used"] == 3  # the redo isn't a 4th

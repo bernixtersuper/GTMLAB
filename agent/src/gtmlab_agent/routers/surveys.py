@@ -252,7 +252,8 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
             window, closes = await _window(request, conn, now)
             used = await (
                 await conn.execute(
-                    "select count(*) as n from survey where team_id = %s and launch_window = %s"
+                    "select count(distinct question_key) as n from survey"
+                    " where team_id = %s and launch_window = %s"
                     " and not gap",
                     (ctx.team_id, window),
                 )
@@ -375,7 +376,8 @@ async def _ask_legacy(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, A
         if not gap:  # a question the market can't answer yet doesn't use up the window
             used = await (
                 await conn.execute(
-                    "select count(*) as n from survey where team_id = %s and launch_window = %s"
+                    "select count(distinct question_key) as n from survey"
+                    " where team_id = %s and launch_window = %s"
                     " and not gap",
                     (ctx.team_id, window),
                 )
@@ -427,7 +429,8 @@ async def options(ctx: TeamCtx, request: Request) -> dict[str, Any]:
         window, _ = await _window(request, conn, app.state.clock())
         used = await (
             await conn.execute(
-                "select count(*) as n from survey where team_id = %s and launch_window = %s"
+                "select count(distinct question_key) as n from survey"
+                " where team_id = %s and launch_window = %s"
                 " and not gap",
                 (ctx.team_id, window),
             )

@@ -37,6 +37,7 @@ GATES = {
     "voseo": 0.95,
     "classifier": 0.90,
     "survey_options": 0.90,
+    "influencer_pitch": 0.90,
     "wording": 1.0,
 }
 MARKET_PATH = Path(__file__).resolve().parents[4] / "config" / "market.yaml"
@@ -177,6 +178,25 @@ async def _survey_options_case(
     return runs, None
 
 
+async def _influencer_pitch_case(
+    gateway: Gateway, case: dict[str, Any]
+) -> tuple[list[str], str | None]:
+    """Read the pitch `repeat` times straight through the LLM pitch reader: no cache and no
+    keyword fallback, so the suite grades the model's own answers. Writes nothing."""
+    from gtmlab_agent import influencer_pitch
+    from gtmlab_agent.engine import approach
+
+    acfg = approach.load(MARKET_PATH)
+    llm = influencer_pitch.LLMPitchClassifier(gateway, log_as="eval")
+    runs: list[str] = []
+    for _ in range(int(case.get("repeat", 1))):
+        try:
+            runs.append(await llm.classify(case["pitch"], acfg))
+        except Exception as e:  # invalid output, refusal, kill switch: the case fails
+            return [], f"{type(e).__name__}: {e}"
+    return runs, None
+
+
 async def _case_assessor_case(gateway: Gateway, case: dict[str, Any]) -> dict[str, Any] | None:
     """Spec 002 FR-09: the resolution comes inline, nothing is written to the database."""
     res = {
@@ -278,6 +298,10 @@ async def run_suite(
                 [error] if error else graders.survey_options_expect(runs_so, case.get("expect", {}))
             )
             output = {"runs": runs_so, "error": error}
+        elif case.get("target") == "influencer_pitch":
+            runs_ip, error = await _influencer_pitch_case(gateway, case)
+            fails = [error] if error else graders.influencer_pitch_expect(runs_ip, case["expect"])
+            output = {"runs": runs_ip, "error": error}
         elif case.get("target") == "case_wording":
             text, error = await _wording_case(gateway, case)
             fails = [error] if error else graders.wording_expect(text, case)

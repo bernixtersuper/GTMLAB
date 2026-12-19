@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from gtmlab_agent.company import Conn
-from gtmlab_agent.engine.approach import Reply
+from gtmlab_agent.engine.approach import RULES_VERSION, Reply
 from gtmlab_agent.engine.types import ClassifiedForm
 
 COLUMNS = (
@@ -34,8 +34,10 @@ not exists (
 def input_key(
     influencer_id: str, approach: str, pitch_category: str, cf: ClassifiedForm, after_launch: int
 ) -> str:
-    """Everything that decides a reply: same key, same reply (NFR-03)."""
+    """Everything that decides a reply: same key, same reply (NFR-03). The rules version is in it,
+    so after a rules change the same inputs get a reply under the new rules."""
     doc = [
+        RULES_VERSION,
         influencer_id,
         approach,
         pitch_category,

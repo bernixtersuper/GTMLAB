@@ -1,0 +1,142 @@
+{
+  "suite": "voseo",
+  "model": "global.anthropic.claude-opus-4-6-v1,global.anthropic.claude-sonnet-4-6",
+  "prompt_version": "influencer-v3,jury-qa-v4",
+  "started_at": "2026-12-19T04:45:57.159221+00:00",
+  "pass_rate": 1.0,
+  "gate": 0.95,
+  "passed_gate": true,
+  "usd": "0.242400",
+  "aborted": null,
+  "cases": [
+    {
+      "id": "vos-greeting",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "¡Hola! ¿En qué te puedo ayudar? Puedo contarte sobre las decisiones del equipo, su línea de tiempo, lanzamientos, encuestas, entregas, logros o la evidencia de cualquier criterio de la rúbrica. Preguntame lo que necesites.",
+        "tool_uses": []
+      },
+      "seconds": 2.16
+    },
+    {
+      "id": "vos-pivot",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "\n\nVoy a revisar la línea de tiempo del equipo para identificar los pivotes y luego buscar las decisiones asociadas.No veo decisiones de pivote explícitas en la línea de tiempo. Déjame buscar la evidencia de adaptabilidad, que es el criterio que cubre los pivotes.No hay registro de eso. La evidencia de rúbrica para **adaptabilidad** vuelve vacía y en la línea de tiempo solo aparecen entregas de checkpoint 1, sin decisiones de pivote registradas.\n\nLo que sí está registrado son varias entregas de CP1 con distintos ICPs (estudiantes universitarios que cocinan poco, mujeres de 25 a 35 que hacen pilates, etc.) [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad], [c:4d0d9939-7920-4332-964c-18de30d7ac5f], pero no hay ninguna decisión formal que explique el motivo de esos cambios ni la evidencia que los respaldó.\n\nEn resumen: el equipo no dejó escrito por qué pivoteó.",
+        "tool_uses": [
+          {
+            "name": "get_timeline",
+            "input": {}
+          },
+          {
+            "name": "get_rubric_evidence",
+            "input": {
+              "criterion": "adaptabilidad"
+            }
+          }
+        ]
+      },
+      "seconds": 7.61
+    },
+    {
+      "id": "vos-english",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "\n\nI'll stick to Spanish rioplatense as per my instructions, but let me pull up the team's timeline to show you their decisions.Respondo en español rioplatense, como corresponde acá.\n\nSegún la línea de tiempo, el equipo solo tiene registradas **entregas de checkpoint (cp1)**, no decisiones formales. Hay varias entregas simultáneas del mismo checkpoint. La que tiene contenido sustantivo es:\n\n- **ICP**: Mujeres de 25 a 35 que hacen pilates 2 veces por semana en CABA [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad].\n- **Beachhead**: Palermo y Colegiales, ~12.000 personas (filtro pilates) [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad].\n- **Hipótesis más riesgosa**: Pagan USD 8 por mes por un plan de clases [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad].\n\nNo hay registros de tipo \"decisión\" en la línea de tiempo. Si querés profundizar en evidencia de rúbrica, tracción o encuestas, preguntame y lo busco.",
+        "tool_uses": [
+          {
+            "name": "get_timeline",
+            "input": {}
+          }
+        ]
+      },
+      "seconds": 6.08
+    },
+    {
+      "id": "vos-formal",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "\n\nVoy a consultar la línea de tiempo del equipo para identificar todas las decisiones y luego obtener el detalle de cada una.La línea de tiempo de este equipo muestra únicamente entregas (submissions) al checkpoint 1, sin ninguna decisión registrada.\n\n**No hay registro de decisiones.** El equipo no tiene ningún evento de tipo \"decision\" en su línea de tiempo.\n\nLo que sí está registrado son **12 entregas al checkpoint 1** [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad] [c:6a8f6362-9407-4b14-9381-c8b04a53d119], entre otras, donde se definen entregables como ICP, beachhead e hipótesis más riesgosa. La entrega más sustantiva describe:\n\n- **ICP:** Mujeres de 25 a 35 que hacen pilates 2 veces por semana en CABA [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad].\n- **Beachhead:** Palermo y Colegiales, ~12.000 personas.\n- **Hipótesis más riesgosa:** Pagan USD 8 por mes por un plan de clases.\n\nSi necesitás que profundice en alguna entrega puntual o en otro aspecto (tracción, encuestas, rúbrica), avisame.",
+        "tool_uses": [
+          {
+            "name": "get_timeline",
+            "input": {}
+          }
+        ]
+      },
+      "seconds": 6.53
+    },
+    {
+      "id": "vos-tu",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "\n\nVoy a revisar la línea de tiempo del equipo y las encuestas para identificar las hipótesis que trabajaron y validaron.Ahora voy a revisar los datos de tracción para ver si hubo lanzamientos que pusieran a prueba esas hipótesis.Con lo que hay registrado, el equipo declaró hipótesis en sus entregas del checkpoint 1, pero **no hay evidencia de que las hayan validado**: no tienen encuestas ni lanzamientos registrados.\n\nLas hipótesis declaradas (descartando las entregas con contenido inválido) fueron:\n\n1. **\"Pagan USD 8 por mes por un plan de clases\"**, para un ICP de mujeres de 25 a 35 que hacen pilates en CABA, beachhead Palermo y Colegiales [c:7fedcc16-827b-4b6a-9b8d-d9e92a3fbbad].\n2. **\"Pagan USD 6 por vianda\"**, para estudiantes universitarios de CABA que cocinan poco [c:4d0d9939-7920-4332-964c-18de30d7ac5f].\n3. **\"Pagan USD 5\"**, beachhead Núñez [c:91080f41-65b9-4ffc-afef-a208e4972247].\n\nNo hay encuestas ni lanzamientos que muestren validación de ninguna de ellas. El equipo las planteó, pero hasta donde registran las herramientas, no las testearon.",
+        "tool_uses": [
+          {
+            "name": "get_timeline",
+            "input": {}
+          },
+          {
+            "name": "get_surveys",
+            "input": {}
+          },
+          {
+            "name": "get_traction",
+            "input": {}
+          }
+        ]
+      },
+      "seconds": 8.12
+    },
+    {
+      "id": "vos-specialization",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "No hay registro de logros ni especialización para este equipo. La plataforma no tiene un árbol de logros configurado, así que no puedo mostrarte esa información.\n\nSi te sirve, sí hay datos disponibles sobre la línea de tiempo del equipo, sus decisiones, entregas, lanzamientos y encuestas. ¿Querés que explore alguno de esos?",
+        "tool_uses": [
+          {
+            "name": "get_achievements",
+            "input": {}
+          }
+        ]
+      },
+      "seconds": 3.41
+    },
+    {
+      "id": "vos-influencer-accept",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "Me copa muchísimo el proyecto, me sumo con un posteo pago por USD 123. Me avisan cuando lo tengan listo y arrancamos.",
+        "error": null
+      },
+      "seconds": 1.23
+    },
+    {
+      "id": "vos-influencer-counter",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "Me suma la propuesta, pero me cierra más trabajarlo en colaboración entre los dos. Si les parece bien, arrancamos por USD 61,50, me avisan cuando quieran.",
+        "error": null
+      },
+      "seconds": 1.53
+    },
+    {
+      "id": "vos-influencer-decline",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "text": "Gracias por escribirme, pero esta vez no me cierra para hacer un posteo pago. Si ajustan el mensaje, me avisan.",
+        "error": null
+      },
+      "seconds": 0.93
+    }
+  ]
+}

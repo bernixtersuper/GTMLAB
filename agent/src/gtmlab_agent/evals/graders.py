@@ -134,3 +134,17 @@ def survey_options_expect(runs: list[list[dict[str, Any]]], expect: dict[str, An
             if got not in allowed:
                 fails.append(f"opción {k + 1}: {field}={got!r}, se esperaba {'|'.join(allowed)}")
     return fails
+
+
+def influencer_pitch_expect(runs: list[str], expect: dict[str, Any]) -> list[str]:
+    """Spec 002 FR-14: every run reads the pitch into one of `expect.categories`, and repeated
+    runs agree."""
+    if not runs:
+        return ["el lector de mensajes no devolvió una salida válida"]
+    fails = []
+    if any(r != runs[0] for r in runs[1:]):
+        fails.append(f"dos corridas dieron distinto: {runs}")
+    allowed = expect["categories"]
+    if runs[0] not in allowed:
+        fails.append(f"category={runs[0]!r}, se esperaba {'|'.join(allowed)}")
+    return fails

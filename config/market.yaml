@@ -318,20 +318,36 @@ interviews:
 #   (counter_to); otherwise decline. counter_at null: never counters.
 # Price (BR-06) = followers / 1000 × channel_buys.influencer_rates.cost_per_k_usd × price_factor.
 influencer_approach:
-  weights: {interest: 0.5, zone: 0.25}
+  # fit = interest (exact match) or vertical (the influencer's interest is in the team's vertical, not
+  # one of the product's) + zone + the pitch bonus. 18 Dec, during the event: vertical credit added and
+  # thresholds lowered (too many declines); RULES_VERSION in engine/approach.py was bumped with it.
+  weights: {interest: 0.5, vertical: 0.25, zone: 0.25}
   counter_to: paid_post
   pitch_max_chars: 500
   approaches:
-    - {id: paid_post, label_es: "Post pago", price_factor: 1.0, accept_at: 0.3, counter_at: null}
-    - {id: ambassador, label_es: "Embajador de la marca", price_factor: 0.8, accept_at: 0.85, counter_at: 0.6}
-    - {id: collab, label_es: "Colaboración", price_factor: 0.5, accept_at: 0.7, counter_at: 0.45}
-    - {id: discount_code, label_es: "Código de descuento", price_factor: 0.7, accept_at: 0.6, counter_at: 0.4}
-  # First category with a keyword hit wins, in this order. No hit: `none` (bonus 0).
+    - {id: paid_post, label_es: "Post pago", price_factor: 1.0, accept_at: 0.25, counter_at: null}
+    - {id: ambassador, label_es: "Embajador de la marca", price_factor: 0.8, accept_at: 0.75, counter_at: 0.55}
+    - {id: collab, label_es: "Colaboración", price_factor: 0.5, accept_at: 0.6, counter_at: 0.4}
+    - {id: discount_code, label_es: "Código de descuento", price_factor: 0.7, accept_at: 0.5, counter_at: 0.35}
+  # The LLM pitch reader (influencer_pitch.py) picks one by meaning, from description_es. Keywords are
+  # its fallback: first category with a hit wins, in this order. No hit: `none` (bonus 0).
   pitch_categories:
-    - {id: pushy, bonus: -0.15, keywords: [urgente, ya mismo, no te lo pierdas, ultima oportunidad, imperdible, aprovecha*, rapido, sin falta]}
-    - {id: audience, bonus: 0.15, keywords: [tu comunidad, tus seguidores, tu audiencia, tu publico, quienes te siguen, los que te siguen]}
-    - {id: value, bonus: 0.1, keywords: [beneficio, gratis, descuento, regalo, sorteo, ahorr*, premio, acceso]}
-    - {id: authentic, bonus: 0.1, keywords: [probar*, a tu estilo, a tu manera, tu opinion, honest*, sincer*, autentic*, libertad]}
+    - id: pushy
+      bonus: -0.15
+      description_es: "El tono dominante es presión o apuro: urgencia, última oportunidad, exigir una respuesta ya. Una palabra suelta como «aprovechá» en un mensaje que habla de otra cosa no alcanza."
+      keywords: [urgente, ya mismo, no te lo pierdas, ultima oportunidad, imperdible, aprovecha*, rapido, sin falta]
+    - id: audience
+      bonus: 0.15
+      description_es: "Pone en el centro a la comunidad del influencer: qué gana su audiencia, por qué a sus seguidores les sirve o les interesa."
+      keywords: [tu comunidad, tus seguidores, tu audiencia, tu publico, quienes te siguen, los que te siguen]
+    - id: value
+      bonus: 0.1
+      description_es: "Ofrece algo concreto de valor: un beneficio, descuento, regalo, sorteo, acceso anticipado o gratis."
+      keywords: [beneficio, gratis, descuento, regalo, sorteo, ahorr*, premio, acceso]
+    - id: authentic
+      bonus: 0.1
+      description_es: "Le da libertad y pide una opinión sincera: que lo pruebe, que lo cuente a su manera, sin guion."
+      keywords: [probar*, a tu estilo, a tu manera, tu opinion, honest*, sincer*, autentic*, libertad]
 
 # Spec 003 FR-13 (#78): option categories. The survey LLM maps each team-written option to one of
 # these ids (keywords when the LLM is off). Organizers add a category by adding an entry here that

@@ -19,6 +19,7 @@ ROOT = Path(__file__).parents[2]
 MARKET = ROOT / "config" / "market.yaml"
 INGLES = "inf-ingles-sin-vueltas"  # idiomas, every zone, 8,200 followers: USD 123 by formula
 CODEA = "inf-codea-con-mica"  # programacion, CABA / GBA Norte / Córdoba, 24,000: USD 360
+ROSARIO = "inf-correr-en-rosario"  # correr_aire_libre (vertical c), Rosario only: no fit for team a
 
 
 @pytest.fixture(scope="module")
@@ -90,21 +91,40 @@ def test_002_fr14_same_inputs_same_reply(acfg, ccfg):
 
 
 def test_002_fr14_fit_rules_decide_accept_counter_decline(acfg, ccfg):
+    """Rules v2 (18 Dec): vertical credit and lower bars. Interest 0.5, vertical 0.25, zone 0.25."""
     ing, codea = inf(ccfg, INGLES), inf(ccfg, CODEA)
     cf = form()
+    va = frozenset(i.id for i in market_config.load(MARKET).verticals["a"])
     assert approach.decide(ing, "paid_post", None, cf, ccfg, acfg).decision == "accept"
     assert approach.decide(ing, "collab", None, cf, ccfg, acfg).decision == "accept"
-    r = approach.decide(ing, "ambassador", None, cf, ccfg, acfg)  # fit 0.75 < 0.85, >= 0.6
-    assert (r.decision, r.approach) == ("counter", "paid_post")
-    assert approach.decide(ing, "ambassador", "tu comunidad", cf, ccfg, acfg).decision == "accept"
-    # outside the niche: fit is the zone alone, below a paid post's bar
-    assert approach.decide(codea, "paid_post", None, cf, ccfg, acfg).decision == "decline"
-    # a pushy pitch lowers the fit below the collab bar
-    pushy = approach.decide(ing, "collab", "urgente, ya mismo", cf, ccfg, acfg)
-    assert pushy.pitch_category == "pushy" and pushy.decision == "counter"
-    # no zones in common with the community
+    assert approach.decide(ing, "ambassador", None, cf, ccfg, acfg).decision == "accept"  # 0.75
+    # a pushy pitch lowers the fit below the ambassador bar: counter with a paid post
+    pushy = approach.decide(ing, "ambassador", "urgente, ya mismo", cf, ccfg, acfg)
+    assert pushy.pitch_category == "pushy" and (pushy.decision, pushy.approach) == (
+        "counter",
+        "paid_post",
+    )
+    # same vertical, other interest: partial credit, so a collab is a counter and not a decline
+    near = approach.decide(codea, "collab", None, cf, ccfg, acfg, vertical_interests=va)
+    assert (near.topic, near.fit, near.decision) == ("vertical", 0.5, "counter")
+    no_credit = approach.decide(codea, "collab", None, cf, ccfg, acfg)
+    assert (no_credit.topic, no_credit.decision) == ("none", "decline")
+    # no zones in common and no shared topic: nothing to build on
     away = form(zones=frozenset({"Mendoza"}))
-    assert approach.decide(codea, "paid_post", None, away, ccfg, acfg).decision == "decline"
+    gone = approach.decide(codea, "discount_code", None, away, ccfg, acfg)
+    assert (gone.decision, gone.reaches) == ("decline", False)
+    # the upstream (LLM) reading of the pitch wins over keywords
+    read = approach.decide(ing, "ambassador", "urgente", cf, ccfg, acfg, pitch_category="audience")
+    assert read.pitch_category == "audience" and read.decision == "accept"
+
+
+def test_002_fr14_a_decline_says_why(acfg, ccfg):
+    codea = inf(ccfg, CODEA)
+    away = form(zones=frozenset({"Mendoza"}))
+    r = approach.decide(codea, "discount_code", "urgente", away, ccfg, acfg)
+    text = approach.template_es(codea, r, acfg, "Aprender a programar")
+    assert "aprender a programar" in text and "CABA, GBA Norte y Córdoba" in text
+    assert "apurado" in text and "USD" not in text
 
 
 def test_002_fr14_pitch_text_only_matters_through_its_category(acfg, ccfg):
@@ -174,8 +194,9 @@ def test_002_fr14_template_names_the_price_and_declines_without_one(acfg, ccfg):
     ok = approach.decide(i, "paid_post", None, cf, ccfg, acfg)
     text = approach.template_es(i, ok, acfg)
     assert "USD 123" in text and "Tincho Arregui" in text
-    no = approach.decide(inf(ccfg, CODEA), "paid_post", None, cf, ccfg, acfg)
-    assert not any(ch.isdigit() for ch in approach.template_es(inf(ccfg, CODEA), no, acfg))
+    no = approach.decide(inf(ccfg, ROSARIO), "paid_post", None, cf, ccfg, acfg)
+    assert no.decision == "decline"
+    assert not any(ch.isdigit() for ch in approach.template_es(inf(ccfg, ROSARIO), no, acfg))
     assert approach.usd_es(1234.5) == "USD 1.234,50" and approach.usd_es(61.5) == "USD 61,50"
 
 
@@ -188,7 +209,7 @@ def test_002_fr14_wording_check_keeps_the_facts(acfg, ccfg):
     assert not influencer_wording.usable("Dale, va gratis.", ok)  # no price at all
     assert not influencer_wording.usable("Dale, USD 123 — trato.", ok)
     assert not influencer_wording.usable("x" * 401, ok)
-    no = approach.decide(inf(ccfg, CODEA), "paid_post", None, cf, ccfg, acfg)
+    no = approach.decide(inf(ccfg, ROSARIO), "paid_post", None, cf, ccfg, acfg)
     assert influencer_wording.usable("Gracias, pero no.", no)
     assert not influencer_wording.usable("Gracias, pero te hago USD 50.", no)
 
@@ -255,7 +276,7 @@ def test_002_fr14_http_same_inputs_same_reply_and_it_is_stored_once(c, settings)
 
 def test_002_fr14_http_counter_then_accept_makes_a_deal(c):
     h = ready(c, "LAC333")
-    r = go(c, h, INGLES, "ambassador")
+    r = go(c, h, INGLES, "ambassador", "urgente, ya mismo")  # pushy: 0.6, a counter
     body = r.json()
     assert (body["decision"], body["offered_approach"], body["price_usd"]) == (
         "counter",
@@ -289,12 +310,12 @@ def test_002_fr14_http_only_a_current_counter_can_be_accepted(c):
 
 def test_002_fr14_http_decline_has_no_price_and_no_deal(c, settings):
     h = ready(c, "LAF666")
-    r = go(c, h, CODEA, "paid_post")  # programacion is not this team's niche
+    r = go(c, h, ROSARIO, "paid_post")  # another vertical, and Rosario isn't this team's zone
     assert r.status_code == 201 and r.json()["decision"] == "decline"
     assert r.json()["price_usd"] is None and not any(ch.isdigit() for ch in r.json()["wording"])
     assert c.get("/influencers/deals", headers=h).json() == []
     # a different approach is a new try, with its own reply
-    assert go(c, h, CODEA, "collab").json()["id"] != r.json()["id"]
+    assert go(c, h, ROSARIO, "collab").json()["id"] != r.json()["id"]
 
 
 def test_002_fr14_http_rejects_bad_input(c):

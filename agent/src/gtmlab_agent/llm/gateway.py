@@ -30,6 +30,7 @@ LLMRole = Literal[
     "market_chat",
     "influencer",
     "survey_options",
+    "influencer_pitch",
     "case_wording",
     "eval",
 ]
@@ -108,6 +109,8 @@ ROLES: dict[LLMRole, RoleConfig] = {
     "influencer": RoleConfig(pricing.FAST, "high", 600),
     # spec 003 FR-13: one structured answer per survey (its options), cached by input hash
     "survey_options": RoleConfig(pricing.SMART, "high", 800, temperature=0.0),
+    # spec 002 FR-14: one category per influencer pitch, cached by input hash (18 Dec)
+    "influencer_pitch": RoleConfig(pricing.SMART, "high", 300, temperature=0.0),
     # spec 002 FR-07: short rewrite of one case narrative, cached by input hash
     "case_wording": RoleConfig(pricing.FAST, "high", 1200),
     "eval": RoleConfig(pricing.FAST, "medium", 1500),

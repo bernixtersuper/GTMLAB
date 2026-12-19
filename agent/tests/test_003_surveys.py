@@ -288,6 +288,17 @@ def ask(c, h, kind, target, wording):
     )
 
 
+def backdate_attribute(settings, key):
+    """`added_at` is the database's real now(); the tests run on a fixed event clock, so put the
+    attribute before it (otherwise the test breaks once real time passes the test clock)."""
+    with psycopg.connect(settings.database_url) as conn:
+        conn.execute("set local session_replication_role = replica")  # skip the append-only trigger
+        conn.execute(
+            "update market_attribute set added_at = %s where key = %s",
+            (ba(18, "20:00"), key),
+        )
+
+
 def survey_rows(settings, team):
     with psycopg.connect(settings.database_url) as conn:
         return conn.execute("select count(*) from survey where team_id = %s", (team,)).fetchone()[0]
@@ -349,7 +360,7 @@ def test_003_fr13_http_cap_per_window_then_409_and_next_window_opens(c, settings
     assert survey_rows(settings, "team-c") == 4
 
 
-def test_003_fr13_http_attribute_appended_works_unknown_is_a_gap(c):
+def test_003_fr13_http_attribute_appended_works_unknown_is_a_gap(c, settings):
     org = auth(c, "ORG001")
     r = c.post(
         "/organizer/market/attributes",
@@ -357,6 +368,7 @@ def test_003_fr13_http_attribute_appended_works_unknown_is_a_gap(c):
         json={"key": "ceguera", "label_es": "Ceguera", "prevalence": 0.3, "source": "test"},
     )
     assert r.status_code == 201, r.text
+    backdate_attribute(settings, "ceguera")
     h = auth(c, "DDD444")
     known = ask(c, h, "attribute", "ceguera", "¿Tenés alguna discapacidad visual?")
     assert known.status_code == 201, known.text
@@ -377,7 +389,7 @@ def test_003_fr13_http_attribute_appended_works_unknown_is_a_gap(c):
     assert ask(c, h, "interest", "lectura", "Lectura 2").status_code == 409
 
 
-def test_003_fr13_http_gap_is_answered_once_the_attribute_is_appended(c):
+def test_003_fr13_http_gap_is_answered_once_the_attribute_is_appended(c, settings):
     h = auth(c, "DDD444")
     org = auth(c, "ORG001")
     c.app.state.clock = lambda: ba(19, "02:00")  # window 3, fresh cap
@@ -390,6 +402,7 @@ def test_003_fr13_http_gap_is_answered_once_the_attribute_is_appended(c):
             json={"key": "celiaquia", "label_es": "Celiaquía", "prevalence": 0.2, "source": "x"},
         )
         assert r.status_code == 201
+        backdate_attribute(settings, "celiaquia")
         after = ask(c, h, "attribute", "celiaquia", "¿Sos celíaco?")
         assert after.status_code == 201 and after.json()["gap"] is False
         assert after.json()["yes"] > 0 and after.json()["id"] != before.json()["id"]

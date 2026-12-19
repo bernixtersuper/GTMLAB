@@ -311,8 +311,8 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
     if (expired) onLaunched();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expired, w.closes_at]);
-  // Earlier windows with no launch cost those launches only: the next number still counts up from the done ones.
-  const skipped = w.window_no != null && w.next_launch_no != null ? w.window_no - w.next_launch_no : 0;
+  // Launches stack: window n allows n in total, so earlier windows with no launch carry over to this one.
+  const available = w.window_no != null && w.next_launch_no != null ? Math.min(w.window_no, w.max_launches) - w.launches_done : 0;
   const noCanvas = form.version === 0;
   const short = total > w.cash_usd;
   const blocked = closed ?? (noCanvas ? "Primero completá el canvas en el Lab." : null);
@@ -381,9 +381,9 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
     <div className="space-y-10 pb-28 max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <WindowCard w={w} />
       {blockedPanel}
-      {skipped > 0 && !blocked && (
+      {available > 1 && !blocked && (
         <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Te perdiste {skipped === 1 ? "una ventana" : `${skipped} ventanas`} sin lanzar. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}, en la ventana {w.window_no}.
+          Tenés {available} lanzamientos disponibles en esta ventana: se te acumularon los de ventanas en las que no lanzaste. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}.
         </p>
       )}
 

@@ -266,3 +266,20 @@ def test_184_fr13_after_the_regeneration_uncited_sentences_are_dropped_not_502(m
     # a second juror reads the same stored brief
     again = c.get("/jury/teams/team-b/brief", headers=auth(c, "ORG001")).json()
     assert again["cached"] is True and again["body_md"] == body
+
+
+def test_brief_quota_exhausted_is_unavailable_not_a_500(make, monkeypatch):
+    """Bedrock's daily token quota ran out during the event: after the retries the brief says
+    it isn't available (200), like a paused agent, instead of a 500 without CORS headers."""
+    from gtmlab_agent.llm import gateway
+    from gtmlab_agent.llm.fake import FakeThrottle
+
+    async def no_sleep(_s: float) -> None:
+        return None
+
+    monkeypatch.setattr(gateway.asyncio, "sleep", no_sleep)
+    c, _ = make([FakeThrottle("Too many tokens per day")] * 5)
+    new_decision(c)
+    r = c.get("/jury/teams/team-b/brief", headers=auth(c, "JURY01"))
+    assert r.status_code == 200, r.text
+    assert r.json()["available"] is False and "saturada" in r.json()["note"]

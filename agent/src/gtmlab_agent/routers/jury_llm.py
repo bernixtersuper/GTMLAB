@@ -13,7 +13,7 @@ from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.jury.brief import BriefRejected, get_or_create_brief, team_exists
 from gtmlab_agent.jury.qa import QADeps, run_question, thread_id
-from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE, AgentDisabled
+from gtmlab_agent.llm.gateway import AI_PAUSED_NOTE, AgentDisabled, is_throttle
 
 router = APIRouter(prefix="/jury")
 
@@ -49,6 +49,19 @@ async def brief(team_id: TeamId, ctx: Juror, request: Request) -> dict[str, Any]
         raise HTTPException(
             502, "No pudimos generar un resumen con todas sus citas. Probá de nuevo en un rato."
         ) from e
+    except Exception as e:
+        if not is_throttle(e):
+            raise
+        # the model's quota ran out after the retries: the same "not available" view as a
+        # paused agent, not a 500 (a 500 also reaches the browser without CORS headers)
+        return {
+            "available": False,
+            "note": "La IA está saturada en este momento. Probá de nuevo en unos minutos.",
+            "body_md": "",
+            "citations": [],
+            "generated_at": None,
+            "cached": False,
+        }
 
 
 class AskIn(BaseModel):

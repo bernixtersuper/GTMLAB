@@ -1,12 +1,13 @@
 "use client";
 
-import { ClipboardCheck, FileSearch, Images, Menu, PanelLeft, PanelRight } from "lucide-react";
+import { ClipboardCheck, FileSearch, Images, Menu, PanelLeft } from "lucide-react";
 import { GALLERY_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, getSession, setSession } from "@/lib/api";
 import {
   branchTitle,
@@ -20,7 +21,7 @@ import {
   type Vertical,
 } from "@/lib/jury";
 import { cn } from "@/lib/utils";
-import { ContextPanel, type PanelTab } from "./context-panel";
+import { AchievementsTab, BriefTab, CasesView, DecisionsView, PostsView, StartupView, TimelineView } from "./context-panel";
 import { Conversation } from "./conversation";
 import { EvidenceDrawer, PITCH_ONLY_ES, type EvidenceJump } from "./evidence-drawer";
 import { ScoreSheet } from "./score-sheet";
@@ -40,7 +41,22 @@ function useMedia(query: string): boolean {
   );
 }
 
-/** `/jurado` (FR-11): teams on the left, the juror × team conversation in the middle, context on the right. */
+/** Tabs of a team's workspace in the middle of `/jurado`. `puntaje` is a tab only on screens too
+ * narrow for the fixed score column. */
+type WorkTab = "resumen" | "startup" | "casos" | "decisiones" | "timeline" | "social" | "logros" | "ia" | "puntaje";
+const WORK_TABS: { id: WorkTab; label: string }[] = [
+  { id: "resumen", label: "Resumen" },
+  { id: "startup", label: "Startup" },
+  { id: "casos", label: "Casos" },
+  { id: "decisiones", label: "Decisiones" },
+  { id: "timeline", label: "Línea de tiempo" },
+  { id: "social", label: "Social" },
+  { id: "logros", label: "Logros" },
+  { id: "ia", label: "Preguntar a la IA" },
+];
+
+/** `/jurado` (FR-11): teams on the left, the team's workspace in tabs in the middle, and the
+ * score sheet fixed on the right (wide screens), so the juror scores while reading. */
 export function JuryApp() {
   const router = useRouter();
   const pathname = usePathname();
@@ -88,10 +104,9 @@ export function JuryApp() {
   const [deepLink] = useState(() =>
     typeof window !== "undefined" ? evidenceTarget(window.location.pathname + window.location.search + window.location.hash) : null,
   );
-  const [panelOpen, setPanelOpen] = useState(
-    () => !!deepLink || (typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches),
-  );
-  const [tab, setTab] = useState<PanelTab>(deepLink ? "equipo" : "resumen");
+  const [tab, setTab] = useState<WorkTab>(deepLink ? "timeline" : "resumen");
+  // the score column is fixed on wide screens; narrower ones get it as one more tab
+  const shown: WorkTab = isXl && tab === "puntaje" ? "resumen" : tab;
   const [highlight, setHighlight] = useState<string | null>(deepLink?.highlight ?? null);
   const [evidence, setEvidence] = useState<{ team: string; criterion: string } | null>(null);
 
@@ -131,8 +146,7 @@ export function JuryApp() {
 
   const cite = useCallback((ref: string) => {
     setHighlight(ref);
-    setTab("equipo");
-    setPanelOpen(true);
+    setTab("timeline");
   }, []);
 
   const jump = useCallback(
@@ -140,8 +154,7 @@ export function JuryApp() {
       if (t.team !== selectedId) select(t.team);
       else if (!isLg) setEvidence(null); // narrow screens: the drawer would cover the timeline
       setHighlight(t.highlight);
-      setTab("equipo");
-      setPanelOpen(true);
+      setTab("timeline");
     },
     [selectedId, select, isLg],
   );
@@ -177,55 +190,43 @@ export function JuryApp() {
   const openCriterion =
     (team && evidence?.team === team.id && rubric.data?.criteria.find((c) => c.id === evidence.criterion)) || null;
 
-  const panel = team && (
-    <ContextPanel
-      team={team}
-      vertical={vertical}
-      tab={tab}
-      onTab={setTab}
-      highlight={highlight}
-      onCite={cite}
-      onBranches={onBranches}
-      onClose={() => setPanelOpen(false)}
-      scoring={
-        <ScoreSheet
-          key={team.id}
-          rubric={rubric.data}
-          rubricError={rubric.error?.message ?? null}
-          onRetryRubric={rubric.reload}
-          sheet={isJuror ? scores.sheets[team.id] : undefined}
-          sheetError={isJuror ? (scores.errors[team.id] ?? null) : null}
-          onRetrySheet={() => scores.load(team.id)}
-          canScore={isJuror}
-          closed={closed}
-          onSave={(criterion, score, note) => scores.save(team.id, criterion, score, note)}
-          active={openCriterion?.id ?? null}
-          criterionFooter={(c) =>
-            c.evidence.length ? (
-              <button
-                type="button"
-                onClick={() => setEvidence({ team: team.id, criterion: c.id })}
-                aria-pressed={openCriterion?.id === c.id}
-                className="ml-auto flex items-center gap-1 text-sm font-medium text-foreground/90 hover:text-foreground"
-              >
-                <FileSearch className="size-3.5" /> Ver evidencia
-              </button>
-            ) : (
-              <span className="w-full text-sm text-faint">{PITCH_ONLY_ES}</span>
-            )
-          }
-        />
+  const scoring = team && (
+    <ScoreSheet
+      key={team.id}
+      rubric={rubric.data}
+      rubricError={rubric.error?.message ?? null}
+      onRetryRubric={rubric.reload}
+      sheet={isJuror ? scores.sheets[team.id] : undefined}
+      sheetError={isJuror ? (scores.errors[team.id] ?? null) : null}
+      onRetrySheet={() => scores.load(team.id)}
+      canScore={isJuror}
+      closed={closed}
+      onSave={(criterion, score, note) => scores.save(team.id, criterion, score, note)}
+      active={openCriterion?.id ?? null}
+      criterionFooter={(c) =>
+        c.evidence.length ? (
+          <button
+            type="button"
+            onClick={() => setEvidence({ team: team.id, criterion: c.id })}
+            aria-pressed={openCriterion?.id === c.id}
+            className="ml-auto flex items-center gap-1 text-sm font-medium text-foreground/90 hover:text-foreground"
+          >
+            <FileSearch className="size-3.5" /> Ver evidencia
+          </button>
+        ) : (
+          <span className="w-full text-sm text-faint">{PITCH_ONLY_ES}</span>
+        )
       }
-      overlay={
-        <EvidenceDrawer
-          teamId={team.id}
-          teamName={team.name}
-          criterion={openCriterion}
-          docked={isXl}
-          onClose={() => setEvidence(null)}
-          onJump={jump}
-        />
-      }
+    />
+  );
+  const evidenceDrawer = team && (
+    <EvidenceDrawer
+      teamId={team.id}
+      teamName={team.name}
+      criterion={openCriterion}
+      docked={isXl}
+      onClose={() => setEvidence(null)}
+      onJump={jump}
     />
   );
   const teamProgress = team && progress ? progress[team.id] : undefined;
@@ -253,7 +254,7 @@ export function JuryApp() {
         </Sheet>
       )}
 
-      <main className="flex min-w-0 flex-1 flex-col xl:pr-4">
+      <main className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 max-lg:h-[calc(3.5rem+env(safe-area-inset-top))] max-lg:pt-[env(safe-area-inset-top)]">
           {(!isMd || !sidebarOpen) && (
             <Button
@@ -284,10 +285,7 @@ export function JuryApp() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => {
-                setTab("puntaje");
-                setPanelOpen(true);
-              }}
+              onClick={() => !isXl && setTab("puntaje")}
               aria-label="Puntuar al equipo"
               title={teamProgress != null ? `Puntuaste ${teamProgress} de ${criteriaCount} criterios` : "Puntuar al equipo"}
             >
@@ -308,41 +306,67 @@ export function JuryApp() {
               </Link>
             </Button>
           )}
-          {team && (
-            <Button
-              variant={panelOpen ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setPanelOpen((o) => !o)}
-              aria-pressed={panelOpen}
-              aria-label={panelOpen ? "Ocultar el panel del equipo" : "Mostrar el panel del equipo"}
-            >
-              <PanelRight />
-              <span className="hidden sm:inline">Equipo</span>
-            </Button>
-          )}
         </header>
 
         {team ? (
-          <Conversation
-            key={team.id}
-            team={team}
-            vertical={vertical}
-            specialization={branchTitle(branches, team.specialization)}
-            chat={chat}
-            draft={drafts[team.id] ?? ""}
-            onDraft={(v) => setDrafts((d) => ({ ...d, [team.id]: v }))}
-            onSend={(q) => {
-              setDrafts((d) => ({ ...d, [team.id]: "" }));
-              send(team.id, q);
-            }}
-            onStop={() => stop(team.id)}
-            onDismiss={() => dismiss(team.id)}
-            onCite={cite}
-            onOpenTimeline={() => {
-              setTab("equipo");
-              setPanelOpen(true);
-            }}
-          />
+          <Tabs key={team.id} value={shown} onValueChange={(v) => setTab(v as WorkTab)} className="flex min-h-0 flex-1 flex-col gap-0">
+            <div className="shrink-0 border-b px-3 py-2">
+              <TabsList className="h-9 max-w-full justify-start overflow-x-auto">
+                {WORK_TABS.map((t) => (
+                  <TabsTrigger key={t.id} value={t.id}>
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+                {!isXl && <TabsTrigger value="puntaje">Puntaje</TabsTrigger>}
+              </TabsList>
+            </div>
+            <TabsContent value="ia" className="flex min-h-0 flex-1 flex-col">
+              <Conversation
+                team={team}
+                vertical={vertical}
+                specialization={branchTitle(branches, team.specialization)}
+                chat={chat}
+                draft={drafts[team.id] ?? ""}
+                onDraft={(v) => setDrafts((d) => ({ ...d, [team.id]: v }))}
+                onSend={(q) => {
+                  setDrafts((d) => ({ ...d, [team.id]: "" }));
+                  send(team.id, q);
+                }}
+                onStop={() => stop(team.id)}
+                onDismiss={() => dismiss(team.id)}
+                onCite={cite}
+                onOpenTimeline={() => setTab("timeline")}
+              />
+            </TabsContent>
+            {shown !== "ia" && (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="mx-auto max-w-4xl p-6 max-sm:p-4">
+                  <TabsContent value="resumen">
+                    <BriefTab teamId={team.id} onCite={cite} />
+                  </TabsContent>
+                  <TabsContent value="startup">
+                    <StartupView team={team} vertical={vertical} />
+                  </TabsContent>
+                  <TabsContent value="casos">
+                    <CasesView team={team} />
+                  </TabsContent>
+                  <TabsContent value="decisiones">
+                    <DecisionsView team={team} />
+                  </TabsContent>
+                  <TabsContent value="timeline">
+                    <TimelineView team={team} highlight={highlight} />
+                  </TabsContent>
+                  <TabsContent value="social">
+                    <PostsView team={team} vertical={vertical} />
+                  </TabsContent>
+                  <TabsContent value="logros">
+                    <AchievementsTab teamId={team.id} onBranches={onBranches} />
+                  </TabsContent>
+                  {!isXl && <TabsContent value="puntaje">{scoring}</TabsContent>}
+                </div>
+              </div>
+            )}
+          </Tabs>
         ) : (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-muted-foreground">
             {teams.error ? teams.error.message : teams.data && !teams.data.length ? "No hay equipos cargados." : "Cargando equipos…"}
@@ -350,26 +374,17 @@ export function JuryApp() {
         )}
       </main>
 
-      {team &&
-        (isXl ? (
-          <aside
-            className={cn(
-              "shrink-0 overflow-hidden border-l bg-surface/40 transition-[width] duration-200 ease-out",
-              panelOpen ? "w-[480px]" : "w-0 border-l-0",
-            )}
-            aria-hidden={!panelOpen}
-          >
-            <div className="h-full w-[480px]">{panelOpen && panel}</div>
-          </aside>
-        ) : (
-          <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-            <SheetContent side="right" className="w-full gap-0 p-0 max-sm:data-[side=right]:w-full! sm:max-w-md" showCloseButton={false}>
-              <SheetTitle className="sr-only">Panel del equipo</SheetTitle>
-              <SheetDescription className="sr-only">Resumen, puntaje, logros y línea de tiempo del equipo.</SheetDescription>
-              {panel}
-            </SheetContent>
-          </Sheet>
-        ))}
+      {team && isXl && (
+        <aside className="flex w-[440px] shrink-0 flex-col border-l bg-surface/40" aria-label="Puntaje del equipo">
+          <div className="flex h-14 shrink-0 items-center gap-2 border-b px-5">
+            <ClipboardCheck className="size-4 text-muted-foreground" aria-hidden />
+            <span className="font-heading font-semibold">Puntaje</span>
+            <span className="truncate text-sm text-muted-foreground">{team.name}</span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-5">{scoring}</div>
+        </aside>
+      )}
+      {evidenceDrawer}
     </div>
   );
 }

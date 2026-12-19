@@ -1,12 +1,11 @@
 "use client";
 
-import { ExternalLink, FileText, LoaderCircle, PauseCircle, RefreshCw, X } from "lucide-react";
+import { ExternalLink, FileText, LoaderCircle, PauseCircle, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DecisionTree } from "@/components/decision-tree";
 import { Failed } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dateTime, time } from "@/lib/format";
 import type { Case, Decision, Launch } from "@/lib/types";
 import {
@@ -29,8 +28,6 @@ import { AiNote } from "./ai-note";
 import { Markdown } from "./markdown";
 import { TeamPosts } from "./team-posts";
 
-export type PanelTab = "resumen" | "puntaje" | "logros" | "equipo";
-
 const path = (id: string, rest: string) => `/jury/teams/${encodeURIComponent(id)}/${rest}`;
 
 function Skeleton({ rows = 4 }: { rows?: number }) {
@@ -43,7 +40,7 @@ function Skeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) => void }) {
+export function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) => void }) {
   const r = useResource<Brief>(path(teamId, "brief"));
   if (r.error) return <Failed message={r.error.message} retry={r.reload} />;
   if (!r.data)
@@ -84,7 +81,7 @@ function BriefTab({ teamId, onCite }: { teamId: string; onCite: (ref: string) =>
   );
 }
 
-function AchievementsTab({ teamId, onBranches }: { teamId: string; onBranches: (b: AchievementBranch[]) => void }) {
+export function AchievementsTab({ teamId, onBranches }: { teamId: string; onBranches: (b: AchievementBranch[]) => void }) {
   const r = useResource<AchievementTree>(path(teamId, "achievements"));
   const branches = r.data?.branches;
   useEffect(() => {
@@ -100,62 +97,56 @@ function AchievementsTab({ teamId, onBranches }: { teamId: string; onBranches: (
   );
 }
 
-function TeamTab({
-  team,
-  vertical,
-  highlight,
-}: {
-  team: JuryTeam;
-  vertical: Vertical | null;
-  highlight: string | null;
-}) {
-  const company = useResource<TeamCompany>(path(team.id, "company"));
-  const timeline = useResource<TimelineRow[]>(path(team.id, "timeline"));
-  const decisions = useResource<Decision[]>(path(team.id, "decisions"));
+function useTeamData(teamId: string) {
+  return {
+    company: useResource<TeamCompany>(path(teamId, "company")),
+    timeline: useResource<TimelineRow[]>(path(teamId, "timeline")),
+    decisions: useResource<Decision[]>(path(teamId, "decisions")),
+  };
+}
+
+/** Vertical, what the startup does, deck and landing (jury workspace tab "Startup"). */
+export function StartupView({ team, vertical }: { team: JuryTeam; vertical: Vertical | null }) {
+  const { company } = useTeamData(team.id);
   const [opening, setOpening] = useState(false);
-  const list = useRef<HTMLOListElement>(null);
   const fields = (company.data?.workspace?.fields ?? {}) as Record<string, unknown>;
   const str = (k: string) => (typeof fields[k] === "string" && fields[k] ? String(fields[k]) : null);
-  const formFields = (company.data?.form?.fields ?? {}) as Record<string, unknown>;
-  const valueProp = typeof formFields.value_prop === "string" && formFields.value_prop.trim() ? formFields.value_prop : null;
+  const form = (company.data?.form?.fields ?? {}) as Record<string, unknown>;
+  const formStr = (k: string) => (typeof form[k] === "string" && String(form[k]).trim() ? String(form[k]) : null);
   const headline = str("tagline");
-  const body = str("description") ?? (headline ? null : valueProp);
+  const body = str("description");
   const landing = str("landing_url");
   const hasDeck = company.data?.workspace?.has_deck;
-
-  useEffect(() => {
-    if (!highlight || !timeline.data) return;
-    const sel = `[data-key="${CSS.escape(highlight)}"], [data-ref="${CSS.escape(highlight)}"]`;
-    list.current?.querySelector<HTMLElement>(sel)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [highlight, timeline.data]);
-
+  const canvas: [string, string | null][] = [
+    ["Problema", formStr("problem")],
+    ["Para quién", formStr("icp")],
+    ["Por qué te eligen", formStr("value_prop")],
+    ["Cómo cobra", form.price_usd != null ? `USD ${form.price_usd}${formStr("pricing_model") ? `, ${formStr("pricing_model")}` : ""}` : formStr("pricing_model")],
+  ];
   return (
     <div className="space-y-6">
       <section className="rounded-xl border bg-surface p-4">
         {vertical ? (
           <>
-            <p className="mt-1 flex items-center gap-2 font-heading text-lg font-semibold">
+            <p className="flex items-center gap-2 font-heading text-lg font-semibold">
               <span className="size-2.5 rounded-full" style={{ background: vertical.accent }} aria-hidden />
               {vertical.name_es}
             </p>
             {vertical.tagline_es && <p className="mt-0.5 text-sm text-muted-foreground">{vertical.tagline_es}</p>}
           </>
         ) : (
-          <p className="mt-1 text-muted-foreground">Todavía no eligió vertical.</p>
+          <p className="text-muted-foreground">Todavía no eligió vertical.</p>
         )}
       </section>
-
-      <section>
-        <p className="mb-2 text-sm font-medium text-muted-foreground">Startup</p>
-        {company.error ? (
-          <p className="text-sm text-muted-foreground">{company.error.message}</p>
-        ) : !company.data ? (
-          <Skeleton rows={2} />
-        ) : (
-          <div className="space-y-3">
-            {headline && <p className="font-medium">{headline}</p>}
-            {body && <p className="line-clamp-6 text-sm text-muted-foreground">{body}</p>}
-            {!headline && !body && <p className="text-sm text-muted-foreground">Sin descripción cargada.</p>}
+      {company.error ? (
+        <Failed message={company.error.message} retry={company.reload} />
+      ) : !company.data ? (
+        <Skeleton rows={6} />
+      ) : (
+        <>
+          <section className="space-y-3">
+            {headline && <p className="font-heading text-lg font-medium">{headline}</p>}
+            {body && <p className="whitespace-pre-line text-muted-foreground">{body}</p>}
             <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
@@ -183,125 +174,87 @@ function TeamTab({
                 </Button>
               )}
             </div>
-          </div>
-        )}
-      </section>
-
-      <CaseRulings
-        cases={company.data?.cases as Case[] | undefined}
-        loading={!company.data && !company.error}
-        onRuled={company.reload}
-      />
-
-      <section>
-        <p className="mb-2 text-sm font-medium text-muted-foreground">Árbol de decisiones</p>
-        {decisions.error ? (
-          <Failed message={decisions.error.message} retry={decisions.reload} />
-        ) : !decisions.data || (!company.data && !company.error) ? (
-          <Skeleton rows={4} />
-        ) : (
-          <DecisionTree
-            decisions={decisions.data}
-            cases={(company.data?.cases as Case[] | undefined) ?? []}
-            launches={(company.data?.launches as Launch[] | undefined) ?? []}
-          />
-        )}
-      </section>
-
-      <TeamPosts teamId={team.id} vertical={vertical} />
-
-      <section>
-        <div className="mb-2 flex items-baseline justify-between">
-          <p className="text-sm font-medium text-muted-foreground">Línea de tiempo</p>
-          {timeline.data && <span className="num text-sm text-faint">{timeline.data.length}</span>}
-        </div>
-        {timeline.error ? (
-          <Failed message={timeline.error.message} retry={timeline.reload} />
-        ) : !timeline.data ? (
-          <Skeleton rows={6} />
-        ) : !timeline.data.length ? (
-          <p className="text-sm text-muted-foreground">Todavía no registró nada.</p>
-        ) : (
-          <ol ref={list} className="relative space-y-0.5 border-l border-border pl-0">
-            {timeline.data.map((row) => {
-              const d = describeRow(row);
-              // Brief citations highlight by ref; evidence links by kind:ref (spec 003 FR-03)
-              const key = timelineKey(row.kind, row.ref);
-              const on = highlight != null && (row.ref === highlight || key === highlight);
-              return (
-                <li
-                  key={key}
-                  data-ref={row.ref}
-                  data-key={key}
-                  className={cn("relative -ml-px rounded-r-lg border-l py-1.5 pr-2 pl-3 transition-colors", on ? "border-foreground bg-surface-2" : "border-transparent")}
-                >
-                  <div className="flex items-baseline gap-2">
-                    <span className="num shrink-0 text-sm text-faint">{time(row.at)}</span>
-                    <span className="min-w-0 text-sm font-medium">{d.title}</span>
-                  </div>
-                  {d.detail && <p className="line-clamp-2 pl-[3.25rem] text-sm text-muted-foreground">{d.detail}</p>}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+          </section>
+          <section>
+            <p className="mb-2 text-sm font-medium text-muted-foreground">Canvas</p>
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {canvas.map(([label, value]) => (
+                <div key={label} className="rounded-xl border bg-surface p-3">
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 whitespace-pre-line">{value ?? <span className="text-faint">Sin cargar</span>}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </>
+      )}
     </div>
   );
 }
 
-export function ContextPanel({
-  team,
-  vertical,
-  tab,
-  onTab,
-  highlight,
-  onCite,
-  onBranches,
-  onClose,
-  scoring,
-  overlay,
-}: {
-  team: JuryTeam;
-  vertical: Vertical | null;
-  tab: PanelTab;
-  onTab: (t: PanelTab) => void;
-  highlight: string | null;
-  onCite: (ref: string) => void;
-  onBranches: (b: AchievementBranch[]) => void;
-  onClose: () => void;
-  /** The juror's rubric sheet for this team (spec 003 FR-02). */
-  scoring: React.ReactNode;
-  /** Rendered inside the panel's tree (not a tab), e.g. the evidence drawer, so it survives tab switches. */
-  overlay?: React.ReactNode;
-}) {
+/** Cases the team resolved, with the juror's ruling (jury workspace tab "Casos"). */
+export function CasesView({ team }: { team: JuryTeam }) {
+  const { company } = useTeamData(team.id);
+  return <CaseRulings cases={company.data?.cases as Case[] | undefined} loading={!company.data && !company.error} onRuled={company.reload} />;
+}
+
+/** The decision tree (jury workspace tab "Decisiones"). */
+export function DecisionsView({ team }: { team: JuryTeam }) {
+  const { company, decisions } = useTeamData(team.id);
+  if (decisions.error) return <Failed message={decisions.error.message} retry={decisions.reload} />;
+  if (!decisions.data || (!company.data && !company.error)) return <Skeleton rows={6} />;
   return (
-    <Tabs value={tab} onValueChange={(v) => onTab(v as PanelTab)} className="flex h-full min-h-0 flex-col gap-0">
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-5 max-sm:px-3">
-        <TabsList className="h-9 flex-1 max-sm:min-w-0 max-sm:justify-start max-sm:overflow-x-auto">
-          <TabsTrigger value="resumen">Resumen</TabsTrigger>
-          <TabsTrigger value="puntaje">Puntaje</TabsTrigger>
-          <TabsTrigger value="logros">Logros</TabsTrigger>
-          <TabsTrigger value="equipo">Equipo</TabsTrigger>
-        </TabsList>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Cerrar el panel del equipo">
-          <X />
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <p className="mb-4 truncate font-heading font-semibold">{team.name}</p>
-        <TabsContent value="resumen">
-          <BriefTab teamId={team.id} onCite={onCite} />
-        </TabsContent>
-        <TabsContent value="puntaje">{scoring}</TabsContent>
-        <TabsContent value="logros">
-          <AchievementsTab teamId={team.id} onBranches={onBranches} />
-        </TabsContent>
-        <TabsContent value="equipo">
-          <TeamTab team={team} vertical={vertical} highlight={highlight} />
-        </TabsContent>
-      </div>
-      {overlay}
-    </Tabs>
+    <DecisionTree
+      decisions={decisions.data}
+      cases={(company.data?.cases as Case[] | undefined) ?? []}
+      launches={(company.data?.launches as Launch[] | undefined) ?? []}
+    />
+  );
+}
+
+/** The team's social posts (jury workspace tab "Social"). */
+export function PostsView({ team, vertical }: { team: JuryTeam; vertical: Vertical | null }) {
+  return <TeamPosts teamId={team.id} vertical={vertical} />;
+}
+
+/** Everything the team recorded, in order; citations and evidence jump here (tab "Línea de tiempo"). */
+export function TimelineView({ team, highlight }: { team: JuryTeam; highlight: string | null }) {
+  const { timeline } = useTeamData(team.id);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (!highlight || !timeline.data) return;
+    const sel = `[data-key="${CSS.escape(highlight)}"], [data-ref="${CSS.escape(highlight)}"]`;
+    list.current?.querySelector<HTMLElement>(sel)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [highlight, timeline.data]);
+  if (timeline.error) return <Failed message={timeline.error.message} retry={timeline.reload} />;
+  if (!timeline.data) return <Skeleton rows={8} />;
+  if (!timeline.data.length) return <p className="text-muted-foreground">Todavía no registró nada.</p>;
+  return (
+    <>
+      <p className="mb-3 text-sm text-faint">
+        <span className="num">{timeline.data.length}</span> registros
+      </p>
+      <ol ref={list} className="relative space-y-0.5 border-l border-border pl-0">
+        {timeline.data.map((row) => {
+          const d = describeRow(row);
+          const key = timelineKey(row.kind, row.ref);
+          const on = highlight != null && (row.ref === highlight || key === highlight);
+          return (
+            <li
+              key={key}
+              data-ref={row.ref}
+              data-key={key}
+              className={cn("relative -ml-px rounded-r-lg border-l py-2 pr-2 pl-3 transition-colors", on ? "border-foreground bg-surface-2" : "border-transparent")}
+            >
+              <div className="flex items-baseline gap-2">
+                <span className="num shrink-0 text-sm text-faint">{time(row.at)}</span>
+                <span className="min-w-0 font-medium">{d.title}</span>
+              </div>
+              {d.detail && <p className="pl-[3.25rem] text-sm whitespace-pre-line text-muted-foreground">{d.detail}</p>}
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }

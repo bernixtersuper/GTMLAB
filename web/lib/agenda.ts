@@ -1,21 +1,21 @@
 import type { Schedule, ScheduleItem } from "./types";
 
 export type AgendaState = "done" | "now" | "next" | "later";
-export type AgendaKind = "Etapa" | "Entrega" | "Comida" | "Momento";
+export type AgendaKind = "Etapa" | "Entrega" | "Desbloqueo" | "Comida" | "Momento";
 
 export type AgendaRow = { item: ScheduleItem; state: AgendaState; kind: AgendaKind; startMs: number };
 
 /** One friendly line per schedule item id (config/schedule.yaml), shown on the current/next row or on expand. */
 export const DESCRIPTIONS: Record<string, string> = {
-  "cierre-l1": "Se cierra la ventana para lanzar por primera vez al mercado simulado.",
+  "cierre-l1": "Se desbloquea una chance más de lanzar: desde acá podés tener hasta 2 lanzamientos. Si todavía no lanzaste, no perdés nada, la chance que no usaste se acumula.",
   cp1: "Primer checkpoint: el jurado mira tu ICP y tu beachhead.",
   cena: "Pausa para comer y cruzarte con mentores, sin dejar de laburar si querés.",
   "fuck-up-night": "Te sentás con los organizadores y contás, en 2 minutos, qué te salió mal hasta ahora. Sin vueltas.",
   consultor: "Desde acá podés pagar por un dato de mercado que el simulador no te da gratis. Es útil, pero no obligatorio.",
-  "cierre-l2": "Se cierra la ventana para tu segundo lanzamiento.",
+  "cierre-l2": "Se desbloquea la última chance de lanzar: desde acá podés tener hasta 3 lanzamientos. Las chances que no usaste se acumulan.",
   cp2: "Segundo checkpoint: contás qué encuestaste y qué aprendiste.",
   diario: "Una noticia de mercado les llega a todos los equipos a la vez. Algo cambió, hay que reaccionar.",
-  "cierre-l3": "Se cierra la ventana para tu tercer y último lanzamiento, y el Lab.",
+  "cierre-l3": "Se cierran los lanzamientos y el Lab: las chances que no usaste se pierden.",
   cp3: "Último checkpoint, el más importante: ¿pivoteás o perseverás?",
   pitches: "Pitch final: 4 minutos + 3 de preguntas frente al jurado.",
   "slide-sorpresa": "Antes de subir a pitchear te puede tocar una slide armada con tus propias decisiones de la noche. La tenés que meter en el pitch, en vivo.",
@@ -27,9 +27,16 @@ export const DESCRIPTIONS: Record<string, string> = {
 };
 
 export function kindOf(i: ScheduleItem): AgendaKind {
+  // Launches stack: every launch close but the last unlocks one more chance to launch
+  if (isUnlock(i)) return "Desbloqueo";
   if (i.kind === "checkpoint" || i.kind === "launch_close") return "Entrega";
   if (i.kind === "event") return i.id === "cena" ? "Comida" : "Momento";
   return "Etapa";
+}
+
+/** A launch close that opens the next window (all but the last close), not a deadline. */
+export function isUnlock(i: ScheduleItem): boolean {
+  return i.kind === "launch_close" && i.launch_no != null && i.launch_no < 3;
 }
 
 /** Title without the explanatory tail ("Checkpoint 1: ICP y beachhead" -> "Checkpoint 1"). */

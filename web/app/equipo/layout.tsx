@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { lockedFor, STEP_BY_ID, stepsForPath, unlockHint } from "@/lib/journey";
 import { sectionForPath } from "@/lib/section";
+import { isUnlock } from "@/lib/agenda";
 import { clock, nextDeadline, TeamProvider, useNow, useTeam } from "@/lib/team";
 import type { AchievementTree } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,7 @@ function Countdown() {
           aria-label="Ver el cronograma de la noche"
         >
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="text-sm whitespace-nowrap text-muted-foreground sm:hidden">{due ? "Cierre" : "Sin entregas"}</span>
+            <span className="text-sm whitespace-nowrap text-muted-foreground sm:hidden">{due ? (isUnlock(due.item) ? "Desbloqueo" : "Cierre") : "Sin entregas"}</span>
             <span className="hidden text-sm text-muted-foreground sm:inline">{due ? due.item.title_es.split(":")[0] : "Sin entregas pendientes"}</span>
             <span className="flex items-center gap-2">
               {soon && <span className="size-1.5 rounded-full bg-brand" aria-label="Quedan menos de 15 minutos" />}

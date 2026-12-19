@@ -244,7 +244,7 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
         redo = prior is not None and _stale_twins(prior)
         if prior is not None and not redo:  # a concurrent request stored it first
             return JSONResponse(_public(prior) | {"repeated": True}, status_code=200)
-        if redo:
+        if redo and prior is not None:
             # A survey stored before the twin-options fix: answered again in its own window,
             # without using the cap or charging again. The old row stays as history.
             window = prior["launch_window"]

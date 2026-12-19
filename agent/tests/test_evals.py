@@ -254,7 +254,7 @@ def test_164_voseo_suite_has_influencer_cases_and_the_prompt_has_the_rule():
     from gtmlab_agent import prompts
 
     version, system = prompts.load("influencer")
-    assert version == "influencer-v2" and "avisán" in system and "avisás" in system
+    assert version == "influencer-v3" and "avisán" in system and "avisás" in system
 
 
 async def test_164_runner_grades_influencer_cases_straight_from_the_model(enabled, tmp_path):

@@ -52,11 +52,15 @@ async def test_nfr07_role_picks_model_and_effort(fresh):
 
 async def test_nfr07_roles_effort_temperature_and_thinking(fresh):
     """Owner, 17-18 Dec: every role at high effort except `eval`, classification at 0."""
-    smart = {"assessor", "brief", "jury_qa", "survey_options"}
+    smart = {"assessor", "brief", "jury_qa", "survey_options", "influencer_pitch"}
     for role, cfg in ROLES.items():
         assert cfg.model == (pricing.SMART if role in smart else pricing.FAST), role
         assert cfg.effort == ("medium" if role == "eval" else "high"), role
-    assert {r for r, c in ROLES.items() if c.temperature == 0.0} == {"classifier", "survey_options"}
+    assert {r for r, c in ROLES.items() if c.temperature == 0.0} == {
+        "classifier",
+        "survey_options",
+        "influencer_pitch",
+    }
     # thinking only on single-shot smart roles; the jury Q&A tool loop and temperature-0 roles stay off
     assert {r for r, c in ROLES.items() if c.thinking} == {"assessor", "brief"}
     fake = FakeLLM([text_reply("a"), text_reply("b")])

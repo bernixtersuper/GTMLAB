@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from gtmlab_agent import approaches, company, influencer_wording, launches
+from gtmlab_agent import approaches, company, influencer_pitch, influencer_wording, launches
 from gtmlab_agent.auth import require
 from gtmlab_agent.context import Ctx
 from gtmlab_agent.db import scoped_tx
@@ -23,6 +23,7 @@ from gtmlab_agent.engine import channels
 from gtmlab_agent.engine.approach import ApproachError
 from gtmlab_agent.routers.interviews import _form
 from gtmlab_agent.routers.launches import _engine_cfg
+from gtmlab_agent.routers.market import market_cfg
 
 router = APIRouter()
 
@@ -116,9 +117,15 @@ async def approach(
         acfg.approach(body.approach)
     except ApproachError as e:
         raise HTTPException(422, str(e)) from e
-    category = engine.classify_pitch(body.pitch, acfg)
     if len(body.pitch or "") > acfg.pitch_max_chars:
         raise HTTPException(422, f"El mensaje puede tener hasta {acfg.pitch_max_chars} letras.")
+    category = await influencer_pitch.read_pitch(
+        app.state.pool,
+        body.pitch,
+        acfg,
+        llm=influencer_pitch.make_pitch_classifier(app.state.settings, app.state.gateway),
+    )
+    market = await asyncio.to_thread(market_cfg, request)
 
     async with scoped_tx(app.state.pool, ctx) as conn:
         cf, _ = await _form(request, conn, team)
@@ -129,8 +136,19 @@ async def approach(
             return JSONResponse(approaches.public(prior) | {"repeated": True}, status_code=200)
         if inf.id in await approaches.active_deals(conn, team):
             raise HTTPException(409, HAS_DEAL_ES.format(name=engine.short_name(inf)))
-    reply = engine.decide(inf, body.approach, body.pitch, cf, ccfg, acfg)
-    base = engine.template_es(inf, reply, acfg)
+    in_vertical = market.verticals.get(cf.vertical or "", ())
+    reply = engine.decide(
+        inf,
+        body.approach,
+        body.pitch,
+        cf,
+        ccfg,
+        acfg,
+        vertical_interests=frozenset(i.id for i in in_vertical),
+        pitch_category=category,
+    )
+    topics = {i.id: i.label_es for v in market.verticals.values() for i in v}
+    base = engine.template_es(inf, reply, acfg, topics.get(inf.interest))
     text, by = await influencer_wording.word(
         _wording_gateway(request), ctx, base, reply, acfg.approach(reply.approach).label_es
     )

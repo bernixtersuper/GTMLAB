@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { StationNode } from "@/components/agenda-node";
-import { type AgendaRow, accentOf, describe, type NightSection, night, shortTitle, tierOf } from "@/lib/agenda";
+import { type AgendaRow, accentOf, describe, isUnlock, type NightSection, night, shortTitle, tierOf } from "@/lib/agenda";
 import { time } from "@/lib/format";
 import { clock, useNow } from "@/lib/team";
 import type { Schedule } from "@/lib/types";
@@ -126,7 +126,8 @@ function Entry({ row, now, expanded, toggle, marker }: { row: AgendaRow; now: nu
   const id = useId();
   const done = state === "done";
   const rowState = state === "next" || state === "now" ? state : done ? "done" : "later";
-  const when = state === "next" ? `Empieza en ${clock(row.startMs - now)}` : state === "now" ? "Ahora" : null;
+  const verb = isUnlock(item) ? "Se desbloquea en" : item.kind === "launch_close" ? "Cierra en" : "Empieza en";
+  const when = state === "next" ? `${verb} ${clock(row.startMs - now)}` : state === "now" ? "Ahora" : null;
   const head = (
     <>
       <span className="flex flex-wrap items-baseline gap-x-3">

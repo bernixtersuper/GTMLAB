@@ -26,7 +26,7 @@ export function Cap({ o }: { o: SurveyOptions }) {
         {o.used} de {o.cap_per_window}
       </span>{" "}
       encuestas en esta ventana de lanzamiento.
-      {left === 0 ? " Llegaste al tope: podés repetir encuestas, las nuevas se habilitan cuando cierre el lanzamiento." : ""}
+      {left === 0 ? " Llegaste al tope: podés repetir encuestas, las nuevas se habilitan cuando se desbloquee la próxima chance de lanzar." : ""}
       {o.cost_usd > 0 ? ` Cada una cuesta ${usd(o.cost_usd)}.` : ""}
     </p>
   );

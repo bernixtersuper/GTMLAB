@@ -46,9 +46,9 @@ function WindowCard({ w }: { w: LaunchWindow }) {
         {w.window_no != null && <p className="mt-0.5 text-sm text-muted-foreground">Ventana {w.window_no} de {w.max_launches}</p>}
       </div>
       <div>
-        <p className="text-sm text-muted-foreground">{w.closes_at ? `Cierra a las ${time(w.closes_at)}` : "Cierre"}</p>
+        <p className="text-sm text-muted-foreground">{w.closes_at ? (w.next_opens_at ? `Próxima chance a las ${time(w.closes_at)}` : `Cierran los lanzamientos a las ${time(w.closes_at)}`) : "Cierre"}</p>
         <p className={cn("num mt-0.5 font-heading text-2xl", ms != null && ms < 15 * 60_000 && "text-warning")}>
-          {ms == null ? "-" : ms > 0 ? clock(ms) : "Cerrada"}
+          {ms == null ? "-" : ms > 0 ? clock(ms) : w.next_opens_at ? "Desbloqueada" : "Cerrada"}
         </p>
       </div>
       <div className="col-span-2 sm:col-span-1">
@@ -62,12 +62,15 @@ function WindowCard({ w }: { w: LaunchWindow }) {
 /** Why the team can't launch now, in the same words as the server (launches.py `refusal`). */
 function closedReason(w: LaunchWindow, now: Date | null): string | null {
   if (w.next_launch_no == null) return `Ya hiciste los ${w.max_launches} lanzamientos. Mirá cómo te fue en Resultados.`;
-  if (!w.open || !w.closes_at) return "La última ventana de lanzamiento ya cerró. Mirá cómo te fue en Resultados.";
-  if (now && now.getTime() >= Date.parse(w.closes_at)) return `La ventana ${w.window_no} cerró a las ${time(w.closes_at)}. Mirá cómo te fue en Resultados.`;
+  if (!w.open || !w.closes_at) return "Ya cerraron los lanzamientos. Mirá cómo te fue en Resultados.";
+  if (now && now.getTime() >= Date.parse(w.closes_at))
+    return w.next_opens_at
+      ? `A las ${time(w.closes_at)} se desbloqueó una chance más de lanzar. Actualizando…`
+      : `Los lanzamientos cerraron a las ${time(w.closes_at)}. Mirá cómo te fue en Resultados.`;
   if (w.launched_in_window)
     return w.next_opens_at
-      ? `Ya lanzaste en esta ventana. La próxima ventana abre a las ${time(w.next_opens_at)}.`
-      : "Ya lanzaste en esta ventana. No quedan más ventanas: mirá cómo te fue en Resultados.";
+      ? `Ya usaste las chances de lanzar que tenés por ahora. La próxima se desbloquea a las ${time(w.next_opens_at)}.`
+      : "Ya usaste todas tus chances de lanzar: mirá cómo te fue en Resultados.";
   return null;
 }
 
@@ -383,7 +386,7 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
       {blockedPanel}
       {available > 1 && !blocked && (
         <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          Tenés {available} lanzamientos disponibles en esta ventana: se te acumularon los de ventanas en las que no lanzaste. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}.
+          Tenés {available} chances de lanzar disponibles: se te acumularon las que no usaste antes. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}.
         </p>
       )}
 

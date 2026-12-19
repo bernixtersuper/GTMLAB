@@ -46,7 +46,7 @@ function Cap({ o }: { o: InterviewOptions }) {
         {o.used} de {o.cap_per_window}
       </span>{" "}
       respuestas en esta ventana de lanzamiento.
-      {left === 0 ? " Llegaste al tope: podés repetir preguntas, las nuevas se habilitan cuando cierre el lanzamiento." : ""}
+      {left === 0 ? " Llegaste al tope: podés repetir preguntas, las nuevas se habilitan cuando se desbloquee la próxima chance de lanzar." : ""}
     </p>
   );
 }

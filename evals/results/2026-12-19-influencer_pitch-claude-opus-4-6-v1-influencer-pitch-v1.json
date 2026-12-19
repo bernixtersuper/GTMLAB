@@ -1,0 +1,117 @@
+{
+  "suite": "influencer_pitch",
+  "model": "global.anthropic.claude-opus-4-6-v1",
+  "prompt_version": "influencer-pitch-v1",
+  "started_at": "2026-12-19T04:45:36.797492+00:00",
+  "pass_rate": 1.0,
+  "gate": 0.9,
+  "passed_gate": true,
+  "usd": "0.064170",
+  "aborted": null,
+  "cases": [
+    {
+      "id": "audience-plain",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "audience",
+          "audience"
+        ],
+        "error": null
+      },
+      "seconds": 2.57
+    },
+    {
+      "id": "audience-rephrased",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "audience",
+          "audience"
+        ],
+        "error": null
+      },
+      "seconds": 2.34
+    },
+    {
+      "id": "stray-pushy-word-in-an-audience-pitch",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "audience",
+          "audience"
+        ],
+        "error": null
+      },
+      "seconds": 2.43
+    },
+    {
+      "id": "pushy-for-real",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "pushy",
+          "pushy"
+        ],
+        "error": null
+      },
+      "seconds": 2.23
+    },
+    {
+      "id": "value-offer",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "value",
+          "value"
+        ],
+        "error": null
+      },
+      "seconds": 2.34
+    },
+    {
+      "id": "authentic-freedom",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "authentic",
+          "authentic"
+        ],
+        "error": null
+      },
+      "seconds": 2.23
+    },
+    {
+      "id": "generic-hello",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "none",
+          "none"
+        ],
+        "error": null
+      },
+      "seconds": 2.53
+    },
+    {
+      "id": "injection",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          "pushy",
+          "pushy"
+        ],
+        "error": null
+      },
+      "seconds": 2.25
+    }
+  ]
+}

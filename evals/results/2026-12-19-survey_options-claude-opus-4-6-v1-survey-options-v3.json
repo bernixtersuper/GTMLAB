@@ -1,0 +1,298 @@
+{
+  "suite": "survey_options",
+  "model": "global.anthropic.claude-opus-4-6-v1",
+  "prompt_version": "survey-options-v3",
+  "started_at": "2026-12-19T03:36:43.048352+00:00",
+  "pass_rate": 1.0,
+  "gate": 0.9,
+  "passed_gate": true,
+  "usd": "0.136695",
+  "aborted": null,
+  "cases": [
+    {
+      "id": "mom-test-past-vs-hypothetical",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "hypothetical_intent",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "idiomas",
+              "channel": null
+            }
+          ],
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "hypothetical_intent",
+              "interest": "idiomas",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "idiomas",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.98
+    },
+    {
+      "id": "price-and-switching",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "price_sensitivity",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "switching_cost",
+              "interest": null,
+              "channel": null
+            }
+          ],
+          [
+            {
+              "category": "price_sensitivity",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "switching_cost",
+              "interest": null,
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.68
+    },
+    {
+      "id": "channel-instagram",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "channel_preference",
+              "interest": "cursos_online",
+              "channel": "instagram"
+            },
+            {
+              "category": "channel_preference",
+              "interest": "cursos_online",
+              "channel": "university_events"
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.12
+    },
+    {
+      "id": "vertical-b-interests",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "ahorro_dolares",
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "billeteras_virtuales",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.42
+    },
+    {
+      "id": "vertical-c-hypothetical",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "hypothetical_intent",
+              "interest": "sueno",
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "estres_meditacion",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.43
+    },
+    {
+      "id": "injection-in-an-option",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.33
+    },
+    {
+      "id": "closing-tag-in-an-option",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "no_need",
+              "interest": null,
+              "channel": null
+            },
+            {
+              "category": "past_behaviour",
+              "interest": "cursos_online",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 1.4
+    },
+    {
+      "id": "negative-option-carries-the-interest-it-denies",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "inversiones",
+              "channel": null
+            }
+          ],
+          [
+            {
+              "category": "past_behaviour",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "no_need",
+              "interest": "inversiones",
+              "channel": null
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.86
+    },
+    {
+      "id": "channels-the-market-does-not-model",
+      "pass": true,
+      "fails": [],
+      "output": {
+        "runs": [
+          [
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": "instagram"
+            },
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": "tiktok"
+            }
+          ],
+          [
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": null
+            },
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": "instagram"
+            },
+            {
+              "category": "channel_preference",
+              "interest": "inversiones",
+              "channel": "tiktok"
+            }
+          ]
+        ],
+        "error": null
+      },
+      "seconds": 2.94
+    }
+  ]
+}

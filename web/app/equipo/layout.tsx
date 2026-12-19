@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Lock, Rocket, Trophy } from "lucide-react";
+import { ArrowLeft, ClipboardCheck, Lock, Rocket, Trophy } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -101,7 +101,9 @@ function Countdown() {
 }
 
 function EventBar() {
-  const { session, cash, achievements, launchWindow, journey } = useTeam();
+  const { session, cash, achievements, launchWindow, journey, checkpoints } = useTeam();
+  // checkpoints are hand-delivered in Entregas (spec 001 FR-06); a launch doesn't fill them
+  const toDeliver = checkpoints?.filter((c) => c.status === "pendiente" || c.status === "a mejorar").length ?? 0;
   const path = usePathname();
   // 005: Lanzar shows only while its step is open, so a locked path never offers a way around it
   const launchStep = journey?.find((j) => j.id === "launch");
@@ -130,6 +132,21 @@ function EventBar() {
               {cash ? Math.round(cash.balance_usd).toLocaleString("es-AR") : "-"}
             </span>
           </Link>
+          <Button size="sm" variant={toDeliver > 0 ? "outline" : "ghost"} className="relative shrink-0" asChild>
+            <Link
+              href="/equipo/entregas"
+              aria-label={toDeliver > 0 ? `Entregas: ${toDeliver} checkpoint${toDeliver === 1 ? "" : "s"} por entregar` : "Entregas"}
+              title="Entregá tus checkpoints al jurado"
+            >
+              <ClipboardCheck />
+              <span className="hidden sm:inline">Entregas</span>
+              {toDeliver > 0 && (
+                <span className="num ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs font-semibold text-primary-foreground">
+                  {toDeliver}
+                </span>
+              )}
+            </Link>
+          </Button>
           {/* spec 003 FR-17: the launch builder, one tap away while the window is open */}
           {launchOpen && (
             <Button size="sm" className="shrink-0" asChild>

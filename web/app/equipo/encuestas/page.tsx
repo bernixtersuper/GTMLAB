@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { Info, RotateCcw } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { ArchetypeCards } from "@/components/encuestas/archetype-cards";
@@ -9,8 +9,9 @@ import { PollBuilder } from "@/components/encuestas/poll-builder";
 import { PollResult } from "@/components/encuestas/poll-result";
 import { Empty, Failed, Loading, Panel, Section } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { useApi } from "@/lib/api";
+import { ApiError, post, useApi } from "@/lib/api";
 import { dateTime, num } from "@/lib/format";
+import { hasTwinBug, isReplaced, needsRedo, redoBody } from "@/lib/survey-redo";
 import { useTeam } from "@/lib/team";
 import type { Archetypes, Survey, SurveyOptions } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,8 @@ function Encuestas() {
   const history = useApi<Survey[]>("/surveys");
   const archetypes = useApi<Archetypes>("/surveys/archetypes");
   const [fresh, setFresh] = useState<Survey | null>(null);
+  const [redoing, setRedoing] = useState(false);
+  const [redoError, setRedoError] = useState<string | null>(null);
 
   // Deep links: /equipo/encuestas?tab=resultados&id=12
   const go = (t: TabId, id?: number | null) => {
@@ -49,8 +52,27 @@ function Encuestas() {
   };
 
   const interestLabel = (id: string) => options.data?.interests.find((i) => i.id === id)?.label_es ?? id;
-  const list = history.data ?? [];
+  const all = history.data ?? [];
+  // a survey hit by the twin-options bug and already recalculated: the recalculated one replaces it
+  const list = all.filter((s) => !(hasTwinBug(s) && isReplaced(s, all)));
   const current = (picked != null ? list.find((s) => s.id === picked) : null) ?? (fresh && list.some((s) => s.id === fresh.id) ? fresh : null) ?? list[0] ?? null;
+  const done = (s: Survey) => {
+    setFresh(s);
+    history.reload();
+    options.reload();
+    go("resultados", s.id);
+  };
+  async function redo(s: Survey) {
+    setRedoing(true);
+    setRedoError(null);
+    try {
+      done(await post<Survey>("/surveys", redoBody(s)));
+    } catch (err) {
+      setRedoError(err instanceof ApiError || err instanceof Error ? err.message : "No pudimos recalcular la encuesta.");
+    } finally {
+      setRedoing(false);
+    }
+  }
   const topOf = (s: Survey) => (s.legacy ? (s.gap ? null : s.share * 100) : Math.max(0, ...s.options.map((o) => o.pct)));
 
   return (
@@ -93,15 +115,7 @@ function Encuestas() {
             </span>
           </p>
           {options.data ? (
-            <PollBuilder
-              o={options.data}
-              onDone={(s) => {
-                setFresh(s);
-                history.reload();
-                options.reload();
-                go("resultados", s.id);
-              }}
-            />
+            <PollBuilder o={options.data} onDone={done} />
           ) : options.error ? (
             <Failed message={options.error} retry={options.reload} />
           ) : (
@@ -143,9 +157,13 @@ function Encuestas() {
                             {dateTime(s.created_at)}
                           </p>
                         </div>
-                        <p className={cn("num shrink-0 font-medium", top == null && "text-warning")} title="Porcentaje de la opción más elegida">
-                          {top == null ? "Sin dato" : `${num(top)}%`}
-                        </p>
+                        {needsRedo(s, all) ? (
+                          <p className="shrink-0 text-sm font-medium text-warning">Para recalcular</p>
+                        ) : (
+                          <p className={cn("num shrink-0 font-medium", top == null && "text-warning")} title="Porcentaje de la opción más elegida">
+                            {top == null ? "Sin dato" : `${num(top)}%`}
+                          </p>
+                        )}
                       </button>
                     );
                   })}
@@ -153,6 +171,23 @@ function Encuestas() {
               </Section>
 
               <Section title="Resultado" className="min-w-0">
+                {current && needsRedo(current, all) && (
+                  <div role="status" className="mb-4 space-y-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
+                    <p>
+                      <strong className="font-semibold">Esta encuesta salió con un error nuestro.</strong> Varias opciones se leyeron igual y
+                      quedaron con el mismo porcentaje. Recalculala: es la misma encuesta, no usa tu cupo y no cuesta nada.
+                    </p>
+                    <Button size="sm" onClick={() => redo(current)} disabled={redoing}>
+                      <RotateCcw className="size-4" />
+                      {redoing ? "Recalculando…" : "Recalcular encuesta"}
+                    </Button>
+                    {redoError && (
+                      <p className="text-danger" role="alert">
+                        {redoError}
+                      </p>
+                    )}
+                  </div>
+                )}
                 {current && options.data ? (
                   current.legacy ? (
                     <LegacyResult s={current} targetLabel={current.target == null ? (current.question_kind === "hypothetical" ? "Tu producto" : null) : interestLabel(current.target)} />

@@ -409,6 +409,8 @@ export type PollSurvey = SurveyBase & {
   none: ({ text: string; yes: number; pct: number } & Record<PollDimension, PollSegment[]>) | null;
   archetypes: { id: string; label_es: string; n: number }[];
   classified_by: "llm" | "keywords";
+  /** Per option, the share of yes kept for twin options; missing on results from before #190. */
+  twin_rates?: (number | null)[];
   gap: false;
 };
 

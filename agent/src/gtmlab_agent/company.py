@@ -109,7 +109,8 @@ async def cash_report(conn: Conn, team_id: str) -> dict[str, Any]:
     bal = sum((Decimal(r["amount_usd"]) for r in rows), Decimal(0))
     spend: dict[str, Decimal] = {}
     for r in rows:
-        if r["amount_usd"] < 0:
+        # an organizer's adjustment (039) moves the balance but isn't the team's spend
+        if r["amount_usd"] < 0 and r["category"] != "adjustment":
             spend[r["category"]] = spend.get(r["category"], Decimal(0)) - Decimal(r["amount_usd"])
     # One launch is every spend line booked under its `launch:<n>` ref (spec 003: ads, events
     # and influencers are separate lines). A launch entry without that ref counts on its own.

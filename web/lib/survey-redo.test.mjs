@@ -1,30 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasTwinBug, isReplaced, needsRedo, redoBody } from "./survey-redo.ts";
+import { isRecalculable, isReplaced, needsRedo, redoBody } from "./survey-redo.ts";
 
-const opt = (text, category = "past_behaviour", interest = null, channel = null) => ({ text, category, interest, channel });
 const lunch = {
   id: 1,
   legacy: false,
   wording: "¿Qué almorzás?",
   answer_mode: "multiple",
-  options: [opt("Llevo de casa"), opt("Pido delivery"), opt("No trabajo", "no_need")],
+  options: [{ text: "Llevo de casa" }, { text: "Pido delivery" }, { text: "No trabajo" }],
+  recalculable: true,
 };
 
-test("a survey with twin options stored before the fix needs a redo", () => {
-  assert.equal(hasTwinBug(lunch), true);
+test("a survey the server marks recalculable needs a redo", () => {
+  assert.equal(isRecalculable(lunch), true);
   assert.equal(needsRedo(lunch, [lunch]), true);
 });
 
-test("results after the fix, legacy surveys and distinct options don't", () => {
-  assert.equal(hasTwinBug({ ...lunch, twin_rates: [0.5, 0.6, null] }), false);
-  assert.equal(hasTwinBug({ ...lunch, legacy: true }), false);
-  const distinct = { ...lunch, options: [opt("A", "past_behaviour", "idiomas"), opt("B", "past_behaviour", "lectura")] };
-  assert.equal(hasTwinBug(distinct), false);
+test("current results and legacy surveys don't", () => {
+  assert.equal(isRecalculable({ ...lunch, recalculable: false }), false);
+  assert.equal(isRecalculable({ ...lunch, recalculable: undefined }), false);
+  assert.equal(isRecalculable({ ...lunch, legacy: true }), false);
 });
 
 test("once recalculated, the old one is replaced and the button goes away", () => {
-  const redo = { ...lunch, id: 7, twin_rates: [0.5, 0.6, null] };
+  const redo = { ...lunch, id: 7, recalculable: false };
   assert.equal(isReplaced(lunch, [lunch, redo]), true);
   assert.equal(needsRedo(lunch, [lunch, redo]), false);
   assert.equal(isReplaced(redo, [lunch, redo]), false);

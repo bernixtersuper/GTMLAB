@@ -411,6 +411,10 @@ export type PollSurvey = SurveyBase & {
   classified_by: "llm" | "keywords";
   /** Per option, the share of yes kept for twin options; missing on results from before #190. */
   twin_rates?: (number | null)[];
+  /** Poll engine version that computed it (3 since #193; missing before). */
+  engine?: number;
+  /** `GET /surveys` only: a fix of the engine changes its answer, so sending it again recalculates it. */
+  recalculable?: boolean;
   gap: false;
 };
 

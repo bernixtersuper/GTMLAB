@@ -31,11 +31,11 @@ from gtmlab_agent.engine.poll import (
     Option,
     PollConfig,
     PollError,
+    affected_by_fix,
     archetype_cards,
     load_poll_config,
     run_poll,
     survey_key,
-    twin_keep_rates,
     validate_poll,
 )
 from gtmlab_agent.engine.survey import (
@@ -137,7 +137,8 @@ async def _list(request: Request, ctx: Ctx, team_id: str) -> list[dict[str, Any]
                 f"select {COLUMNS} from survey where team_id = %s order by id desc", (team_id,)
             )
         ).fetchall()
-    return [_public(r) for r in rows]
+    pcfg = await asyncio.to_thread(_poll_cfg, request)
+    return [_public(r) | {"recalculable": _stale(r, pcfg)} for r in rows]
 
 
 @router.post("/surveys", status_code=201, response_model=None)
@@ -208,7 +209,7 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
                 (ctx.team_id, key),
             )
         ).fetchone()
-    if prior is not None and not _stale_twins(prior):  # same survey, same answer; nothing to spend
+    if prior is not None and not _stale(prior, pcfg):  # same survey, same answer; nothing to spend
         return JSONResponse(_public(prior) | {"repeated": True}, status_code=200)
     vertical = chosen["vertical_id"] if chosen else None
     if vertical not in pcfg.archetypes:
@@ -241,11 +242,11 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
                 (ctx.team_id, key),
             )
         ).fetchone()
-        redo = prior is not None and _stale_twins(prior)
+        redo = prior is not None and _stale(prior, pcfg)
         if prior is not None and not redo:  # a concurrent request stored it first
             return JSONResponse(_public(prior) | {"repeated": True}, status_code=200)
         if redo and prior is not None:
-            # A survey stored before the twin-options fix: answered again in its own window,
+            # A survey stored by an older engine that a fix changes: answered again in its own window,
             # without using the cap or charging again. The old row stays as history.
             window = prior["launch_window"]
         else:
@@ -303,17 +304,16 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
     return _public(row) | {"repeated": False}
 
 
-def _stale_twins(prior: Mapping[str, Any]) -> bool:
-    """A poll stored before the twin-options fix (no `twin_rates` in its result) whose options
-    collide: its bars came out identical, so asking it again answers it again."""
-    result = prior.get("result") or {}
-    if prior.get("question_kind") != "poll" or "twin_rates" in result:
+def _stale(prior: Mapping[str, Any], pcfg: PollConfig) -> bool:
+    """A poll stored by an older engine that a fix would answer differently (twin options, "no lo
+    necesita", channels the market doesn't model): asking it again answers it again, once."""
+    if prior.get("question_kind") != "poll":
         return False
     options = [
         Option(o["text"], o["category"], o.get("interest"), o.get("channel"))
         for o in prior.get("options") or []
     ]
-    return any(r is not None for r in twin_keep_rates(options, prior.get("vertical") or ""))
+    return affected_by_fix(prior.get("result") or {}, options, pcfg)
 
 
 async def _charge(

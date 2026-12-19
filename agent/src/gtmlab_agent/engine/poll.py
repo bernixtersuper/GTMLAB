@@ -31,6 +31,7 @@ from gtmlab_agent.engine.survey import AnswerCtx, SurveyConfig, normalize
 
 __all__ = [
     "ANSWER_MODES",
+    "ENGINE_VERSION",
     "OPTION_MAX_CHARS",
     "RULE_KINDS",
     "Archetype",
@@ -39,6 +40,7 @@ __all__ = [
     "PollConfig",
     "PollConfigError",
     "PollError",
+    "affected_by_fix",
     "archetype_cards",
     "assign",
     "load_poll_config",
@@ -289,11 +291,17 @@ def says_yes(
     if rule == "price_stretch":
         return interested and not fits
     if rule == "channel":
-        return opt.channel is not None and opt.channel in persona.channels
+        # a channel the market doesn't model (X, YouTube, "redes", the news) reads as "interested
+        # and on some channel": before engine 3 it was 0% for everyone
+        if opt.channel:
+            return opt.channel in persona.channels
+        return interested and bool(persona.channels)
     if rule == "adopter":
         return persona.adopter in cat.adopters
     if rule == "no_interest":
-        return not persona.interests & vertical_interests
+        # "no invierto" is the complement of the interest it denies (or the product's), not of the
+        # whole vertical: almost everyone has some interest of the vertical (engine 3)
+        return not interested
     raise ValueError(f"unknown rule {rule!r}")
 
 
@@ -310,6 +318,10 @@ def assign(persona: Persona, rules: Sequence[Archetype]) -> str:
 # with a rate drawn from a hash of the vertical and the option text, between these bounds, and
 # the persona's draw is a hash of the option text and the persona: the same option means the same
 # thing to the same person across teams. Options that don't collide are untouched (NFR-02).
+# Bump when a fix changes what some stored survey would answer; `affected_by_fix` says which.
+#   2: first poll engine (#78)
+#   3: twin options told apart (#190); "no lo necesita" and unknown channels no longer 0%
+ENGINE_VERSION = 3
 TWIN_KEEP_MIN = 0.35
 TWIN_KEEP_MAX = 0.95
 
@@ -325,6 +337,23 @@ def twin_keep_rates(options: Sequence[Option], vertical: str) -> list[float | No
         else None
         for o in options
     ]
+
+
+def affected_by_fix(result: Mapping[str, Any], options: Sequence[Option], cfg: PollConfig) -> bool:
+    """A stored poll the current engine would answer differently because of a fix (not because
+    the market or the team's product moved since)."""
+    version = result.get("engine") or 2  # results from #190/#191 have twin_rates but no engine
+    if version >= ENGINE_VERSION:
+        return False
+    if "twin_rates" not in result and any(r is not None for r in twin_keep_rates(options, "")):
+        return True
+    for o in options:
+        cat = cfg.category(o.category)
+        if cat is None:
+            continue
+        if cat.rule == "no_interest" or (cat.rule == "channel" and not o.channel):
+            return True
+    return False
 
 
 def _pct(yes: int, n: int) -> float:
@@ -459,7 +488,8 @@ def run_poll(
         ],
         "options": out_options,
         "none": none,
-        "twin_rates": keep,  # per option, the share of yes kept for twins (None: not a twin)
+        "twin_rates": keep,
+        "engine": ENGINE_VERSION,  # per option, the share of yes kept for twins (None: not a twin)
     }
 
 

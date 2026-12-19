@@ -98,8 +98,8 @@ def test_003_fr13_schema_enums_are_closed_to_config_vertical_and_channels(pcfg, 
     assert set(item["channel"]["enum"]) == {c.id for c in mcfg.channels} | {""}
 
 
-def test_003_fr13_option_role_is_fast_high_effort_at_temperature_zero():
-    assert ROLES["survey_options"].model == pricing.FAST
+def test_003_fr13_option_role_is_smart_high_effort_at_temperature_zero():
+    assert ROLES["survey_options"].model == pricing.SMART
     assert ROLES["survey_options"].effort == "high"
     assert ROLES["survey_options"].temperature == 0.0 and not ROLES["survey_options"].thinking
 
@@ -167,15 +167,15 @@ async def test_003_fr13_llm_classifies_once_and_caches_by_input_hash(
     fake = FakeLLM([good()])  # a second call would exhaust the script
     c = llm(cpool, fake)
     first = await po.classify_options(cpool, "¿Cómo?", OPTIONS, "a", pcfg, mcfg, ccfg, llm=c)
-    again = await po.classify_options(cpool, "Otra pregunta", OPTIONS, "a", pcfg, mcfg, ccfg, llm=c)
-    assert len(fake.calls) == 1
+    again = await po.classify_options(cpool, "¿cómo?", OPTIONS, "a", pcfg, mcfg, ccfg, llm=c)
+    assert len(fake.calls) == 1  # the same wording (normalized): the cache answers
     assert first == again and first[1] == "llm"
     assert [o.category for o in first[0]] == [
         "past_behaviour",
         "hypothetical_intent",
         "channel_preference",
     ]
-    assert fake.calls[0]["model"] == pricing.FAST
+    assert fake.calls[0]["model"] == pricing.SMART
     logged = rows(
         settings,
         "select role, input_tokens, output_tokens from llm_call"
@@ -183,7 +183,7 @@ async def test_003_fr13_llm_classifies_once_and_caches_by_input_hash(
     )
     assert logged == [("survey_options", 700, 60)]
     stored = rows(settings, "select method, model from option_classification")
-    assert ("llm", pricing.FAST) in stored
+    assert ("llm", pricing.SMART) in stored
 
 
 async def test_003_fr13_options_go_in_as_untrusted_data(cpool, pcfg, mcfg, ccfg):
@@ -240,3 +240,15 @@ async def test_003_fr13_kill_switch_falls_back_without_a_call(cpool, settings, p
     finally:
         await gw.set_agent_enabled(True, by="test")
     assert method == "keywords" and len(got) == 2
+
+
+def test_003_fr13_option_cache_key_moves_with_wording_prompt_and_model(pcfg, monkeypatch):
+    """survey-options-v3 reads the wording, so it's part of the key; a new prompt or model reads
+    the options afresh instead of reusing an older reading."""
+    base = po.input_hash("a", OPTIONS, pcfg, "¿Cómo?")
+    assert po.input_hash("a", OPTIONS, pcfg, "¿como") == base
+    assert po.input_hash("a", OPTIONS, pcfg, "Otra pregunta") != base
+    from dataclasses import replace
+
+    monkeypatch.setitem(po.ROLES, "survey_options", replace(po.ROLES["survey_options"], model="x"))
+    assert po.input_hash("a", OPTIONS, pcfg, "¿Cómo?") != base

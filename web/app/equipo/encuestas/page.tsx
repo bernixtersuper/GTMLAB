@@ -11,7 +11,7 @@ import { Empty, Failed, Loading, Panel, Section } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { ApiError, post, useApi } from "@/lib/api";
 import { dateTime, num } from "@/lib/format";
-import { hasTwinBug, isReplaced, needsRedo, redoBody } from "@/lib/survey-redo";
+import { isRecalculable, isReplaced, needsRedo, redoBody } from "@/lib/survey-redo";
 import { useTeam } from "@/lib/team";
 import type { Archetypes, Survey, SurveyOptions } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -53,8 +53,8 @@ function Encuestas() {
 
   const interestLabel = (id: string) => options.data?.interests.find((i) => i.id === id)?.label_es ?? id;
   const all = history.data ?? [];
-  // a survey hit by the twin-options bug and already recalculated: the recalculated one replaces it
-  const list = all.filter((s) => !(hasTwinBug(s) && isReplaced(s, all)));
+  // a survey a fix changed and that was already recalculated: the recalculated one replaces it
+  const list = all.filter((s) => !(isRecalculable(s) && isReplaced(s, all)));
   const current = (picked != null ? list.find((s) => s.id === picked) : null) ?? (fresh && list.some((s) => s.id === fresh.id) ? fresh : null) ?? list[0] ?? null;
   const done = (s: Survey) => {
     setFresh(s);
@@ -174,8 +174,9 @@ function Encuestas() {
                 {current && needsRedo(current, all) && (
                   <div role="status" className="mb-4 space-y-3 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm">
                     <p>
-                      <strong className="font-semibold">Esta encuesta salió con un error nuestro.</strong> Varias opciones se leyeron igual y
-                      quedaron con el mismo porcentaje. Recalculala: es la misma encuesta, no usa tu cupo y no cuesta nada.
+                      <strong className="font-semibold">Esta encuesta salió con un error nuestro.</strong> Algunas opciones quedaron mal
+                      calculadas (porcentajes repetidos o en 0%) y ya lo corregimos. Recalculala: es la misma encuesta, no usa tu cupo y
+                      no cuesta nada.
                     </p>
                     <Button size="sm" onClick={() => redo(current)} disabled={redoing}>
                       <RotateCcw className="size-4" />

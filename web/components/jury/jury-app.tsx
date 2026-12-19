@@ -45,6 +45,7 @@ function useMedia(query: string): boolean {
  * narrow for the fixed score column. */
 type WorkTab = "resumen" | "startup" | "casos" | "decisiones" | "timeline" | "social" | "logros" | "ia" | "puntaje";
 const WORK_TABS: { id: WorkTab; label: string }[] = [
+  { id: "ia", label: "Preguntar a la IA" },
   { id: "resumen", label: "Resumen" },
   { id: "startup", label: "Startup" },
   { id: "casos", label: "Casos" },
@@ -52,7 +53,6 @@ const WORK_TABS: { id: WorkTab; label: string }[] = [
   { id: "timeline", label: "Línea de tiempo" },
   { id: "social", label: "Social" },
   { id: "logros", label: "Logros" },
-  { id: "ia", label: "Preguntar a la IA" },
 ];
 
 /** `/jurado` (FR-11): teams on the left, the team's workspace in tabs in the middle, and the
@@ -104,9 +104,9 @@ export function JuryApp() {
   const [deepLink] = useState(() =>
     typeof window !== "undefined" ? evidenceTarget(window.location.pathname + window.location.search + window.location.hash) : null,
   );
-  const [tab, setTab] = useState<WorkTab>(deepLink ? "timeline" : "resumen");
+  const [tab, setTab] = useState<WorkTab>(deepLink ? "timeline" : "ia");
   // the score column is fixed on wide screens; narrower ones get it as one more tab
-  const shown: WorkTab = isXl && tab === "puntaje" ? "resumen" : tab;
+  const shown: WorkTab = isXl && tab === "puntaje" ? "ia" : tab;
   const [highlight, setHighlight] = useState<string | null>(deepLink?.highlight ?? null);
   const [evidence, setEvidence] = useState<{ team: string; criterion: string } | null>(null);
 

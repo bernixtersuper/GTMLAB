@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Pill } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,6 +43,7 @@ export function TeamsTable({
   now,
   onOpen,
   onVertical,
+  onGrant,
 }: {
   teams: StaffTeam[];
   verticals: Record<string, Vertical>;
@@ -51,6 +52,7 @@ export function TeamsTable({
   now: number;
   onOpen: (t: StaffTeam) => void;
   onVertical: (t: StaffTeam) => void;
+  onGrant?: (t: StaffTeam) => void;
 }) {
   const has = (k: keyof StaffTeam) => teams.some((t) => t[k] != null);
   return (
@@ -63,6 +65,7 @@ export function TeamsTable({
             <TableHead className="text-right">Logros</TableHead>
             <TableHead>Especialización</TableHead>
             {has("open_cases") && <TableHead className="text-right">Casos abiertos</TableHead>}
+            {has("launches_done") && <TableHead className="text-right">Lanzamientos</TableHead>}
             {has("checkpoints") && <TableHead>Checkpoints</TableHead>}
             {has("open_flags") && <TableHead className="text-right">Avisos</TableHead>}
             {has("spent_usd") && <TableHead className="text-right">Gasto LLM</TableHead>}
@@ -117,6 +120,29 @@ export function TeamsTable({
                 <TableCell className="num text-right">{t.unlocked_count ?? "-"}</TableCell>
                 <TableCell>{branchTitle(branches, t.specialization) ?? <span className="text-faint">-</span>}</TableCell>
                 {has("open_cases") && <TableCell className="num text-right">{t.open_cases ?? "-"}</TableCell>}
+                {has("launches_done") && (
+                  <TableCell className="text-right">
+                    <span className="inline-flex items-center justify-end gap-1">
+                      <span className="num" title={t.extra_launches ? `${t.extra_launches} chance(s) extra de la organización` : undefined}>
+                        {t.launches_done ?? 0}/{3 + (t.extra_launches ?? 0)}
+                      </span>
+                      {canWrite && onGrant && (
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          aria-label={`Dar chances de lanzamiento a ${t.name}`}
+                          title="Dar chances de lanzamiento"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onGrant(t);
+                          }}
+                        >
+                          <Plus />
+                        </Button>
+                      )}
+                    </span>
+                  </TableCell>
+                )}
                 {has("checkpoints") && (
                   <TableCell>
                     <Checkpoints cps={t.checkpoints ?? []} />

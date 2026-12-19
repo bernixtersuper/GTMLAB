@@ -43,7 +43,7 @@ function WindowCard({ w }: { w: LaunchWindow }) {
           {w.next_launch_no ?? "-"}
           <span className="text-base text-muted-foreground"> de {w.max_launches}</span>
         </p>
-        {w.window_no != null && <p className="mt-0.5 text-sm text-muted-foreground">Ventana {w.window_no} de {w.max_launches}</p>}
+        {w.window_no != null && <p className="mt-0.5 text-sm text-muted-foreground">Ventana {w.window_no} de {w.windows ?? 3}</p>}
       </div>
       <div>
         <p className="text-sm text-muted-foreground">{w.closes_at ? (w.next_opens_at ? `Próxima chance a las ${time(w.closes_at)}` : `Cierran los lanzamientos a las ${time(w.closes_at)}`) : "Cierre"}</p>
@@ -314,8 +314,10 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
     if (expired) onLaunched();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expired, w.closes_at]);
-  // Launches stack: window n allows n in total, so earlier windows with no launch carry over to this one.
-  const available = w.window_no != null && w.next_launch_no != null ? Math.min(w.window_no, w.max_launches) - w.launches_done : 0;
+  // Launches stack: window n allows n in total (plus organizer grants), so unused ones carry over.
+  const available =
+    w.available ?? (w.window_no != null && w.next_launch_no != null ? Math.min(w.window_no, w.max_launches) - w.launches_done : 0);
+  const extra = w.extra_launches ?? 0;
   const noCanvas = form.version === 0;
   const short = total > w.cash_usd;
   const blocked = closed ?? (noCanvas ? "Primero completá el canvas en el Lab." : null);
@@ -384,6 +386,12 @@ function Builder({ w, cat, form, ally, deals, onLaunched }: { w: LaunchWindow; c
     <div className="space-y-10 pb-28 max-lg:pb-[calc(7rem+env(safe-area-inset-bottom))]">
       <WindowCard w={w} />
       {blockedPanel}
+      {extra > 0 && !blocked && (
+        <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+          La organización te dio {extra === 1 ? "una chance extra" : `${extra} chances extra`} de lanzar por un problema de nuestro
+          lado. Podés hacer hasta {w.max_launches} lanzamientos.
+        </p>
+      )}
       {available > 1 && !blocked && (
         <p className="rounded-lg border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
           Tenés {available} chances de lanzar disponibles: se te acumularon las que no usaste antes. Este es tu lanzamiento {w.next_launch_no} de {w.max_launches}.

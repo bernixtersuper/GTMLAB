@@ -15,7 +15,7 @@ import { AccountsPanel } from "./accounts";
 import { AgentPanel } from "./agent";
 import { AlliancesPanel } from "./alliances";
 import { DiarioPanel } from "./diario";
-import { VerticalDialog } from "./dialogs";
+import { LaunchGrantDialog, VerticalDialog } from "./dialogs";
 import { MessagesPanel } from "./messages";
 import { MarketPanel } from "./market";
 import { AchievementsOverviewView } from "./overview";
@@ -92,6 +92,7 @@ export function StaffApp() {
   const [tab, setTab] = useState("equipos");
   const [openId, setOpenId] = useState<string | null>(null);
   const [verticalFor, setVerticalFor] = useState<StaffTeam | null>(null);
+  const [grantFor, setGrantFor] = useState<StaffTeam | null>(null);
   const open = teams?.find((t) => t.id === openId) ?? null;
 
   const refreshAll = () => {
@@ -182,6 +183,7 @@ export function StaffApp() {
                 now={now}
                 onOpen={(t) => setOpenId(t.id)}
                 onVertical={setVerticalFor}
+                onGrant={setGrantFor}
               />
             )}
           </TabsContent>
@@ -256,6 +258,9 @@ export function StaffApp() {
           onClose={() => setVerticalFor(null)}
           onDone={refreshAll}
         />
+      )}
+      {canWrite && (
+        <LaunchGrantDialog key={grantFor?.id ?? "none"} team={grantFor} onClose={() => setGrantFor(null)} onDone={refreshAll} />
       )}
     </div>
   );

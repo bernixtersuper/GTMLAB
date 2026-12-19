@@ -9,6 +9,7 @@ and the API still accepts the old body.
 import asyncio
 import functools
 import json
+from collections.abc import Mapping
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any
@@ -34,6 +35,7 @@ from gtmlab_agent.engine.poll import (
     load_poll_config,
     run_poll,
     survey_key,
+    twin_keep_rates,
     validate_poll,
 )
 from gtmlab_agent.engine.survey import (
@@ -206,7 +208,7 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
                 (ctx.team_id, key),
             )
         ).fetchone()
-    if prior is not None:  # same survey, same answer; nothing else to check or spend
+    if prior is not None and not _stale_twins(prior):  # same survey, same answer; nothing to spend
         return JSONResponse(_public(prior) | {"repeated": True}, status_code=200)
     vertical = chosen["vertical_id"] if chosen else None
     if vertical not in pcfg.archetypes:
@@ -239,18 +241,24 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
                 (ctx.team_id, key),
             )
         ).fetchone()
-        if prior is not None:  # a concurrent request stored it first
+        redo = prior is not None and _stale_twins(prior)
+        if prior is not None and not redo:  # a concurrent request stored it first
             return JSONResponse(_public(prior) | {"repeated": True}, status_code=200)
-        window, closes = await _window(request, conn, now)
-        used = await (
-            await conn.execute(
-                "select count(*) as n from survey where team_id = %s and launch_window = %s"
-                " and not gap",
-                (ctx.team_id, window),
-            )
-        ).fetchone()
-        if used and used["n"] >= scfg.cap_per_window:
-            raise HTTPException(409, _cap_es(scfg.cap_per_window, window, closes))
+        if redo and prior is not None:
+            # A survey stored before the twin-options fix: answered again in its own window,
+            # without using the cap or charging again. The old row stays as history.
+            window = prior["launch_window"]
+        else:
+            window, closes = await _window(request, conn, now)
+            used = await (
+                await conn.execute(
+                    "select count(*) as n from survey where team_id = %s and launch_window = %s"
+                    " and not gap",
+                    (ctx.team_id, window),
+                )
+            ).fetchone()
+            if used and used["n"] >= scfg.cap_per_window:
+                raise HTTPException(409, _cap_es(scfg.cap_per_window, window, closes))
         personas = await cached_personas(request)
         if not personas:
             raise HTTPException(503, NO_MARKET_ES)
@@ -289,9 +297,22 @@ async def _ask_poll(body: SurveyIn, ctx: Ctx, request: Request) -> dict[str, Any
             )
         ).fetchone()
         assert row is not None
-        if scfg.cost_usd > 0:
+        if scfg.cost_usd > 0 and not redo:
             await _charge(conn, app, ctx.team_id, scfg, row["id"], wording)
     return _public(row) | {"repeated": False}
+
+
+def _stale_twins(prior: Mapping[str, Any]) -> bool:
+    """A poll stored before the twin-options fix (no `twin_rates` in its result) whose options
+    collide: its bars came out identical, so asking it again answers it again."""
+    result = prior.get("result") or {}
+    if prior.get("question_kind") != "poll" or "twin_rates" in result:
+        return False
+    options = [
+        Option(o["text"], o["category"], o.get("interest"), o.get("channel"))
+        for o in prior.get("options") or []
+    ]
+    return any(r is not None for r in twin_keep_rates(options, prior.get("vertical") or ""))
 
 
 async def _charge(

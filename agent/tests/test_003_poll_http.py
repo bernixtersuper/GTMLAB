@@ -54,7 +54,8 @@ def settings() -> Iterator[Settings]:
         conn.execute(
             "insert into team (id, code, name) values ('team-a','AAA111','Equipo A'),"
             " ('team-b','BBB222','Equipo B'), ('team-c','CCC333','Equipo C'),"
-            " ('team-d','DDD444','Equipo D'), ('team-e','EEE555','Equipo E')"
+            " ('team-d','DDD444','Equipo D'), ('team-e','EEE555','Equipo E'),"
+            " ('team-f','FFF666','Equipo F')"
         )
         conn.execute(
             "insert into staff (id, role, code, name) values"
@@ -363,3 +364,38 @@ def test_003_fr13_digest_names_the_archetype_that_answered_best():
     }
     d = poll.digest(result)
     assert d["options"][0]["best_archetype"] == {"id": "x", "label_es": "Equis", "pct": 30.0}
+
+
+def test_003_fr13_http_a_twin_survey_stored_before_the_fix_is_answered_again_for_free(
+    c, fake, monkeypatch
+):
+    """Options with the same category, interest and channel came back identical before the
+    fix. Asking such a stored survey again answers it again in its window, off the cap."""
+    h = team(c, "FFF666", vertical="b")
+    twins = ["Llevo comida de casa", "Pido delivery", "Compro viandas"]
+    same = [{"category": "past_behaviour", "interest": "", "channel": ""}] * 3
+    script(fake, classified(same))
+    from gtmlab_agent.routers import surveys
+
+    def before_the_fix(*a, **kw):
+        out = poll.run_poll(*a, **kw)
+        out.pop("twin_rates")
+        return out
+
+    monkeypatch.setattr(surveys, "run_poll", before_the_fix)
+    old = ask(c, h, options=twins, wording="¿Qué almorzás?")
+    assert old.status_code == 201, old.text
+    assert "twin_rates" not in old.json()
+    monkeypatch.undo()
+    for i in range(2):  # fill the window's cap
+        script(fake, classified(CLASSIFIED))
+        assert ask(c, h, wording=f"Otra {i}").status_code == 201
+    again = ask(c, h, options=twins, wording="¿Qué almorzás?")
+    assert again.status_code == 201, again.text
+    body = again.json()
+    assert body["repeated"] is False and body["id"] != old.json()["id"]
+    assert body["launch_window"] == old.json()["launch_window"]
+    assert all(r is not None for r in body["twin_rates"])
+    third = ask(c, h, options=twins, wording="¿Qué almorzás?")  # now a plain repeat
+    assert third.status_code == 200 and third.json()["id"] == body["id"]
+    assert ask(c, h, wording="Otra más").status_code == 409  # the cap still holds

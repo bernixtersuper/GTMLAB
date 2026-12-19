@@ -47,6 +47,7 @@ __all__ = [
     "sample",
     "says_yes",
     "survey_key",
+    "twin_keep_rates",
     "validate_poll",
 ]
 
@@ -304,6 +305,28 @@ def assign(persona: Persona, rules: Sequence[Archetype]) -> str:
     return rules[-1].id
 
 
+# Options that share category, interest and channel get the same yes/no from every persona, so a
+# survey with several of them shows identical bars. Each of those options keeps a persona's yes
+# with a rate drawn from a hash of the vertical and the option text, between these bounds, and
+# the persona's draw is a hash of the option text and the persona: the same option means the same
+# thing to the same person across teams. Options that don't collide are untouched (NFR-02).
+TWIN_KEEP_MIN = 0.35
+TWIN_KEEP_MAX = 0.95
+
+
+def twin_keep_rates(options: Sequence[Option], vertical: str) -> list[float | None]:
+    """Per option, the share of its yes answers it keeps, or None if no other option shares its
+    category, interest and channel."""
+    anchors = Counter((o.category, o.interest, o.channel) for o in options)
+    return [
+        TWIN_KEEP_MIN
+        + (TWIN_KEEP_MAX - TWIN_KEEP_MIN) * hash01(vertical, "poll-twin", normalize(o.text))
+        if anchors[(o.category, o.interest, o.channel)] > 1
+        else None
+        for o in options
+    ]
+
+
 def _pct(yes: int, n: int) -> float:
     return round(100 * yes / n, 1) if n else 0.0
 
@@ -341,6 +364,8 @@ def run_poll(
         cats.append(c)
     vertical_interests = frozenset(i.id for i in market.verticals[vertical])
     drawn = sample(personas, team_id, key, ctx.survey.sample_size)
+    keep = twin_keep_rates(options, vertical)
+    twin_text = [normalize(o.text) for o in options]
 
     dims: dict[str, list[str]] = {
         "by_archetype": [r.id for r in rules],
@@ -360,6 +385,9 @@ def run_poll(
         yes = []
         for i, (o, c) in enumerate(zip(options, cats, strict=True)):
             said = says_yes(c, o, p, ctx, vertical_interests)
+            rate = keep[i]
+            if said and rate is not None:
+                said = hash01(vertical, "poll-twin-keep", twin_text[i], p.id) < rate
             if not said and c.hypothetical:
                 said = (
                     hash01(team_id, "poll-inflate", key, i, p.id)

@@ -459,6 +459,7 @@ def run_poll(
         ],
         "options": out_options,
         "none": none,
+        "twin_rates": keep,  # per option, the share of yes kept for twins (None: not a twin)
     }
 
 
